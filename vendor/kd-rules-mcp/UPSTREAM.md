@@ -16,11 +16,16 @@
 | Файл | Что |
 |---|---|
 | `UPSTREAM.md` | этот файл |
-| `src/kd_rules_mcp/authoring/ed/format_package.py` | вынужденная правка: `_xdto_xml` рендерит члены пакета в порядке XSD (`import` → `valueType` → `objectType`), иначе платформа отвергает пакет («Проверка свойства 'valueType'… Нарушен порядок следования значений свойств»). Апстрим-ишью — завести, после выхода версии снять правку синком |
-| `tests/test_ed_format_package.py` | регресс-тест правки выше — `test_package_members_follow_schema_order`; отдельный файл нашего слоя, rsync сносит его вместе с правками |
+
+Правок вендор-кода нет с 1.17.0: единственная вынужденная правка
+(`format_package.py`, порядок членов пакета) ушла в апстрим — ишью
+[#90](https://github.com/egordoronchenko/kd-rules-mcp/issues/90) закрыт
+в 1.16.1, там же регресс-тест
+`test_package_members_ordered_value_before_object`. rsync приносит фикс
+как обычный файл апстрима, наш патч и его тест сняты.
 
 Скиллы апстрима (`.claude/skills/kd2-*`, `kd3-*`) переносятся в `skills/`
-контура копией с дополненным frontmatter (`when_to_use`, `license`) и
+контура копией с дополненным frontmatter (`whenToUse`, `license`) и
 правкой упоминаний `kd-install`; скилл `kd-install` не переносится —
 установка контура своя. Синк скиллов — руками по журналу ниже.
 
@@ -36,14 +41,12 @@
 ```bash
 # 1. Клон/фетч апстрима, проверить тег:
 git -C <клон> fetch --tags && git -C <клон> describe --tags
-# 2. Наш слой сохранить патчем: --delete сносит всё, чего нет в апстриме
-#    (UPSTREAM.md, правка format_package.py и её регресс-тест):
-git diff -- vendor/kd-rules-mcp > /tmp/kd-layer.patch
-# 2a. Заменить копию (без .git; UPSTREAM.md исключён, правки файлов
-#    апстрима приезжают как есть):
+# 2. Заменить копию (без .git; UPSTREAM.md исключён — это наш слой):
 rsync -a --delete --exclude .git --exclude UPSTREAM.md <клон>/ vendor/kd-rules-mcp/
-# 2b. Вернуть наш слой (конфликт = апстрим тронул наш файл, решать руками):
-git apply /tmp/kd-layer.patch && diff -rq vendor/kd-rules-mcp <клон> | grep -v UPSTREAM.md
+# 2a. Сверить: расходится только наш файл. Правки вендор-кода нет; появилась
+#    нужда — сначала ишью апстриму, потом патч и его сохранение в этой
+#    процедуре (git diff > patch до rsync, git apply после).
+diff -rq vendor/kd-rules-mcp <клон> | grep -v UPSTREAM.md
 # 3. Гигиена: имена проектов владельца не утекли в новые тексты апстрима
 #    (grep по .forbidden-names.txt по НОВЫМ файлам vendor; нарицательные
 #    слова апстрима вроде «соглашение имён» на паттерн «Соглашени» —
@@ -66,6 +69,7 @@ git apply /tmp/kd-layer.patch && diff -rq vendor/kd-rules-mcp <клон> | grep 
 
 | Дата | Коммит апстрима | Версия апстрима | Что менялось у нас |
 |---|---|---|---|
+| 2026-11-30 | `f0b9b94` (v1.17.0) | 1.17.0 | пин 1.15.0 → 1.17.0; локальный патч снят: порядок членов `Package.bin` исправлен в апстриме 1.16.1 (#90) вместе со своим тестом, наш `format_package.py` и `test_ed_format_package.py` удалены — правок вендор-кода в копии больше нет, процедура синка вернулась к «rsync + сверка»; инструментов 73 → 74 (`ed_migration_draft`, 1.16.0); 1.16.1 — неразобранные расширения формата (#89, `dropped_layers`, `certainty: unknown`); 1.17.0 — read-only станция (`KD2_READ_ONLY`, скрывает метки `project`/`sandbox`), манифест комплекта `rules_pack` (`<имя>.manifest.json` + поле `manifest`), грабли КД 2 и таблица отличий исполнителя БСП до 3.1.12 (новые `kd2-exchange-pitfalls/references/loading.md` и др.); скиллы kd2/kd3 пере-перенесены (наш слой: frontmatter `whenToUse`/`license`, замены `kd-install`, абзац `reference/kd2-cfg/…`, новый справочник `bsp-versions.md`); станция перезалита и поднята, смоук ниже |
 | 2026-10-21 | `f7a7f99` (v1.3.0) | 1.3.0 | создание вендор-копии: install/start-скрипты, разводка 1c-kd, скиллы kd2-*/kd3-* + 1c-kd-rules |
 | 2026-10-27 | v1.9.1 (8 релизов: 1.4.0–1.9.1) | 1.9.1 | rsync + пере-перенос скиллов (слой тот же: frontmatter + 4 замены kd-install); KD_PIN → 1.9.1; start-скрипту задан KD2_REFERENCE_DIR (справка reference_get/search, v1.8.0); в UPSTREAM.md rsync дополнен --exclude UPSTREAM.md (наш файл снесло --delete); гигиена: единственное срабатывание — «Соглашение имён» в docs/workflow.md, ложное (нарицательное апстрима на паттерн «Соглашени»); детали новых инструментов — скилл 1c-kd-rules |
 | 2026-11-24 | `8430d9f` (v1.15.0) | 1.15.0 | rsync + пере-перенос справочников `kd2-rules-build` (`checklist.md`, `live-rules.md`, `tools.md` — правки про загрузку на БСП 3.1.12+; SKILL.md и `start.md`/`mcp-1c.md` нашего слоя не тронуты); KD_PIN → 1.15.0; инструментов и контракта без изменений (73), у `rules_pack` правлен только текст `load_with`; новое в апстриме — расширение `kd2-rules-file-load.cfe` (`extensions/`, сборка `kdbase/extension_build.py`, `tests/test_extension_build.py`), `.cfe` только вложением релиза; наш слой (правка `format_package.py` + её тест) апстрим не тронул, но rsync снёс тест — восстановлен, процедура синка дополнена шагом 2/2b (наши правки вендора сохраняются патчем до rsync) |
