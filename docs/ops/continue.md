@@ -498,7 +498,9 @@ doctor сличает их с манифестом бандла; проверк�
 `install_unica_runtime.py`/`install_unica_skills.py`. Тикет —
 [tickets/unica-017-plugin/](../../tickets/unica-017-plugin/00-unit.md);
 процедура — docs/UNICA.md. Бандл 0.17.0 установлен в профиль `web`;
-коммит `e60a675` в `main` и `origin`.
+коммит `e60a675` в `main` и `origin`. Рестарт 30.11 и смоук в `erp-demo`:
+11 инструментов, 5 source-set'ов, 50+15 скиллов, один MCP-сервер; старая
+установка `~/.local/bin/unica` и `~/.local/share/unica` снесена.
 
 ## Отложенные юниты
 
