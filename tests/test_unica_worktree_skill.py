@@ -29,22 +29,20 @@ def main() -> int:
 
 	# deploy.json ушёл вместе с ZCode-поставкой (юнит DSH, Т1)
 
-	# канон не выветрился: маркеры живых проб обеих сессий
+	# канон не выветрился: привязка — per-call мета, env-канала нет
 	for marker in (
-		"UNICA_HOST_CONTEXT_REQUIRED",       # строгий режим bootstrap
-		"UNICA_RUNTIME_MANIFEST",            # вторая строгая переменная
-		"ZCODE_PROJECT_DIR",                # env-канал воркспейса
-		"LaunchCwd",                         # cwd-канал standalone
+		"_meta",                             # канал воркспейса на каждый вызов
+		"pro.ingvar/unica-dsh-workspace",    # имя канала плагина
 		"The host did not supply workspace context",  # диагноз ошибочного вывода
-		"workspaceRootOrigin",               # факт привязки смотрят unica.view
+		"workspaceRootOrigin",               # канал привязки смотрят unica.view
 		"structuredContent",                 # данные не в content
 		"init_worktree.sh",                  # инициализация воркспейса
 	):
 		check(f"маркер канона: {marker}", marker in text, "")
 
-	# канон не дублирует враньё про удалённую --cwd-механику
-	check("cwd-механика заявлена живой", "не переключает" in text
-	      and "standalone" in text, "")
+	# канон не возвращает снятый env-канал
+	check("env-канала привязки нет", "ZCODE_PROJECT_DIR" not in text
+	      and "UNICA_GLOBAL_ROOT" not in text, "")
 
 	# перекрёстные ссылки: карта контура и UNICA.md ведут в скилл
 	contour = (ROOT / "skills" / "1c-contour" / "SKILL.md").read_text(encoding="utf-8")

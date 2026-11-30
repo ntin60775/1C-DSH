@@ -16,8 +16,8 @@
 
 1. **Требования.** DSH 0.2.2-rc.2+ (фикс `mcp-client`,
    ntin60775/deepseek-harness#1), Node.js и pnpm, python3 (stdlib),
-   Unica глобально на машину (версии — `unica.yaml`,
-   [docs/UNICA.md](docs/UNICA.md)).
+   Unica — бандлом upstream-плагина в профиль DSH (версии —
+   `unica.yaml`, [docs/UNICA.md](docs/UNICA.md)).
 2. **Сборка.** `pnpm install && pnpm build` — TypeScript собирается в
    `lib/`; в поставку идут `lib/`, скиллы, команды, патч, локаль и иконка.
 3. **Bundle.** Плагин-менеджер DSH ставит пакет `dsh-1c-contour` в профиль:
@@ -38,8 +38,9 @@
    переводит `scripts/migrate_preset_sessions.py` (при остановленном хосте).
 
 После установки в сессии 1С-проекта: 11 гейтов, 15 скиллов контура,
-скиллы Юники, 3 команды (`/1c-doctor`, `/1c-test`, `/1c-bootstrap`)
-и MCP `unica`, `1c-testpilot`, `1c-db` (+ инстансы), `1c-kd`.
+3 команды (`/1c-doctor`, `/1c-test`, `/1c-bootstrap`)
+и MCP `1c-testpilot`, `1c-db` (+ инстансы), `1c-kd`. Инструменты Unica и
+её 50 скиллов поднимает upstream-плагин в профиле DSH (docs/UNICA.md).
 
 ## Состав
 
@@ -49,7 +50,7 @@
 | `skills/` | 15 скиллов контура: `1c-contour` (карта контура, приоритеты качества), `1c-bsl-review-standards`, `1c-test-contour`, `1c-testpilot`, `1c-db-data`, `1c-ibsrv-publish`, `1c-ibcmd-delivery`, `1c-kd-rules` + `kd2-rules-build` / `kd2-exchange-pitfalls` / `kd3-rules` (правила обмена КД — [docs/KD-RULES.md](docs/KD-RULES.md)), `1c-unica-worktree` / `1c-unica-artifacts`, `1c-project-bootstrap`, `1c-project-layout` |
 | `commands/` | `/1c-doctor`, `/1c-test`, `/1c-bootstrap` |
 | `workflows/` | `1c-e2e-author` (агент пишет e2e-тест), `1c-e2e-run` (прогон pytest без модели + ЖР-сверка и приёмка-кодом) |
-| `scripts/` | `doctor.py` (проверка установки и проекта), `install_unica_skills.py` (скиллы Юники), `contour_paths.py` (таблица раскладок, разбор инстансов, реестр), `ib_lock.py` (замки python/bash-скриптов), `db_status.py` (сборка состояния стенда 1c-db: процессы с базой, владелец порта, лок `1Cv8.1CL`, stand-замок — зовут `start_1c_db.sh --status` и плагин `onec_db` при таймауте канала), `lint_skill_frontmatter.py`, стартеры стенда и публикация (`start_1c_db.sh`, `publish_ib.sh`, `run_e2e.sh`, `e2e_sweep.py`), `bsl_review_join.py`, `install_kd_rules.sh` + `start_kd_rules.sh` (станция `1c-kd`), `kd_register_project.py`, `unica_ping.py` |
+| `scripts/` | `doctor.py` (проверка установки и проекта), `unica_bundle.py` (раскладка бандла Unica), `contour_paths.py` (таблица раскладок, разбор инстансов, реестр), `ib_lock.py` (замки python/bash-скриптов), `db_status.py` (сборка состояния стенда 1c-db: процессы с базой, владелец порта, лок `1Cv8.1CL`, stand-замок — зовут `start_1c_db.sh --status` и плагин `onec_db` при таймауте канала), `lint_skill_frontmatter.py`, стартеры стенда и публикация (`start_1c_db.sh`, `publish_ib.sh`, `run_e2e.sh`, `e2e_sweep.py`), `bsl_review_join.py`, `install_kd_rules.sh` + `start_kd_rules.sh` (станция `1c-kd`), `kd_register_project.py`, `unica_ping.py` |
 | `tests/` | vitest: юниты (`unit/`), паритет по векторам (`parity/`, `vectors/` — 11 гейтов, оракул без python); python-набор скриптов (`test_*.py`) |
 | `vendor/` | `kd-rules-mcp` — вендор-копия апстрима (MIT), источник станции `1c-kd`; правки запрещены, синк по [UPSTREAM.md](vendor/kd-rules-mcp/UPSTREAM.md) |
 | `templates/` | contour.json, profiles.example.yaml, db-instances.example.yaml, agents-section.md (секция AGENTS.md проекта) |
@@ -99,8 +100,8 @@ ZCode и переменная состояния сняты в Т10 после �
 - `kd-rules-mcp` ([egordoronchenko/kd-rules-mcp](https://github.com/egordoronchenko/kd-rules-mcp),
   MIT) — вендорится в `vendor/`, ставится станцией на машину (MCP `1c-kd`,
   [docs/KD-RULES.md](docs/KD-RULES.md)).
-- Unica — внешний плагин, бинарники глобально на машину
-  ([docs/UNICA.md](docs/UNICA.md)).
+- Unica — внешний плагин `@ingvarconsulting/unica`: бандл в профиль DSH
+  держит инструменты, 50 скиллов и рантайм ([docs/UNICA.md](docs/UNICA.md)).
 
 ## Лицензия
 

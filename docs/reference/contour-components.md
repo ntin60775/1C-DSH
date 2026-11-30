@@ -3,7 +3,7 @@ node_type: reference
 title: Инвентаризация компонентов контура 1С на DSH
 service: _platform
 status: active
-updated: 2026-11-19
+updated: 2026-11-30
 tags: [inventory, components, dsh, preset, gates, skills, delivery]
 links:
   part_of: [README.md]
@@ -89,7 +89,7 @@ links:
 | `1c-kd-rules` | правила обмена КД 2/3 через MCP 1c-kd |
 | `1c-test-contour` | канон e2e-тестирования 1С без человека |
 | `1c-testpilot` | интерфейсная карта 1c-testpilot |
-| `1c-unica-artifacts` | артефакты рантайма Unica: манифест ↔ глобальный кэш |
+| `1c-unica-artifacts` | артефакты рантайма Unica: манифест бандла ↔ кэш `$DSH_HOME/unica/runtimes` |
 | `1c-unica-worktree` | привязка воркспейса Unica и git-ворктри |
 | `kd2-exchange-pitfalls` | грабли обменов КД 2 через БСП: симптом → причина → проверка |
 | `kd2-rules-build` | построение и проверка правил обмена КД 2 |
@@ -111,7 +111,7 @@ Python — stdlib без зависимостей; bash — стартеры и 
 | Общий слой | `contour_paths.py` (раскладки), `ib_lock.py` (замки) |
 | База 1С | `start_1c_db.sh`, `db_status.py`, `publish_ib.sh`, `epf-dump.sh`, `epf-load.sh` |
 | Станция КД | `install_kd_rules.sh`, `start_kd_rules.sh`, `kd_register_project.py` |
-| Unica | `install_unica_runtime.py`, `install_unica_skills.py`, `unica_ping.py`, `unica_versions.py` |
+| Unica | `unica_bundle.py` (раскладка бандла профиля), `unica_ping.py`, `unica_versions.py` |
 | Тест-контур | `install_testpilot.sh`, `run_e2e.sh`, `e2e_sweep.py` |
 | Ревью и линт | `bsl_review_join.py`, `lint_skill_frontmatter.py` |
 | Ворктри | `init_worktree.sh` |
@@ -143,7 +143,7 @@ Python — stdlib без зависимостей; bash — стартеры и 
 |---|---|---|
 | `1c-bsl-code-style` (пак стиля) | вендор в `.dsh/1c/skills/1c-bsl-code-style` | подъём доставкой контура; чекер гейта `bsl-style-gate` резолвится из `contour.json → style.pack`; приоритет пака над стандартами и стат-анализом; doctor `project.style-missing` |
 | `1c-ssl-skills` (скилл `bsp`, зеркало, MIT) | вендор `install.sh --skill bsp` в `.dsh/1c/skills/bsp` | подъём доставкой контура; doctor `project.bsp-missing`; канон вендоринга — `1c-project-bootstrap`; синк зеркала — его `UPSTREAM.md` |
-| Unica (внешний плагин) | глобально на машину: рантаймы, лаунчер, скиллы | MCP-запись `unica` доставки; пин — `unica.yaml`; скрипты `install_unica_*`; [UNICA.md](../UNICA.md) |
+| Unica (внешний плагин) | бандл `@ingvarconsulting/unica` в профиле DSH: инструменты, 50 скиллов, рантайм | пин — `unica.yaml`; doctor и `unica_ping.py` сверяют манифест бандла; [UNICA.md](../UNICA.md) |
 | `1c-testpilot` (AGPL, тексты не заимствуются) | команда глобально на машину, venv | MCP-запись `1c-testpilot` доставки: абсолютный путь установки, подмена `DSH_1C_TESTPILOT`; `install_testpilot.sh`; профили — `.dsh/1c/testpilot/profiles.yaml` |
 | `1c-mcp-toolkit` (GPL, тексты не заимствуются) | станция: venv прокси на машину | MCP-запись `1c-db` (+ инстансы из `db-instances.yaml`); на Linux сервер живёт в python-прокси, клиент 1С ходит long-poll'ом; `install_1c_mcp_proxy.sh`, `start_1c_db.sh` |
 | `kd-rules-mcp` (MIT) | станция на машину из `vendor/` | MCP-запись `1c-kd`; [KD-RULES.md](../KD-RULES.md) |
@@ -178,16 +178,12 @@ Python — stdlib без зависимостей; bash — стартеры и 
 | `DSH_1C_ROOT` | корень пакета контура для скриптов и скиллов; доставка публикует как переменную промпта | `src/delivery/index.ts` |
 | `DSH_1C_STATE_DIR` | корень состояния, умолчание `~/.dsh/state/1c` | `src/state.ts`, скрипты |
 | `DSH_1C_TESTPILOT` | подмена команды 1c-testpilot; умолчание — абсолютный путь глобальной установки | `src/delivery/config.ts`, `scripts/doctor.py` |
-| `UNICA_LAUNCHER` | подмена лаунчера Юники; умолчание — `~/.local/bin/unica` | `src/delivery/config.ts` |
-| `UNICA_GLOBAL_ROOT` | корень глобальной установки Юники при установке рантайма | `scripts/install_unica_runtime.py` |
-| `UNICA_RUNTIME_CACHE_DIR` | корень кэша рантаймов: доставка отдаёт его записи `unica`, читают скрипты | `src/delivery/config.ts`, `scripts/unica_ping.py` |
 | `1C_STYLE_ENGINE` | подмена движка стиля; порядок резолва — переменная → `bsl-style-engine` в PATH → скрипт пака | `src/style-checker.ts` |
 | `KD_RULES_STATION` | путь станции КД; умолчание — `~/.local/share/1c-dsh/kd-rules-mcp` | `src/gates/kd-session-start.ts`, `scripts/install_kd_rules.sh` |
 | `KD_START_SCRIPT` | подмена скрипта старта станции КД (тестовый шов и нестандартная поставка) | `src/gates/kd-session-start.ts` |
 | `KD_RULES_PYTHON` | интерпретатор с pyyaml для станции КД; умолчание — venv станции | `scripts/kd_register_project.py` |
 | `ONEC_MCP_TOOLKIT_DIR` | путь чекаута тулкита при установке прокси 1c-db | `scripts/install_1c_mcp_proxy.sh`, `scripts/start_1c_db.sh` |
 | `ONEC_DB_URL` | перекрытие адреса 1c-db для скриптов и прогонов из ворктри | `scripts/db_status.py`, `scripts/e2e_sweep.py` |
-| `ZCODE_PROJECT_DIR` | env-канал привязки воркспейса Юники — не наследие (раздел «Границы парадигмы») | `src/delivery/config.ts` |
 
 ## Процессный слой (не поставляется)
 
@@ -221,9 +217,8 @@ Python — stdlib без зависимостей; bash — стартеры и 
   В поставляемом слое наследия нет; критерий охраняет
   [no-legacy.spec.ts](../../tests/unit/no-legacy.spec.ts). История порта —
   [migration-map.md](../migration-map.md) (архив).
-- **`ZCODE_PROJECT_DIR` в доставке — не наследие**: env-канал привязки
-  воркспейса Юники (имя провода, решение оператора). Гард no-legacy его
-  не ловит сознательно.
+- **Воркспейс Юники — не env-канал**: плагин передаёт cwd на каждый вызов
+  через `_meta`; доставка контура его больше не подаёт.
 - **Отдельного пресета контура нет**: доставка — аддитив к любому пресету
   сессии, каталог резолвится в проект 1С по маркеру `.dsh/1c`. Пресет `1c`
   снят в 0.2.0; миграция записанных сессий — `scripts/migrate_preset_sessions.py`.

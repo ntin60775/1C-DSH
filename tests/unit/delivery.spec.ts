@@ -1,11 +1,11 @@
 /**
  * Доставка контура: проектные входы → каталоги скиллов и MCP-записи.
  *
- * spec: Т5 — «MCP-записи: unica, 1c-testpilot, 1c-db (+ инстансы), 1c-kd;
- * `unica` получает `UNICA_RUNTIME_CACHE_DIR` и привязку к проекту»;
- * «вне 1С-проекта скиллы Юники и `mcp__unica__*` не видны».
- * Инвариант финала 0.15: лаунчер несёт `UNICA_RUNTIME_MANIFEST`, ядро
- * требует хост-контекст — доставка подаёт `ZCODE_PROJECT_DIR` корня.
+ * spec: issue #18 — Unica вне доставки: её MCP-инструменты и 50 скиллов
+ * поднимает upstream-плагин в профиле DSH (docs/UNICA.md). Доставка несёт
+ * 15 контурных скиллов, 3 команды, паки проекта и MCP
+ * 1c-testpilot/1c-db/1c-kd.
+ * invariant: в доставке нет строки `mcp-unica` и корня скиллов с машины.
  * @module tests/unit/delivery.spec
  */
 
@@ -94,7 +94,7 @@ describe('actualDbUrl и kdUrl', () => {
 })
 
 describe('readProject и mcpRows', () => {
-  it('собирает четыре базовые записи и инстанс мультистенда', () => {
+  it('собирает три базовые записи и инстанс мультистенда', () => {
     const tree = tempTree({
       '.dsh/1c/contour.json': JSON.stringify({ '1c_db': { url: 'http://127.0.0.1:6100/mcp' }, '1c_kd': { url: 'http://127.0.0.1:9060/mcp' } }),
       '.dsh/1c/contour.local.json': JSON.stringify({ '1c_db': { url: 'http://127.0.0.1:6101/mcp', desired_url: 'http://127.0.0.1:6100/mcp' } }),
@@ -104,43 +104,11 @@ describe('readProject и mcpRows', () => {
       const reading = readProject(join(tree.root, '.dsh', '1c'), (path) => readFileSync(path, 'utf8'))
       expect(reading.problems).toEqual([])
       const rows = mcpRows(project(tree.root), reading, { packageRoot: '/pkg', home: '/home/tester' })
-      expect(rows.map((row) => row.config.serverName)).toEqual(['unica', '1c-testpilot', '1c-db', '1c-kd', '1c-db-base2'])
-      expect(rows[0]?.config).toMatchObject({
-        transport: 'stdio',
-        cwd: tree.root,
-        command: '/home/tester/.local/bin/unica',
-        args: ['mcp'],
-        env: {
-          UNICA_RUNTIME_CACHE_DIR: '/home/tester/.local/share/unica/runtimes',
-          ZCODE_PROJECT_DIR: tree.root,
-        },
-      })
-      expect(rows[1]?.config.env?.['TC1C_PROFILES_FILE']).toBe(join(tree.root, '.dsh', '1c', 'testpilot', 'profiles.yaml'))
-      expect(rows[2]?.config.url).toBe('http://127.0.0.1:6101/mcp')
-      expect(rows[3]?.config.url).toBe('http://127.0.0.1:9060/mcp')
-      expect(rows[4]?.config.url).toBe('http://127.0.0.1:6101/mcp?channel=second')
-    } finally {
-      tree.cleanup()
-    }
-  })
-
-  it('UNICA_LAUNCHER подменяет команду записи unica', () => {
-    const tree = tempTree({ '.dsh/1c/contour.json': '{}' })
-    try {
-      const reading = readProject(join(tree.root, '.dsh', '1c'), (path) => {
-        try {
-          return readFileSync(path, 'utf8')
-        } catch {
-          return null
-        }
-      })
-      const rows = mcpRows(project(tree.root), reading, {
-        packageRoot: '/pkg',
-        home: '/home/tester',
-        env: { UNICA_LAUNCHER: '/opt/unica/bin/unica' },
-      })
-      expect(rows[0]?.config.command).toBe('/opt/unica/bin/unica')
-      expect(rows[0]?.config.args).toEqual(['mcp'])
+      expect(rows.map((row) => row.config.serverName)).toEqual(['1c-testpilot', '1c-db', '1c-kd', '1c-db-base2'])
+      expect(rows[0]?.config.env?.['TC1C_PROFILES_FILE']).toBe(join(tree.root, '.dsh', '1c', 'testpilot', 'profiles.yaml'))
+      expect(rows[1]?.config.url).toBe('http://127.0.0.1:6101/mcp')
+      expect(rows[2]?.config.url).toBe('http://127.0.0.1:9060/mcp')
+      expect(rows[3]?.config.url).toBe('http://127.0.0.1:6101/mcp?channel=second')
     } finally {
       tree.cleanup()
     }
@@ -148,8 +116,8 @@ describe('readProject и mcpRows', () => {
 
   it('команда 1c-testpilot — абсолютный путь установки, подмена — DSH_1C_TESTPILOT', () => {
     // target: хост как systemd user service несёт PATH без ~/.local/bin —
-    // MCP-команда по имени не стартует. Правило лаунчера unica: абсолютный
-    // путь глобальной установки (~/.local/bin, scripts/install_testpilot.sh).
+    // MCP-команда по имени не стартует. Абсолютный путь установки
+    // (scripts/install_testpilot.sh).
     const tree = tempTree({ '.dsh/1c/contour.json': '{}' })
     try {
       const reading = readProject(join(tree.root, '.dsh', '1c'), (path) => {
@@ -160,13 +128,13 @@ describe('readProject и mcpRows', () => {
         }
       })
       const rows = mcpRows(project(tree.root), reading, { packageRoot: '/pkg', home: '/home/tester' })
-      expect(rows[1]?.config.command).toBe('/home/tester/.local/bin/1c-testpilot')
+      expect(rows[0]?.config.command).toBe('/home/tester/.local/bin/1c-testpilot')
       const overridden = mcpRows(project(tree.root), reading, {
         packageRoot: '/pkg',
         home: '/home/tester',
         env: { DSH_1C_TESTPILOT: '/opt/testpilot/bin/1c-testpilot' },
       })
-      expect(overridden[1]?.config.command).toBe('/opt/testpilot/bin/1c-testpilot')
+      expect(overridden[0]?.config.command).toBe('/opt/testpilot/bin/1c-testpilot')
     } finally {
       tree.cleanup()
     }
@@ -191,20 +159,18 @@ describe('readProject и mcpRows', () => {
 })
 
 describe('раскладка и скиллы', () => {
-  it('корни скиллов: пакет контура, команды, глобальные скиллы Юники', () => {
-    expect(skillDirs('/pkg', '/home/tester')).toEqual([
+  it('корни скиллов: пакет контура и команды', () => {
+    expect(skillDirs('/pkg')).toEqual([
       '/pkg/skills',
       '/pkg/commands',
-      '/home/tester/.local/share/unica/skills',
     ])
   })
 
-  it('корни скиллов с проектом: вендоренные паки между пакетом и Юникой', () => {
-    expect(skillDirs('/pkg', '/home/tester', '/proj/.dsh/1c/skills')).toEqual([
+  it('корни скиллов с проектом: вендоренные паки после пакета', () => {
+    expect(skillDirs('/pkg', '/proj/.dsh/1c/skills')).toEqual([
       '/pkg/skills',
       '/pkg/commands',
       '/proj/.dsh/1c/skills',
-      '/home/tester/.local/share/unica/skills',
     ])
   })
 
@@ -213,8 +179,8 @@ describe('раскладка и скиллы', () => {
     try {
       const markers: ContourProject = { root: tree.root, layout: 'markers', contour: {} }
       const delivery = planDelivery(markers, { root: '/pkg', home: '/home/tester' })
-      expect(delivery.mcp[0]?.config.serverName).toBe('unica')
-      expect(delivery.mcp[2]?.config.url).toBe('http://127.0.0.1:6100/mcp')
+      expect(delivery.mcp[0]?.config.serverName).toBe('1c-testpilot')
+      expect(delivery.mcp[1]?.config.url).toBe('http://127.0.0.1:6100/mcp')
       expect(delivery.problems).toEqual([])
     } finally {
       tree.cleanup()

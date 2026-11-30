@@ -29,25 +29,24 @@ def main() -> int:
 
 	# deploy.json ушёл вместе с ZCode-поставкой (юнит DSH, Т1)
 
-	# канон не выветрился: маркеры живого рана (dealer, 2026-10-09)
+	# канон не выветрился: маркеры раскладки бандла и живого рана
 	for marker in (
 		"runtime-manifest.json",                      # контракт артефактов
 		"provider_unavailable",                       # отказ неготового провайдера
-		"~/.local/share/unica",                       # глобальная установка на машину
+		"$DSH_HOME/profiles/<профиль>/node_modules/@ingvarconsulting/unica",
 		".ready.json",                                # маркер завершённости артефакта
 		".partial",                                   # след оборванной закачки
-		"sha256",                                     # сверка при переносе
-		"~/.local/share/unica/runtimes",              # единый кэш на машину
+		"sha256",                                     # сверка артефакта с манифестом
+		"$DSH_HOME/unica/runtimes",                   # единый кэш профиля
 		"bsl-analyzer is not bundled in this workspace",  # строка из логов
 		"bsl_diagnostics",                            # симптом в статусе
-		"Рестарт сервера\nне нужен",                  # свойство починки
 	):
 		check(f"маркер канона: {marker}", marker in text, "")
 
-	# границы канона: пустой ответ ≠ чисто; перенос легален только после сверки
+	# границы канона: пустой ответ ≠ чисто; лечение — докачка/переустановка бандла
 	check("провайдер отказывает честно (пустой ≠ чисто)",
 	      "не выполнялся" in text and "code-diagnostics" in text, "")
-	check("перенос требует байт-сверки", "sha256" in text and "манифест" in text, "")
+	check("лечение — переустановка бандла", "переустановить бандл" in text, "")
 
 	# перекрёстные ссылки: карта контура, UNICA.md и doctor ведут в скилл
 	contour = (ROOT / "skills" / "1c-contour" / "SKILL.md").read_text(encoding="utf-8")

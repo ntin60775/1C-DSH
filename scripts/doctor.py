@@ -6,10 +6,10 @@
             (хост-плагин гейтов и доставки) применена, сборка `lib/` на месте;
   delivery — доставка хост-плагином поверх любого пресета: пресета-копии
             `preset-1c` в патче нет; умолчание `1c` — миграционный хвост (WARN);
-  skills  — 15 контурных скиллов и 3 команды в пакете, скиллы Юники на
-            машине, пользовательских копий-затенений нет;
-  mcp     — записи `unica`, `1c-testpilot`, `1c-db` (+ инстансы), `1c-kd`
-            из проектных входов и их живость;
+  skills  — 15 контурных скиллов и 3 команды в пакете, пользовательских
+            копий-затенений нет;
+  mcp     — плагин Unica в профиле, `1c-testpilot`, `1c-db` (+ инстансы),
+            `1c-kd` из проектных входов и их живость;
   layout  — раскладка проекта: канон `.dsh/1c` и промежуточная `.dsh`;
   project — `v8project.yaml`, платформа, обязательный минимум топологии,
             `build/out`, движок стиля, скилл bsp, запись в реестре проектов;
@@ -32,7 +32,6 @@
 """
 import json
 import os
-import platform
 import re
 import shutil
 import signal
@@ -61,12 +60,15 @@ from contour_paths import (  # noqa: E402
 from unica_versions import load as load_unica_versions  # noqa: E402
 import ib_lock  # noqa: E402
 import topology_fix  # noqa: E402
+import unica_bundle  # noqa: E402
 
 BUNDLE = "dsh-1c-contour"
 PLUGIN_ROW = "1c-contour"
 PRESET_ROW = "preset-1c"  # пресет-копия старой архитектуры: её наличие — FAIL
 LEGACY_PRESET = "1c"
 # Версии поставки Юники — unica.yaml в корне пакета (scripts/unica_versions.py).
+# Скиллов в бандле плагина Unica — 50: неполный корпус означает недопоставку.
+UNICA_SKILLS = 50
 
 # Контурные скиллы пакета: состав — доставка контура (15 скиллов Т5).
 CONTOUR_SKILLS = {
@@ -233,12 +235,6 @@ def scalar(text: str, key: str) -> str:
 		end = raw.find(raw[0], 1)
 		return raw[1:end] if end > 0 else raw[1:]
 	return raw.split("#", 1)[0].strip()
-
-
-def read_json_object(path: Path) -> dict:
-	"""JSON-объект файла; нет или битый — пустой словарь."""
-	data, _error = load_json(path)
-	return data or {}
 
 
 def profile_rows(dsh_home: Path) -> list:
@@ -413,7 +409,7 @@ def check_delivery(report: Report, dsh_home: Path, bundle: dict):
 # ── 3. skills ───────────────────────────────────────────────────────────────
 
 def check_skills(report: Report, dsh_home: Path, bundle: dict, root: Path):
-	"""15 контурных скиллов, 3 команды, скиллы Юники, затенения."""
+	"""15 контурных скиллов, 3 команды и затенения в пользовательских корнях."""
 	if not bundle:
 		report.fail("skills", "скиллы не проверены: пакет bundle не найден",
 		            code="skills.unchecked")
@@ -454,33 +450,6 @@ def check_skills(report: Report, dsh_home: Path, bundle: dict, root: Path):
 		            code="skills.commands")
 	else:
 		report.ok("skills", f"{len(commands)} команды /1c-* на месте")
-
-	unica_dir = Path.home() / ".local" / "share" / "unica" / "skills"
-	unica = {path.name for path in unica_dir.iterdir()
-	         if (path / "SKILL.md").is_file()} if unica_dir.is_dir() else set()
-	report.sections["skills"]["unica"] = len(unica)
-	if unica:
-		# Версия скиллов — из SOURCE.json поставки, ожидание — unica.yaml.
-		try:
-			want = load_unica_versions()["tag"].removeprefix("v")
-			marker = json.loads((unica_dir / "SOURCE.json").read_text(encoding="utf-8"))
-			got = str(marker.get("version") or "")
-			if got != want:
-				report.warn("skills", f"скиллы Юники {got or '?'}, контур ожидает {want} "
-				            "(unica.yaml) — ставит scripts/install_unica_skills.py",
-				            code="skills.unica-version")
-			else:
-				report.ok("skills", f"скиллы Юники на машине: {len(unica)} (версия {got})")
-		except (OSError, json.JSONDecodeError) as error:
-			report.warn("skills", f"скиллы Юники на машине: {len(unica)}, SOURCE.json не "
-			            f"читается ({error}) — сверка версии пропущена; ставит "
-			            "scripts/install_unica_skills.py", code="skills.unica-marker")
-		except RuntimeError as error:
-			report.warn("skills", str(error), code="skills.unica-version")
-	else:
-		report.warn("skills", f"скиллов Юники нет ({unica_dir}) — сессия без знания "
-		            "Юники; ставит scripts/install_unica_skills.py",
-		            code="skills.unica-missing")
 
 	shadows = []
 	for user_root in (Path(dsh_home) / "skills", Path.home() / ".agents" / "skills",
@@ -551,133 +520,85 @@ def http_alive(url: str, timeout: float = 3.0):
 		return False, type(error).__name__
 
 
-def unica_target():
-	"""Платформенный каталог артефактов Юники (как в `1c-unica-artifacts`)."""
-	machine = platform.machine().lower()
-	if sys.platform.startswith("win"):
-		return "win-x64"
-	if sys.platform == "darwin":
-		return "darwin-arm64" if machine in ("arm64", "aarch64") else "darwin-x64"
-	if machine in ("x86_64", "amd64"):
-		return "linux-x64"
-	if machine in ("arm64", "aarch64"):
-		return "linux-arm64"
-	return ""
-
-
-def check_unica_artifacts(report: Report) -> None:
-	"""Артефакты рантайма: манифест установленной Юники ↔ кэш.
-
-	MCP-сервер стартует и без недокачанных артефактов — провал всплывает
-	`provider_unavailable` на первом вызове провайдера, а не на старте.
-	Лечение — скилл `1c-unica-artifacts`.
-	"""
-	share = Path.home() / ".local" / "share" / "unica"
+def check_unica_liveness(report: Report, root: Path, no_ping: bool, bundle: dict) -> dict:
+	"""Плагин Unica в профиле: манифест, bootstrap, скиллы, кэш и живой ping."""
+	server = {"name": "unica", "transport": "stdio", "state": "ok"}
+	profile_dir = bundle.get("profileDir") if bundle else None
+	if profile_dir is None:
+		report.fail("mcp", "MCP unica не проверен: пакет контура не установлен — "
+		            "сначала установи bundle", code="mcp.unica-plugin-missing")
+		server.update({"state": "missing", "detail": ""})
+		return server
+	profile = str(bundle.get("profile") or "")
+	plugin = unica_bundle.bundle_path(profile_dir)
+	if not plugin.is_dir():
+		report.fail("mcp", f"плагин Unica не установлен в профиле {profile or '?'} "
+		            f"({plugin}) — ставится в профиль DSH (docs/UNICA.md)",
+		            code="mcp.unica-plugin-missing")
+		server.update({"state": "missing", "detail": str(plugin)})
+		return server
 	try:
 		expected = load_unica_versions()
 	except RuntimeError as error:
 		report.fail("mcp", str(error), code="mcp.unica-config")
-		return
-	manifests = sorted(share.glob("*/runtime-manifest.json")) if share.is_dir() else []
-	if not manifests:
-		report.warn("mcp", f"runtime-manifest.json Юники не найден ({share}) — сверка "
-		            "артефактов пропущена", code="mcp.unica-artifacts-unknown")
-		return
-	manifest_path = max(manifests, key=lambda path: parse_version(path.parent.name))
-	version = manifest_path.parent.name
-	if not version_ge(version, expected["min"]):
-		report.fail("mcp", f"Юника {version} < минимальной {expected['min']} (unica.yaml) — "
-		            "пресет требует свежий рантайм", code="mcp.unica-version")
-	manifest = read_json_object(manifest_path)
-	artifacts = manifest.get("artifacts")
-	if not isinstance(artifacts, dict) or not artifacts:
-		report.warn("mcp", f"runtime-manifest.json Юники не читается ({manifest_path}) — "
-		            "сверка артефактов пропущена", code="mcp.unica-artifacts-unknown")
-		return
-	for name in ("unica", "bsl-analyzer", "v8-runner"):
-		spec = artifacts.get(name)
-		got = str(spec.get("version") or "") if isinstance(spec, dict) else ""
-		if got != expected[name]:
-			report.fail("mcp", f"артефакт {name}: контур ожидает {expected[name]} (unica.yaml), "
-			            f"в манифесте {got or 'нет'} — обновление не завершено; "
-			            "процедура: docs/UNICA.md", code="mcp.unica-version")
-	target = unica_target()
-	if not target:
-		report.warn("mcp", f"платформа {platform.machine()} не опознана — сверка "
-		            "артефактов пропущена", code="mcp.unica-artifacts-unknown")
-		return
-	runtimes = share / "runtimes"
-	if not runtimes.is_dir():
-		report.warn("mcp", "кэш рантаймов Юники не создан — первый старт качает "
-		            "артефакты; повтори проверку позже",
-		            code="mcp.unica-runtimes-missing")
-		return
-	applicable = good = 0
-	for name, spec in sorted(artifacts.items()):
-		entry = (spec.get("targets") or {}).get(target) if isinstance(spec, dict) else None
-		if not entry:
-			continue  # артефакт не поставляется под эту платформу
-		applicable += 1
-		artifact_version = str(spec.get("version") or "")
-		sha = str((entry.get("asset") or {}).get("sha256") or "")
-		artifact_dir = runtimes / name / f"{artifact_version}--{sha}" / target
-		if not artifact_dir.is_dir():
-			report.fail("mcp", f"артефакт {name} {artifact_version} отсутствует в кэше "
-			            f"({runtimes / name}) — провайдер ответит provider_unavailable; "
-			            "лечение: скилл 1c-unica-artifacts", code="mcp.unica-artifacts")
-			continue
-		files_ok = all((artifact_dir / str(item.get("path", "__missing__"))).is_file()
-		               for item in (entry.get("files") or []) if isinstance(item, dict))
-		if not files_ok:
-			report.fail("mcp", f"артефакт {name} {artifact_version}: в {target}/ не все "
-			            "файлы из манифеста — незавершённая установка; скилл "
-			            "1c-unica-artifacts", code="mcp.unica-artifacts")
-			continue
-		ready_ok = False
-		ready, _error = load_json(artifact_dir / ".ready.json")
-		if ready:
-			ready_ok = (ready.get("version") == artifact_version
-			            and ready.get("target") == target
-			            and ready.get("assetSha256") == sha)
-		if not ready_ok:
-			report.fail("mcp", f"артефакт {name} {artifact_version}: .ready.json "
-			            "отсутствует или расходится с манифестом — установка не "
-			            "признана завершённой; скилл 1c-unica-artifacts",
-			            code="mcp.unica-artifacts")
-			continue
-		good += 1
-	if applicable and good == applicable:
-		report.ok("mcp", f"артефакты манифеста Юники на месте ({good} из {applicable}, "
-		          f"{target})")
-	partial = runtimes / ".partial"
-	if partial.is_dir() and any(item.is_file() for item in partial.rglob("*")):
-		report.warn("mcp", "в кэше рантаймов остался .partial — след оборванной "
-		            "закачки; сам не мешает, но говорит, что закачка не работает "
-		            "(скилл 1c-unica-artifacts)", code="mcp.unica-partial")
-
-
-def check_unica_liveness(report: Report, root: Path, no_ping: bool) -> dict:
-	"""Лаунчер Юники и (если не `--no-ping`) живой MCP-handshake."""
-	configured = os.environ.get("UNICA_LAUNCHER") or ""
-	candidate = Path(configured) if configured else Path.home() / ".local" / "bin" / "unica"
-	launcher = ""
-	if candidate.is_file() and os.access(str(candidate), os.X_OK):
-		launcher = str(candidate)
-	elif not configured:
-		launcher = shutil.which("unica") or ""
-	server = {"name": "unica", "transport": "stdio", "state": "ok"}
-	if not launcher:
-		report.fail("mcp", f"MCP unica не поднимется: лаунчер не найден ({candidate}); "
-		            "ставит установка Юники (docs/UNICA.md)", code="mcp.unica-missing")
-		server.update({"state": "missing", "detail": str(candidate)})
+		expected = None
+	try:
+		manifest = unica_bundle.manifest(plugin)
+	except RuntimeError as error:
+		report.fail("mcp", str(error), code="mcp.unica-plugin-missing")
+		server.update({"state": "missing", "detail": str(plugin)})
 		return server
-	check_unica_artifacts(report)
+	if expected is not None:
+		release = manifest.get("release")
+		tag = str(release.get("tag") or "") if isinstance(release, dict) else ""
+		if tag != expected["tag"]:
+			report.fail("mcp", f"release.tag: контур ожидает {expected['tag']} "
+			            f"(unica.yaml), в манифесте {tag or 'нет'} — плагин собран не "
+			            "из того релиза", code="mcp.unica-version")
+		artifacts = manifest.get("artifacts")
+		artifacts = artifacts if isinstance(artifacts, dict) else {}
+		for name in ("unica", "bsl-analyzer", "v8-runner"):
+			spec = artifacts.get(name)
+			got = str(spec.get("version") or "") if isinstance(spec, dict) else ""
+			if got != expected[name]:
+				report.fail("mcp", f"артефакт {name}: контур ожидает {expected[name]} "
+				            f"(unica.yaml), в манифесте {got or 'нет'} — обновление не "
+				            "завершено; процедура: docs/UNICA.md", code="mcp.unica-version")
+		unica_spec = artifacts.get("unica")
+		unica_version = str(unica_spec.get("version") or "") if isinstance(unica_spec, dict) else ""
+		if unica_version and not version_ge(unica_version, expected["min"]):
+			report.fail("mcp", f"Unica {unica_version} < минимальной {expected['min']} "
+			            "(unica.yaml) — плагин требует свежий рантайм",
+			            code="mcp.unica-version")
+	try:
+		entry = unica_bundle.bootstrap(plugin)
+	except RuntimeError as error:
+		report.fail("mcp", str(error), code="mcp.unica-plugin-missing")
+		server.update({"state": "missing", "detail": str(plugin)})
+		return server
+	skills_dir = unica_bundle.skills(plugin)
+	entries = skills_dir.iterdir() if skills_dir.is_dir() else ()
+	found = sum(1 for path in entries
+	            if path.is_dir() and (path / "SKILL.md").is_file())
+	report.sections["mcp"]["unicaSkills"] = found
+	if found == UNICA_SKILLS:
+		report.ok("mcp", f"скиллы Unica в бандле: {found}")
+	else:
+		report.warn("mcp", f"скиллы Unica в бандле: {found} из {UNICA_SKILLS} — поставка "
+		            f"неполная ({skills_dir})", code="mcp.unica-skills")
+	cache = unica_bundle.runtime_cache()
+	if cache.is_dir():
+		report.ok("mcp", f"кэш рантаймов Unica: {cache}")
+	else:
+		report.warn("mcp", "кэш рантаймов Unica не создан — первый вызов скачает "
+		            "рантаймы", code="mcp.unica-runtimes-missing")
 	if no_ping:
-		report.ok("mcp", f"unica: лаунчер {launcher} (ping пропущен: --no-ping)")
-		server["detail"] = launcher
+		report.ok("mcp", f"unica: плагин {plugin} (ping пропущен: --no-ping)")
+		server["detail"] = str(entry)
 		return server
 	ping = Path(__file__).resolve().parent / "unica_ping.py"
-	command = [sys.executable, str(ping), "--timeout=180", "--json", f"--project={root}"]
+	command = [sys.executable, str(ping), "--timeout=180", "--json",
+	           f"--project={root}", f"--profile={profile}"]
 	try:
 		done = subprocess.run(command, capture_output=True, text=True, timeout=200)
 	except subprocess.TimeoutExpired:
@@ -694,19 +615,11 @@ def check_unica_liveness(report: Report, root: Path, no_ping: bool) -> dict:
 	code = result.get("code")
 	message = str(result.get("message") or (done.stdout or "")[:160])
 	if code == 0:
-		# Живая версия ядра — из serverInfo handshake: лаунчер мог остаться
-		# на прежней версии (sort -V ставит rc выше финала той же версии).
-		try:
-			expected = load_unica_versions()
-		except RuntimeError as error:
-			report.fail("mcp", str(error), code="mcp.unica-config")
-			expected = None
 		live_version = str(result.get("version") or "")
 		if expected is not None and live_version != expected["unica"]:
-			report.fail("mcp", f"лаунчер отдаёт {live_version or '?'} вместо "
-			            f"{expected['unica']} (unica.yaml): прежняя версия не снесена — "
-			            "scripts/install_unica_runtime.py --prune или UNICA_GLOBAL_VERSION",
-			            code="mcp.unica-version")
+			report.fail("mcp", f"плагин Unica отдаёт {live_version or '?'} вместо "
+			            f"{expected['unica']} (unica.yaml): манифест и рантайм "
+			            "разошлись — переустанови бандл", code="mcp.unica-version")
 			server.update({"state": "stale", "detail": message})
 		else:
 			report.ok("mcp", f"MCP unica жив: {message}")
@@ -907,7 +820,7 @@ def check_instances(report: Report, project: dict) -> list:
 	return records
 
 
-def check_mcp(report: Report, root: Path, no_ping: bool) -> dict:
+def check_mcp(report: Report, root: Path, no_ping: bool, bundle: dict) -> dict:
 	"""Записи пресета и живость серверов."""
 	project = read_project(root)
 	for problem in project["problems"]:
@@ -921,7 +834,7 @@ def check_mcp(report: Report, root: Path, no_ping: bool) -> dict:
 		{"name": "1c-db", "transport": "streamable-http", "url": project["dbUrl"]},
 		{"name": "1c-kd", "transport": "streamable-http", "url": project["kdUrl"]},
 	]
-	servers.append(check_unica_liveness(report, root, no_ping))
+	servers.append(check_unica_liveness(report, root, no_ping, bundle))
 	servers.append(check_testpilot(report, root))
 	records.extend(check_instances(report, project))
 
@@ -1473,15 +1386,13 @@ def _live_processes() -> list:
 
 
 def _resolve_runner():
-	"""Бинарник v8-runner из кэша рантаймов Юники по версии unica.yaml."""
+	"""Бинарник v8-runner из кэша рантаймов Unica по версии unica.yaml."""
 	try:
 		version = load_unica_versions()["v8-runner"]
+		target = unica_bundle.target()
 	except RuntimeError:
 		return None
-	target = unica_target()
-	if not target:
-		return None
-	runtimes = Path.home() / ".local" / "share" / "unica" / "runtimes" / "v8-runner"
+	runtimes = unica_bundle.runtime_cache() / "v8-runner"
 	for path in sorted(runtimes.glob(f"{version}--*/{target}/*/v8-runner")):
 		if path.is_file() and os.access(str(path), os.X_OK):
 			return path
@@ -1697,7 +1608,7 @@ def main() -> int:
 	bundle = check_bundle(report, dsh_home, flags["profile"])
 	check_delivery(report, dsh_home, bundle)
 	check_skills(report, dsh_home, bundle, root)
-	project = check_mcp(report, root, flags["no_ping"])
+	project = check_mcp(report, root, flags["no_ping"], bundle)
 	check_layout(report, root)
 	check_project(report, root, project)
 	check_state(report)

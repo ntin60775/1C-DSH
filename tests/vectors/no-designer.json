@@ -126,7 +126,7 @@
     "steps": [
       {
         "phase": "pre",
-        "call": { "tool": "bash", "args": { "command": "$HOME/.local/share/unica/runtimes/v8-runner/0.18.1--abc/linux-x64/v8-runner-linux-x86_64-musl/v8-runner make ПФ --output build/out/epf" } },
+        "call": { "tool": "bash", "args": { "command": "$HOME/.dsh/unica/runtimes/v8-runner/0.19.2--abc/linux-x64/v8-runner-linux-x86_64-musl/v8-runner make ПФ --output build/out/epf" } },
         "expect": { "decision": "deny", "code": "designer-make" }
       }
     ]

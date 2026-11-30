@@ -9,11 +9,10 @@
  * На старте агента и перед первым шагом:
  *
  * - поднимает провайдер скиллов в области агента — 15 контурных скиллов,
- *   3 команды (`/1c-*`), вендоренные паки проекта (`.dsh/1c/skills`) и
- *   скиллы Юники с машины;
- * - монтирует MCP-серверы проекта (`unica`, `1c-testpilot`, `1c-db` с
- *   инстансами, `1c-kd`) в области агента: `unica` получает cwd проекта и
- *   глобальный кэш рантаймов, адреса тулкита — из `.dsh/1c`;
+ *   3 команды (`/1c-*`) и вендоренные паки проекта (`.dsh/1c/skills`);
+ * - монтирует MCP-серверы проекта (`1c-testpilot`, `1c-db` с инстансами,
+ *   `1c-kd`) в области агента; адреса тулкита — из `.dsh/1c`. Unica сюда
+ *   не входит: её инструменты поднимает upstream-плагин в профиле DSH;
  * - публикует `DSH_1C_ROOT` — путь к пакету контура для скриптов команд;
  *   регистрация реактивная (`ctx.inject(['shellEnv'])`): сервис может
  *   подняться позже плагина, жёсткой зависимости нет.
@@ -79,7 +78,7 @@ function readText(path: string): string | null {
 export interface Delivery {
   /** Проект 1С, к которому привязана доставка. */
   readonly project: ContourProject
-  /** Корни скиллов: пакет контура, вендоренные паки проекта и глобальная установка Юники. */
+  /** Корни скиллов: пакет контура и вендоренные паки проекта. */
   readonly skills: readonly string[]
   /** MCP-записи проекта. */
   readonly mcp: readonly McpRow[]
@@ -104,7 +103,7 @@ export function planDelivery(
     : { packageRoot: options.root, home: options.home, env: options.env }
   return {
     project,
-    skills: skillDirs(options.root, options.home, join(dataDir, 'skills')),
+    skills: skillDirs(options.root, join(dataDir, 'skills')),
     mcp: mcpRows(project, reading, deliveryEnv),
     problems: reading.problems,
   }

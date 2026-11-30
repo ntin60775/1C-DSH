@@ -27,7 +27,12 @@
         чистой установки: недостающие пины ibcmd дописываются, повтор идемпотентен,
         чужой провайдер не перетирается (конфликт), без --fix файлы не меняются,
         просроченный замок ИБ убран / живой остался; отбор DESIGNER-процессов —
-        чистая функция (чужой путь и ENTERPRISE не отбираются).
+        чистая функция (чужой путь и ENTERPRISE не отбираются);
+  spec: юнит Unica 0.17 — doctor читает бандл `@ingvarconsulting/unica` из
+        профиля DSH: бандла нет — FAIL `mcp.unica-plugin-missing`, манифест
+        расходится с unica.yaml — FAIL `mcp.unica-version`, скиллов не 50 —
+        WARN `mcp.unica-skills`, живой ping сверяет версию ядра с unica.yaml,
+        `--no-ping` не запускает bootstrap.
 
 Сеть: фикстуры пробуют только заведомо закрытый 127.0.0.1:1, поэтому проба
 `1c-db` даёт WARN, а не FAIL. Запуск: python3 tests/test_doctor.py
@@ -35,7 +40,6 @@
 import json
 import os
 from collections import defaultdict
-import shutil
 import subprocess
 import sys
 import tempfile
@@ -45,8 +49,13 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _lib import check, summary  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
+sys.path.insert(0, str(REPO / "scripts"))
+import unica_bundle  # noqa: E402
+from unica_versions import load as load_unica_versions  # noqa: E402
+
 DOCTOR = REPO / "scripts" / "doctor.py"
 BUNDLE = "dsh-1c-contour"
+UNICA = unica_bundle.BUNDLE
 
 PRESET_ROW = """    - id: preset-1c
       name: '@deepseek-ai/dsh-agent-preset'
@@ -74,14 +83,14 @@ class Fixture:
 
 	def env(self, extra=None) -> dict:
 		env = dict(os.environ)
-		for name in ("DSH_1C_STATE_DIR", "UNICA_LAUNCHER",
-		             "DSH_1C_TESTPILOT", "KD_RULES_STATION", "1C_STYLE_ENGINE",
+		for name in ("DSH_1C_STATE_DIR", "DSH_PROFILE", "DSH_1C_TESTPILOT",
+		             "KD_RULES_STATION", "1C_STYLE_ENGINE",
 		             "UNICA_RUNTIME_CACHE_DIR"):
 			env.pop(name, None)
 		env["HOME"] = str(self.home)
 		env["DSH_HOME"] = str(self.dsh)
-		# Только временный каталог: ни testpilot, ни unica, ни стиль-движка
-		# с машины тест не видит.
+		# Только временный каталог: ни testpilot, ни стиль-движка с машины
+		# тест не видит; бандл Unica живёт в профиле фикстуры.
 		env["PATH"] = str(self.bin)
 		env.update(extra or {})
 		return env
@@ -107,15 +116,6 @@ class Fixture:
 		# чтобы провал показывали проверки, а не KeyError теста.
 		data = defaultdict(lambda: defaultdict(lambda: None), data)
 		return {"result": result, "data": data}
-
-
-def make_launcher(fx: Fixture) -> Path:
-	"""Лаунчер Юники: живой MCP не нужен, doctor проверяет только наличие."""
-	path = fx.home / ".local" / "bin" / "unica"
-	path.parent.mkdir(parents=True, exist_ok=True)
-	path.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
-	path.chmod(0o755)
-	return path
 
 
 def make_testpilot(fx: Fixture) -> Path:
@@ -157,18 +157,74 @@ def make_package(base: Path, *, legacy_preset: bool = False, skills: bool = True
 	return package
 
 
+def write_unica(fx: Fixture, *, skills: int = 50, versions=None,
+                bootstrap: str = "#!/bin/sh\nexit 0\n") -> Path:
+	"""Бандл `@ingvarconsulting/unica` в профиле: манифест, bootstrap, скиллы.
+
+	Версии — из unica.yaml (единственный носитель поставки); расхождение
+	задаётся явно через `versions`.
+	"""
+	values = load_unica_versions()
+	values.update(versions or {})
+	plugin = fx.dsh / "profiles" / "web" / "node_modules" / UNICA
+	plugin.mkdir(parents=True)
+	(plugin / "package.json").write_text(json.dumps(
+		{"name": UNICA, "version": values["unica"]}), encoding="utf-8")
+	(plugin / "runtime-manifest.json").write_text(json.dumps({
+		"schemaVersion": 2,
+		"release": {"tag": values["tag"]},
+		"artifacts": {name: {"version": values[name]}
+		              for name in ("unica", "bsl-analyzer", "v8-runner")},
+	}, ensure_ascii=False), encoding="utf-8")
+	name = "unica-bootstrap.exe" if sys.platform.startswith("win") else "unica-bootstrap"
+	platform_dir = {"linux": "linux-x64", "darwin": "darwin-arm64",
+	                "win32": "win-x64"}[sys.platform]
+	entry = plugin / "bootstrap" / "bin" / platform_dir / name
+	entry.parent.mkdir(parents=True)
+	entry.write_text(bootstrap, encoding="utf-8")
+	entry.chmod(0o755)
+	skills_dir = plugin / "skills"
+	skills_dir.mkdir()
+	for index in range(skills):
+		skill = skills_dir / f"skill-{index:02d}" / "SKILL.md"
+		skill.parent.mkdir()
+		skill.write_text(f"---\nname: skill-{index:02d}\n---\n", encoding="utf-8")
+	return plugin
+
+
+UNICA_VERBS = ("view", "apply", "resolve", "search", "check", "diff", "run",
+               "docs", "task.get", "task.result", "task.cancel")
+
+
+def handshake(fx: Fixture, version: str, marker: str = "") -> str:
+	"""Bootstrap бандла, отвечающий на MCP-handshake названной версией."""
+	tools = ",".join(json.dumps({"name": f"unica.{verb}"}) for verb in UNICA_VERBS)
+	line1 = ('{"jsonrpc":"2.0","id":1,"result":{"serverInfo":{"version":"'
+	         + version + '"}}}')
+	line2 = f'{{"jsonrpc":"2.0","id":2,"result":{{"tools":[{tools}]}}}}'
+	touch = f'printf run > "$HOME/{marker}"\n' if marker else ""
+	return f"#!/bin/sh\n{touch}printf '%s\\n' '{line1}' '{line2}'\n"
+
+
 def write_install(fx: Fixture, package: Path, *, selected: str = "standard",
-                  bundle: bool = True) -> None:
+                  bundle: bool = True, unica: bool = True,
+                  unica_skills: int = 50, unica_versions=None,
+                  unica_bootstrap=None, cache: bool = True) -> None:
 	profile = fx.dsh / "profiles" / "web"
-	(profile / "node_modules").mkdir(parents=True)
+	(profile / "node_modules").mkdir(parents=True, exist_ok=True)
+	dependencies = {BUNDLE: f"link:{package}"}
+	bundles = ["@deepseek-ai/dsh-base"] + ([BUNDLE] if bundle else [])
+	if unica:
+		dependencies[UNICA] = load_unica_versions()["unica"]
+		bundles.append(UNICA)
 	(profile / "package.json").write_text(json.dumps({
 		"name": "dsh-profile-web",
 		"private": True,
-		"dependencies": {BUNDLE: f"link:{package}"},
-		"dsh": {"profile": {"bundles": ["@deepseek-ai/dsh-base"]
-		                    + ([BUNDLE] if bundle else [])}},
+		"dependencies": dependencies,
+		"dsh": {"profile": {"bundles": bundles}},
 	}), encoding="utf-8")
-	os.symlink(package, profile / "node_modules" / BUNDLE)
+	if bundle:
+		os.symlink(package, profile / "node_modules" / BUNDLE)
 	patch = ""
 	if selected:
 		patch = ("- id: agent-preset-registry\n"
@@ -176,6 +232,11 @@ def write_install(fx: Fixture, package: Path, *, selected: str = "standard",
 		         "  config:\n"
 		         f"    selectedDefault: '{selected}'\n")
 	(profile / "cordis.patch.yml").write_text(patch, encoding="utf-8")
+	if unica:
+		write_unica(fx, skills=unica_skills, versions=unica_versions,
+		            bootstrap=unica_bootstrap or "#!/bin/sh\nexit 0\n")
+		if cache:
+			(fx.dsh / "unica" / "runtimes").mkdir(parents=True, exist_ok=True)
 
 
 V8PROJECT = "workPath: build\nformat: DESIGNER\nsource-set:\n  - name: main\n    type: CONFIGURATION\n    path: src/cf\n"
@@ -255,9 +316,10 @@ def main() -> int:
 	with tempfile.TemporaryDirectory() as tmp:
 		# ── 1. Здоровая установка: exit 0, --json с шестью полями ──
 		fx = Fixture(Path(tmp) / "healthy")
-		make_launcher(fx)
 		make_testpilot(fx)
-		write_install(fx, make_package(Path(tmp) / "healthy" / "pkgsrc"))
+		write_install(fx, make_package(Path(tmp) / "healthy" / "pkgsrc"),
+		              unica_bootstrap=handshake(fx, load_unica_versions()["unica"],
+		                                        "ping-ran"))
 		write_project(fx)
 		registry = write_registry(fx)
 		health = fx.report()
@@ -277,6 +339,13 @@ def main() -> int:
 		      and data["delivery"]["default"] == "standard", json.dumps(data["delivery"]))
 		check("--json: скиллов 15 из 15", data["skills"]["found"] == 15
 		      and data["skills"]["expected"] == 15, json.dumps(data["skills"]))
+		check("--json: бандл Unica — манифест по yaml и 50 скиллов",
+		      data["mcp"]["unicaSkills"] == 50
+		      and any("скиллы Unica в бандле: 50" in item
+		              for item in data["mcp"]["messages"] or []),
+		      json.dumps(data["mcp"], ensure_ascii=False)[:600])
+		check("--no-ping не запускает bootstrap бандла",
+		      not (fx.home / "ping-ran").exists(), "bootstrap запускался")
 		check("--json: раскладка .dsh/1c", data["layout"]["dir"] == ".dsh/1c",
 		      json.dumps(data["layout"]))
 		check("здоровая установка — ни одного FAIL", not failing(data), failing(data))
@@ -297,7 +366,6 @@ def main() -> int:
 
 		# ── 1a. Команда testpilot только в PATH — диагностическая ветка резолва ──
 		fx_pathbin = Fixture(Path(tmp) / "pathbin")
-		make_launcher(fx_pathbin)
 		pathbin = fx_pathbin.bin / "1c-testpilot"
 		pathbin.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
 		pathbin.chmod(0o755)
@@ -333,7 +401,6 @@ def main() -> int:
 		)
 		for index, (label, text, expect, suffix) in enumerate(profile_cases):
 			fx_prof = Fixture(Path(tmp) / f"profile-base-{index}")
-			make_launcher(fx_prof)
 			make_testpilot(fx_prof)
 			write_install(fx_prof, make_package(Path(tmp) / f"profile-base-{index}" / "pkgsrc"))
 			write_project(fx_prof)
@@ -367,7 +434,6 @@ def main() -> int:
 
 		# spec: T12 — критерий 1: нечитаемый профиль не роняет doctor
 		fx_raw = Fixture(Path(tmp) / "profile-base-raw")
-		make_launcher(fx_raw)
 		make_testpilot(fx_raw)
 		write_install(fx_raw, make_package(Path(tmp) / "profile-base-raw" / "pkgsrc"))
 		write_project(fx_raw)
@@ -387,7 +453,6 @@ def main() -> int:
 
 		# ── 1c. Скилл bsp: вендорен — ok; нет — WARN project.bsp-missing, exit 0 ──
 		fx_bsp = Fixture(Path(tmp) / "bsp-missing")
-		make_launcher(fx_bsp)
 		make_testpilot(fx_bsp)
 		write_install(fx_bsp, make_package(Path(tmp) / "bsp-missing" / "pkgsrc"))
 		write_project(fx_bsp)
@@ -406,7 +471,6 @@ def main() -> int:
 
 		# ── 2. Фикстура «пресет-копия в патче»: свой код и своя причина ──
 		fx_preset = Fixture(Path(tmp) / "preset-copy")
-		make_launcher(fx_preset)
 		make_testpilot(fx_preset)
 		write_install(fx_preset, make_package(Path(tmp) / "preset-copy" / "pkgsrc",
 		                                      legacy_preset=True))
@@ -430,7 +494,6 @@ def main() -> int:
 
 		# ── 3. Фикстура «MCP не поднялся»: нет команды 1c-testpilot ──
 		fx_mcp = Fixture(Path(tmp) / "no-mcp")
-		make_launcher(fx_mcp)
 		write_install(fx_mcp, make_package(Path(tmp) / "no-mcp" / "pkgsrc"))
 		write_project(fx_mcp)
 		broken_mcp = fx_mcp.report()
@@ -452,7 +515,6 @@ def main() -> int:
 
 		# ── 4. Фикстура «скиллов ноль»: свой код и своя причина ──
 		fx_skills = Fixture(Path(tmp) / "no-skills")
-		make_launcher(fx_skills)
 		make_testpilot(fx_skills)
 		write_install(fx_skills, make_package(Path(tmp) / "no-skills" / "pkgsrc",
 		                                      skills=False))
@@ -479,7 +541,6 @@ def main() -> int:
 
 		# ── 5. Умолчание 1c — миграционный хвост: WARN, exit 0 ──
 		fx_default = Fixture(Path(tmp) / "stale-default")
-		make_launcher(fx_default)
 		make_testpilot(fx_default)
 		write_install(fx_default, make_package(Path(tmp) / "stale-default" / "pkgsrc"),
 		              selected="1c")
@@ -496,7 +557,6 @@ def main() -> int:
 		# умолчание читается из patch-документа профиля и home-слоя;
 		# DSH применяет home последним; для delivery это только WARN-хвост.
 		fx_layers = Fixture(Path(tmp) / "layers")
-		make_launcher(fx_layers)
 		make_testpilot(fx_layers)
 		write_install(fx_layers, make_package(Path(tmp) / "layers" / "pkgsrc"),
 		              selected="standard")
@@ -535,7 +595,6 @@ def main() -> int:
 		# spec: docs/plans/dsh-contour.md, «Готово» 9 — раскладка одна, DSH;
 		# проект без входов контура не развёрнут (bootstrap — команда оператора).
 		fx_empty = Fixture(Path(tmp) / "no-layout")
-		make_launcher(fx_empty)
 		make_testpilot(fx_empty)
 		write_install(fx_empty, make_package(Path(tmp) / "no-layout" / "pkgsrc"))
 		write_project(fx_empty)
@@ -548,7 +607,6 @@ def main() -> int:
 
 		# ── 8. Чужой профиль и невключённый bundle — разные коды ──
 		fx_profile = Fixture(Path(tmp) / "profile")
-		make_launcher(fx_profile)
 		make_testpilot(fx_profile)
 		write_install(fx_profile, make_package(Path(tmp) / "profile" / "pkgsrc"))
 		write_project(fx_profile)
@@ -557,7 +615,6 @@ def main() -> int:
 		      unknown["data"]["bundle"]["code"] == "bundle.no-profile",
 		      json.dumps(unknown["data"]["bundle"])[:400])
 		fx_off = Fixture(Path(tmp) / "not-enabled")
-		make_launcher(fx_off)
 		make_testpilot(fx_off)
 		write_install(fx_off, make_package(Path(tmp) / "not-enabled" / "pkgsrc"),
 		              bundle=False)
@@ -569,7 +626,6 @@ def main() -> int:
 
 		# ── 9. Проект: схема 0.15 ловится (старая проверка жива) ──
 		fx_schema = Fixture(Path(tmp) / "schema")
-		make_launcher(fx_schema)
 		make_testpilot(fx_schema)
 		write_install(fx_schema, make_package(Path(tmp) / "schema" / "pkgsrc"))
 		write_project(fx_schema)
@@ -582,7 +638,6 @@ def main() -> int:
 
 		# ── 9b. Маршрутизация run-операций: пины ibcmd (инвариант 8) ──
 		fx_pins = Fixture(Path(tmp) / "pins-missing")
-		make_launcher(fx_pins)
 		make_testpilot(fx_pins)
 		write_install(fx_pins, make_package(Path(tmp) / "pins-missing" / "pkgsrc"))
 		write_project(fx_pins, v8local="infobases:\n  origin:\n    connection: 'File=build/ib'\n")
@@ -593,7 +648,6 @@ def main() -> int:
 		      json.dumps(pins_missing["data"]["project"])[:400])
 
 		fx_foreign = Fixture(Path(tmp) / "pins-foreign")
-		make_launcher(fx_foreign)
 		make_testpilot(fx_foreign)
 		write_install(fx_foreign, make_package(Path(tmp) / "pins-foreign" / "pkgsrc"))
 		write_project(fx_foreign, v8local=V8LOCAL.replace("push: ibcmd", "push: designer"))
@@ -604,7 +658,6 @@ def main() -> int:
 		      json.dumps(pins_foreign["data"]["project"])[:400])
 
 		fx_pinned = Fixture(Path(tmp) / "pins-full")
-		make_launcher(fx_pinned)
 		make_testpilot(fx_pinned)
 		write_install(fx_pinned, make_package(Path(tmp) / "pins-full" / "pkgsrc"))
 		write_project(fx_pinned)
@@ -615,7 +668,6 @@ def main() -> int:
 
 		# ── 10. Незавершённая топология — FAIL с ритуалом навыка ──
 		fx_topo = Fixture(Path(tmp) / "topology")
-		make_launcher(fx_topo)
 		make_testpilot(fx_topo)
 		write_install(fx_topo, make_package(Path(tmp) / "topology" / "pkgsrc"))
 		write_project(fx_topo, topology=False)
@@ -629,7 +681,6 @@ def main() -> int:
 		# spec: docs/plans/dsh-contour.md, решение 7 — состояние задаёт
 		# DSH_1C_STATE_DIR; legacy-переменная ZCode снята (Т10).
 		fx_state = Fixture(Path(tmp) / "state")
-		make_launcher(fx_state)
 		make_testpilot(fx_state)
 		write_install(fx_state, make_package(Path(tmp) / "state" / "pkgsrc"))
 		write_project(fx_state)
@@ -643,7 +694,6 @@ def main() -> int:
 
 		# ── 12. Инстансы 1c-db: коллизия ловится, MCP-запись названа ──
 		fx_inst = Fixture(Path(tmp) / "instances")
-		make_launcher(fx_inst)
 		make_testpilot(fx_inst)
 		write_install(fx_inst, make_package(Path(tmp) / "instances" / "pkgsrc"))
 		write_project(fx_inst)
@@ -663,7 +713,6 @@ def main() -> int:
 		# spec: docs/plans/dsh-contour.md, «Готово» 9 — реестр читают doctor
 		# и оператор; запись создаёт перевод проекта в парк.
 		fx_noreg = Fixture(Path(tmp) / "no-registry")
-		make_launcher(fx_noreg)
 		make_testpilot(fx_noreg)
 		write_install(fx_noreg, make_package(Path(tmp) / "no-registry" / "pkgsrc"))
 		write_project(fx_noreg)
@@ -677,7 +726,6 @@ def main() -> int:
 		           / "projects.json").exists(), "doctor создал запись")
 
 		fx_div = Fixture(Path(tmp) / "registry-diverged")
-		make_launcher(fx_div)
 		make_testpilot(fx_div)
 		write_install(fx_div, make_package(Path(tmp) / "registry-diverged" / "pkgsrc"))
 		write_project(fx_div)
@@ -692,7 +740,6 @@ def main() -> int:
 		      json.dumps(div["data"]["project"])[:400])
 
 		fx_bad = Fixture(Path(tmp) / "registry-broken")
-		make_launcher(fx_bad)
 		make_testpilot(fx_bad)
 		write_install(fx_bad, make_package(Path(tmp) / "registry-broken" / "pkgsrc"))
 		write_project(fx_bad)
@@ -705,7 +752,6 @@ def main() -> int:
 
 		# spec: Т10 — контур не развёрнут: запись реестра none подтверждается.
 		fx_none = Fixture(Path(tmp) / "registry-none")
-		make_launcher(fx_none)
 		make_testpilot(fx_none)
 		write_install(fx_none, make_package(Path(tmp) / "registry-none" / "pkgsrc"))
 		write_project(fx_none)
@@ -719,66 +765,145 @@ def main() -> int:
 		      none_reg["data"]["project"]["registry"] == "ok",
 		      json.dumps(none_reg["data"]["project"])[:400])
 
-		# spec: обновление Юники — живая версия лаунчера и версия скиллов
-		# сверяются с unica.yaml; рассинхрон называется кодом, не молчит.
-		sys.path.insert(0, str(REPO / "scripts"))
-		from unica_versions import load as load_unica_versions
-		expected_version = load_unica_versions()["unica"]
-		verbs = ["run", "apply", "docs", "view", "check", "search", "resolve", "diff"]
-		tools = ",".join(json.dumps({"name": f"unica.{verb}"}) for verb in verbs)
+		# spec: юнит Unica 0.17 — бандл живёт в профиле DSH, doctor сличает
+		# манифест с unica.yaml, скиллы и живость ядра; рассинхрон называется
+		# кодом, а не молчит.
+		values = load_unica_versions()
+		expected_version = values["unica"]
 
-		def handshake_launcher(fx: Fixture, version: str) -> None:
-			# PATH фикстуры изолирован: только builtin printf, не cat.
-			line1 = ('{"jsonrpc":"2.0","id":1,"result":{"serverInfo":{"version":"'
-			         + version + '"}}}')
-			line2 = f'{{"jsonrpc":"2.0","id":2,"result":{{"tools":[{tools}]}}}}'
-			path = fx.home / ".local" / "bin" / "unica"
-			path.parent.mkdir(parents=True, exist_ok=True)
-			path.write_text(f"#!/bin/sh\nprintf '%s\\n' '{line1}' '{line2}'\n",
-			                encoding="utf-8")
-			path.chmod(0o755)
+		# ── 13a. Бандла нет в профиле — FAIL mcp.unica-plugin-missing ──
+		fx_plugin = Fixture(Path(tmp) / "no-unica")
+		make_testpilot(fx_plugin)
+		write_install(fx_plugin, make_package(Path(tmp) / "no-unica" / "pkgsrc"),
+		              unica=False)
+		write_project(fx_plugin)
+		no_plugin = fx_plugin.report()
+		check("бандла Unica нет — exit 1 и FAIL mcp.unica-plugin-missing",
+		      no_plugin["result"].returncode == 1
+		      and no_plugin["data"]["mcp"]["code"] == "mcp.unica-plugin-missing",
+		      json.dumps(no_plugin["data"]["mcp"], ensure_ascii=False)[:600])
+		check("бандла Unica нет — FAIL только в разделе mcp",
+		      [name for name, _ in failing(no_plugin["data"])] == ["mcp"],
+		      failing(no_plugin["data"]))
 
+		# ── 13a2. Манифест бандла битый — один FAIL, без каскада версий ──
+		fx_broken = Fixture(Path(tmp) / "unica-broken")
+		make_testpilot(fx_broken)
+		write_install(fx_broken, make_package(Path(tmp) / "unica-broken" / "pkgsrc"))
+		write_project(fx_broken)
+		broken_plugin = (fx_broken.dsh / "profiles" / "web" / "node_modules"
+		                 / "@ingvarconsulting" / "unica")
+		(broken_plugin / "runtime-manifest.json").write_text("{", encoding="utf-8")
+		broken = fx_broken.report()
+		check("битый манифест бандла — FAIL mcp.unica-plugin-missing",
+		      broken["result"].returncode == 1
+		      and broken["data"]["mcp"]["code"] == "mcp.unica-plugin-missing",
+		      json.dumps(broken["data"]["mcp"], ensure_ascii=False)[:400])
+		check("битый манифест бандла — FAIL только в разделе mcp",
+		      [name for name, _ in failing(broken["data"])] == ["mcp"],
+		      failing(broken["data"]))
+
+		# ── 13b. Манифест бандла расходится с unica.yaml — FAIL mcp.unica-version ──
+		fx_version = Fixture(Path(tmp) / "unica-version")
+		make_testpilot(fx_version)
+		write_install(fx_version, make_package(Path(tmp) / "unica-version" / "pkgsrc"),
+		              unica_versions={"bsl-analyzer": "0.0.1"})
+		write_project(fx_version)
+		version_mismatch = fx_version.report()
+		version_message = str(version_mismatch["data"]["mcp"]["message"])
+		check("манифест расходится с yaml — FAIL mcp.unica-version",
+		      version_mismatch["result"].returncode == 1
+		      and version_mismatch["data"]["mcp"]["code"] == "mcp.unica-version",
+		      json.dumps(version_mismatch["data"]["mcp"], ensure_ascii=False)[:600])
+		check("манифест расходится с yaml — названы ключ и оба значения",
+		      "bsl-analyzer" in version_message
+		      and values["bsl-analyzer"] in version_message
+		      and "0.0.1" in version_message, version_message[:400])
+
+		fx_tag = Fixture(Path(tmp) / "unica-tag")
+		make_testpilot(fx_tag)
+		write_install(fx_tag, make_package(Path(tmp) / "unica-tag" / "pkgsrc"),
+		              unica_versions={"tag": "v0.0.0"})
+		write_project(fx_tag)
+		tag_mismatch = fx_tag.report()
+		tag_message = str(tag_mismatch["data"]["mcp"]["message"])
+		check("тег манифеста расходится с yaml — release.tag и оба значения",
+		      tag_mismatch["result"].returncode == 1
+		      and "release.tag" in tag_message and values["tag"] in tag_message
+		      and "v0.0.0" in tag_message, tag_message[:400])
+
+		# ── 13c. Скиллов бандла не 50 — WARN mcp.unica-skills ──
+		fx_unica_skills = Fixture(Path(tmp) / "unica-skills")
+		make_testpilot(fx_unica_skills)
+		write_install(fx_unica_skills,
+		              make_package(Path(tmp) / "unica-skills" / "pkgsrc"),
+		              unica_skills=49)
+		write_project(fx_unica_skills)
+		unica_skills_report = fx_unica_skills.report()
+		check("скиллов бандла не 50 — WARN mcp.unica-skills, exit 0",
+		      unica_skills_report["result"].returncode == 0
+		      and unica_skills_report["data"]["mcp"]["status"] == "warn"
+		      and unica_skills_report["data"]["mcp"]["code"] == "mcp.unica-skills",
+		      json.dumps(unica_skills_report["data"]["mcp"],
+		                 ensure_ascii=False)[:600])
+		check("скиллов бандла не 50 — счёт назван",
+		      "49 из 50" in str(unica_skills_report["data"]["mcp"]["message"]),
+		      str(unica_skills_report["data"]["mcp"]["message"])[:300])
+
+		# ── 13d. Кэш рантаймов не создан — WARN mcp.unica-runtimes-missing ──
+		fx_cache = Fixture(Path(tmp) / "unica-cache")
+		make_testpilot(fx_cache)
+		write_install(fx_cache, make_package(Path(tmp) / "unica-cache" / "pkgsrc"),
+		              cache=False)
+		write_project(fx_cache)
+		cache_missing = fx_cache.report()
+		check("кэша рантаймов нет — WARN mcp.unica-runtimes-missing, exit 0",
+		      cache_missing["result"].returncode == 0
+		      and cache_missing["data"]["mcp"]["code"]
+		      == "mcp.unica-runtimes-missing",
+		      json.dumps(cache_missing["data"]["mcp"], ensure_ascii=False)[:600])
+		check("кэша рантаймов нет — назван первый вызов",
+		      "первый вызов скачает" in str(cache_missing["data"]["mcp"]["message"]),
+		      str(cache_missing["data"]["mcp"]["message"])[:300])
+
+		# ── 13e. Живой ping сверяет версию ядра с unica.yaml ──
 		fx_stale = Fixture(Path(tmp) / "stale-unica")
 		make_testpilot(fx_stale)
-		write_install(fx_stale, make_package(Path(tmp) / "stale-unica" / "pkgsrc"))
+		write_install(fx_stale, make_package(Path(tmp) / "stale-unica" / "pkgsrc"),
+		              unica_bootstrap=handshake(fx_stale, "0.0.1", "ping-ran"))
 		write_project(fx_stale)
-		handshake_launcher(fx_stale, "0.0.1")
-		stale = fx_stale.run_argv(str(fx_stale.project), "--json")
+		stale = fx_stale.run_argv(str(fx_stale.project), "--json", "--profile=web")
 		stale_data = json.loads(stale.stdout or "{}")
-		check("лаунчер на прежней версии — FAIL mcp.unica-version",
+		check("бандл на прежней версии — FAIL mcp.unica-version",
 		      stale.returncode == 1
 		      and stale_data.get("mcp", {}).get("code") == "mcp.unica-version",
 		      stale.stdout[-400:])
-		check("лаунчер на прежней версии — причина называет unica.yaml и --prune",
-		      "unica.yaml" in str(stale_data.get("mcp", {}).get("message"))
-		      and "--prune" in str(stale_data.get("mcp", {}).get("message")),
+		check("бандл на прежней версии — причина называет yaml и обе версии",
+		      all(item in str(stale_data.get("mcp", {}).get("message"))
+		          for item in ("unica.yaml", expected_version, "0.0.1")),
 		      str(stale_data.get("mcp", {}).get("message"))[:300])
+		check("живой ping запускает bootstrap бандла",
+		      (fx_stale.home / "ping-ran").is_file(), "bootstrap не запускался")
 
 		fx_live = Fixture(Path(tmp) / "live-unica")
 		make_testpilot(fx_live)
-		write_install(fx_live, make_package(Path(tmp) / "live-unica" / "pkgsrc"))
+		write_install(fx_live, make_package(Path(tmp) / "live-unica" / "pkgsrc"),
+		              unica_bootstrap=handshake(fx_live, expected_version, "ping-ran"))
 		write_project(fx_live)
-		handshake_launcher(fx_live, expected_version)
-		unica_skills = fx_live.home / ".local" / "share" / "unica" / "skills"
-		(unica_skills / "skill-0").mkdir(parents=True)
-		(unica_skills / "skill-0" / "SKILL.md").write_text("---\nname: x\n---\n",
-		                                                   encoding="utf-8")
-		(unica_skills / "SOURCE.json").write_text(
-			json.dumps({"version": "0.0.1", "skills": 1}), encoding="utf-8")
-		live = fx_live.run_argv(str(fx_live.project), "--json")
+		live = fx_live.run_argv(str(fx_live.project), "--json", "--profile=web")
 		live_data = json.loads(live.stdout or "{}")
-		check("живая версия из yaml — mcp не fail",
+		check("живая версия ядра совпадает с yaml — mcp не fail",
 		      live.returncode == 0 and live_data.get("mcp", {}).get("status") != "fail",
 		      live.stdout[-400:])
-		check("скиллы Юники прежней версии — WARN skills.unica-version",
-		      live_data.get("skills", {}).get("code") == "skills.unica-version",
-		      json.dumps(live_data.get("skills", {}))[:400])
+		check("живой ping отвечает ok",
+		      any("MCP unica жив" in item
+		          for item in (live_data.get("mcp", {}).get("messages") or [])),
+		      json.dumps(live_data.get("mcp", {}), ensure_ascii=False)[:500])
 
 		# ── 14. --fix: механическая конвергенция к эталону чистой установки ──
 		# spec: решение оператора — doctor --fix закрывает мешающее состояние
 		#       в границах проекта; без --fix read-only (обратная совместимость).
 		import time
-		sys.path.insert(0, str(REPO / "scripts"))
 		import doctor
 
 		# invariant: отбор процессов — чистая функция, чужое не трогается.
@@ -802,7 +927,6 @@ def main() -> int:
 
 		# --fix дописывает недостающие пины (фикстура как в test_topology_fix).
 		fx_fix = Fixture(Path(tmp) / "fix-pins")
-		make_launcher(fx_fix)
 		make_testpilot(fx_fix)
 		write_install(fx_fix, make_package(Path(tmp) / "fix-pins" / "pkgsrc"))
 		write_project(fx_fix, v8local="infobases:\n  origin:\n    connection: 'File=build/ib'\n")
@@ -829,7 +953,6 @@ def main() -> int:
 
 		# Чужой провайдер не перетирается, конфликт назван, rc 1.
 		fx_conf = Fixture(Path(tmp) / "fix-conflict")
-		make_launcher(fx_conf)
 		make_testpilot(fx_conf)
 		write_install(fx_conf, make_package(Path(tmp) / "fix-conflict" / "pkgsrc"))
 		write_project(fx_conf, v8local=V8LOCAL.replace("push: ibcmd", "push: designer"))
@@ -850,7 +973,6 @@ def main() -> int:
 
 		# Без --fix файлы не меняются и поля fix нет (read-only).
 		fx_ro = Fixture(Path(tmp) / "fix-readonly")
-		make_launcher(fx_ro)
 		make_testpilot(fx_ro)
 		write_install(fx_ro, make_package(Path(tmp) / "fix-readonly" / "pkgsrc"))
 		write_project(fx_ro, v8local="infobases:\n  origin:\n    connection: 'File=build/ib'\n")
@@ -864,7 +986,6 @@ def main() -> int:
 
 		# Просроченный замок ИБ убран, живой остался.
 		fx_lock = Fixture(Path(tmp) / "fix-locks")
-		make_launcher(fx_lock)
 		make_testpilot(fx_lock)
 		write_install(fx_lock, make_package(Path(tmp) / "fix-locks" / "pkgsrc"))
 		write_project(fx_lock)

@@ -9,7 +9,7 @@ links:
   documents:
     - ../UNICA.md
   implemented_by:
-    - ../../scripts/install_unica_runtime.py
+    - ../UNICA.md
     - ../../unica.yaml
 ---
 

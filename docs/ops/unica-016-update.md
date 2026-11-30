@@ -10,7 +10,7 @@ links:
     - ../UNICA.md
     - unica-015-update.md
   implemented_by:
-    - ../../scripts/install_unica_runtime.py
+    - ../UNICA.md
     - ../../unica.yaml
 ---
 

@@ -1,60 +1,45 @@
 #!/usr/bin/env python3
-"""unica_ping.py — живая проверка MCP-сервера Юники без хоста и без 1С.
+"""unica_ping.py — живая проверка MCP-сервера Юники из бандла профиля DSH.
 
-Делает то же, что DSH при старте сессии: берёт глобальный лаунчер Юники
-(`UNICA_LAUNCHER` или `~/.local/bin/unica`), запускает `unica mcp` с
-каталогом проекта и прогоняет MCP-handshake (initialize → initialized →
-tools/list). На stdin EOF сервер корректно завершается — это ожидаемо.
+Юнику ставит upstream DSH-плагин `@ingvarconsulting/unica` в профиль
+(`$DSH_HOME/profiles/<профиль>/node_modules/...`), глобальной установки нет.
+Проверка берёт bootstrap бандла (`unica-bootstrap run --plugin-root ...`) —
+это и есть MCP-сервер — и прогоняет тот же handshake, что DSH при старте
+сессии: initialize 2025-11-25 → initialized → tools/list. Плагин форсирует
+legacy-согласование, поэтому каталог — 11 инструментов, включая `task.*`.
+На stdin EOF сервер корректно завершается — это ожидаемо.
 
 Проверяет:
-  - сервер отвечает (иначе «MCP process failed to start», как его видит хост);
-  - serverInfo.version и набор глаголов tools/list;
-  - обязательные глаголы контура (run/apply/docs/view/check/search/resolve/diff).
+  - бандл найден в профиле (`--profile`, `DSH_PROFILE` или единственном);
+  - сервер отвечает и называет версию из serverInfo;
+  - набор глаголов tools/list содержит все 11 обязательных.
 
-Exit: 0 — жив и совместим; 1 — не стартует/не совместим; 2 — таймаут
-(первый старт качает рантаймы — минуты; повтори позже).
+Exit: 0 — жив и совместим; 1 — бандла нет/не стартует/не совместим;
+2 — таймаут (по умолчанию 120 с; первый старт качает рантаймы — минуты,
+повтори позже).
 
-Запуск: python3 unica_ping.py [--timeout S] [--json] [--project PATH]
+Запуск: python3 unica_ping.py [--timeout=S] [--json] [--project=PATH]
+        [--profile=NAME]
 """
 import json
 import os
-import shutil
 import subprocess
 import sys
 from pathlib import Path
 
-# Ядро Юники обслуживает ревизии 2025-06-18, 2025-11-25 и 2026-07-28:
-# на 2026-07-28 каталог — восемь инструментов (без task.*), вызов сам
-# дожидается итога. Контур всегда договаривается на 2025-11-25 —
-# полный каталог из 11 инструментов.
+import unica_bundle
+
 HANDSHAKE = (
 	'{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVersion":"2025-11-25","capabilities":{},"clientInfo":{"name":"1c-dsh-doctor","version":"0"}}}\n'
 	'{"jsonrpc":"2.0","method":"notifications/initialized"}\n'
 	'{"jsonrpc":"2.0","id":2,"method":"tools/list"}\n'
 )
 
-# Глаголы, без которых контур неработоспособен (по UNICA_TOOLS_DEFAULT).
-REQUIRED_VERBS = {"run", "apply", "docs", "view", "check", "search", "resolve", "diff"}
-
-
-def launcher() -> str:
-	"""Лаунчер Юники: env, глобальная установка, PATH — первый исполняемый."""
-	configured = os.environ.get("UNICA_LAUNCHER") or ""
-	if configured:
-		path = Path(configured)
-		return str(path) if path.is_file() and os.access(str(path), os.X_OK) else ""
-	path = Path.home() / ".local" / "bin" / "unica"
-	if path.is_file() and os.access(str(path), os.X_OK):
-		return str(path)
-	return shutil.which("unica") or ""
-
-
-def runtime_cache_dir() -> str:
-	"""Каталог рантаймов Юники: env или глобальная установка на машину."""
-	configured = os.environ.get("UNICA_RUNTIME_CACHE_DIR") or ""
-	if configured:
-		return str(Path(configured).expanduser())
-	return str(Path.home() / ".local" / "share" / "unica" / "runtimes")
+# Весь каталог бандла: task.* есть только у legacy-согласования 2025-11-25.
+REQUIRED_VERBS = {
+	"view", "apply", "resolve", "search", "check", "diff", "run", "docs",
+	"task.get", "task.result", "task.cancel",
+}
 
 
 def parse_tools(text: str):
@@ -78,25 +63,27 @@ def parse_tools(text: str):
 	return version, verbs
 
 
-def ping(timeout_s: int, project: str = ""):
+def ping(timeout_s: int, project: str = "", profile: str = ""):
 	"""(код, сообщение, verbs, версия) — код: 0 ок, 1 упал, 2 таймаут."""
-	command = launcher()
-	if not command:
-		return 1, ("лаунчер Юники не найден (UNICA_LAUNCHER, ~/.local/bin/unica, "
-		           "PATH) — MCP unica не поднимется"), set(), ""
-	env = dict(os.environ, UNICA_RUNTIME_CACHE_DIR=runtime_cache_dir())
+	try:
+		_, bundle = unica_bundle.find(profile=profile)
+		command = unica_bundle.command(bundle)
+	except RuntimeError as error:
+		return 1, str(error), set(), ""
+	env = dict(os.environ)
+	env.update(unica_bundle.environment())
 	cwd = str(Path(project).expanduser()) if project else None
 	try:
 		done = subprocess.run(
-			[command, "mcp"], input=HANDSHAKE, capture_output=True, text=True,
+			command, input=HANDSHAKE, capture_output=True, text=True,
 			timeout=timeout_s, env=env, cwd=cwd)
 	except subprocess.TimeoutExpired:
 		return 2, ("таймаут: вероятно, первый старт качает рантаймы (минуты); "
 		           "повтори позже или проверь сеть до github.com"), set(), ""
 	except OSError as error:
-		return 1, f"лаунчер не запустился: {command}: {error}", set(), ""
+		return 1, f"bootstrap бандла не запустился: {command[0]}: {error}", set(), ""
 	if done.returncode != 0 and not done.stdout.strip():
-		return 1, (f"unica mcp exit {done.returncode}: "
+		return 1, (f"сервер бандла exit {done.returncode}: "
 		           f"{(done.stderr or '').strip()[:200] or 'без вывода'}"), set(), ""
 	version, verbs = parse_tools(done.stdout)
 	if not verbs:
@@ -111,6 +98,7 @@ def ping(timeout_s: int, project: str = ""):
 def main() -> int:
 	timeout_s = 120
 	project = ""
+	profile = ""
 	for argument in sys.argv[1:]:
 		if argument.startswith("--timeout="):
 			try:
@@ -121,8 +109,10 @@ def main() -> int:
 				return 2
 		elif argument.startswith("--project="):
 			project = argument.split("=", 1)[1]
+		elif argument.startswith("--profile="):
+			profile = argument.split("=", 1)[1]
 	as_json = "--json" in sys.argv
-	code, message, verbs, version = ping(timeout_s, project)
+	code, message, verbs, version = ping(timeout_s, project, profile)
 	if as_json:
 		print(json.dumps({"code": code, "message": message, "version": version,
 		                  "verbs": sorted(verbs)}, ensure_ascii=False))

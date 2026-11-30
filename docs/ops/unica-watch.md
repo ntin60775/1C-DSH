@@ -3,7 +3,7 @@ node_type: runbook
 title: Ежедневное слежение за апстримами контура
 service: _platform
 status: active
-updated: 2026-11-24
+updated: 2026-11-30
 links:
   part_of: [README.md]
   depends_on:
@@ -11,7 +11,7 @@ links:
   implemented_by:
     - ../../scripts/unica_ping.py
     - ../../scripts/unica_versions.py
-    - ../../scripts/install_unica_skills.py
+    - ../../scripts/unica_bundle.py
 ---
 
 # Ежедневное слежение за апстримами контура
@@ -43,27 +43,27 @@ links:
 - бинари Юники — `unica.yaml` в корне контура; ключи и их смысл —
   [UNICA.md](../UNICA.md). Парсер — stdlib-модуль
   `scripts/unica_versions.py` (CLI нет); doctor сличает его ключи с
-  манифестом установки;
+  `runtime-manifest.json` бандла плагина (`scripts/unica_bundle.py`);
 - pip-пины — переменные `TESTPILOT_PIN` и `ONEC_DB_PIN` в
   `scripts/install_testpilot.sh`, `KD_PIN` в `scripts/install_kd_rules.sh`;
 - зеркало `1c-ssl-skills` — журнал синков его `UPSTREAM.md`.
 
-Живая версия ядра против пина — `scripts/unica_ping.py`: handshake
-`2025-11-25`, `serverInfo.version` (ожидается версия из `unica.yaml`),
-набор глаголов.
+Живая версия ядра против пина — `scripts/unica_ping.py`: поднимает
+bootstrap бандла, handshake `2025-11-25`, `serverInfo.version` (ожидается
+версия из `unica.yaml`), набор глаголов.
 
 ```bash
-python3 scripts/unica_ping.py --json             # code, version, verbs
-python3 scripts/unica_ping.py --timeout=300      # первый старт качает рантаймы
-python3 scripts/install_unica_skills.py --check  # тег и число скиллов
+python3 scripts/unica_ping.py --json                    # code, version, verbs
+python3 scripts/unica_ping.py --profile web             # профиль DSH
+python3 scripts/unica_ping.py --timeout=300             # первый старт качает рантаймы
 ```
 
 Exit `unica_ping.py`: 0 — жив и совместим, 1 — не стартует или не
 совместим (называет недостающие глаголы), 2 — таймаут, повтори позже.
-Обязательные глаголы — `run`, `apply`, `docs`, `view`, `check`, `search`,
-`resolve`, `diff`.
+Обязательные глаголы — 11: `run`, `apply`, `docs`, `view`, `check`,
+`search`, `resolve`, `diff`, `task.get`, `task.result`, `task.cancel`.
 
-Рассинхрон установки называет `/1c-doctor` (коды и лечение —
+Рассинхрон бандла называет `/1c-doctor` (коды и лечение —
 [UNICA.md](../UNICA.md)). После смены пина рассинхрон артефактов
 рантайма ожидаем и виден только на первом вызове провайдера — лечение в
 скилле `1c-unica-artifacts`, а не в правке доков.
@@ -101,12 +101,13 @@ Exit `unica_ping.py`: 0 — жив и совместим, 1 — не старт�
    #2512) — событие для возврата semantic в `unica.search`: роль тогда
    доступна глаголами юники, своего обходного канала
    `1c-bsl-search` не заводить (решение оператора).
-6. **Каталог инструментов по протоколу.** Контур договаривается на
-   `2025-11-25` (11 инструментов). Клиент `2026-07-28` через
-   `server/discover` видит восемь без `task.*`, а вызов сам ждёт итога.
-   Наблюдать `LATEST_PROTOCOL_VERSION` в MCP-SDK хоста DSH: смена версии
-   у хоста меняет и ожидания скиллов (появится `needsHuman` там, где
-   ждали `task.result`) — это находка доклада, не правка на бегу.
+6. **Каталог инструментов по протоколу.** Плагин договаривается на
+   `2025-11-25` — 11 инструментов с `task.*`. Клиент `2026-07-28` без
+   Tasks получает те же 11 с квитанцией долгого вызова, с Tasks — восемь
+   без `task.*`. Наблюдать `LATEST_PROTOCOL_VERSION` в MCP-SDK хоста DSH:
+   смена версии у хоста меняет ожидания скиллов (появится `needsHuman`
+   там, где ждали `task.result`) — это находка доклада, не правка на
+   бегу.
 7. **Ишью контура** (ntin60775/1C-DSH): открытые — напоминанием в
    докладе; пустой список — так и назвать.
 

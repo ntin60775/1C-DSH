@@ -486,6 +486,19 @@ tickets/org-regulations-delivery/evidence/); юнит завершён.
   в erp-main `.dsh/1c` целиком untracked — коммит за владельцем
   (followup `commit-dsh-inputs` в реестре проекта).
 
+**Unica 0.17 и upstream-плагин (issue #18, 30.11).** Юнику ставит бандл
+`@ingvarconsulting/unica` в профиль DSH: он держит MCP-инструменты,
+50 скиллов и рантайм (`$DSH_HOME/unica/runtimes`). Контур несёт гейты,
+команды, свои 15 скиллов и MCP `1c-testpilot`/`1c-db`/`1c-kd`; доставка
+`mcp-unica`, `ZCODE_PROJECT_DIR` и установщики сняты. Версии — `unica.yaml`,
+doctor сличает их с манифестом бандла; проверка — `/1c-doctor` и
+`scripts/unica_ping.py --profile <профиль>`. Сняты env-канал
+`ZCODE_PROJECT_DIR`, `UNICA_LAUNCHER`, `UNICA_RUNTIME_CACHE_DIR` доставки,
+`~/.local/bin/unica` и `~/.local/share/unica`, установщики
+`install_unica_runtime.py`/`install_unica_skills.py`. Тикет —
+[tickets/unica-017-plugin/](../../tickets/unica-017-plugin/00-unit.md);
+процедура — docs/UNICA.md. Бандл 0.17.0 установлен в профиль `web`.
+
 ## Отложенные юниты
 
 - «Отладка BSL из сессии агента» (`dap-debugging`): спека

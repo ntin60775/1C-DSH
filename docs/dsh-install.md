@@ -3,7 +3,7 @@ node_type: guide
 title: Установка контура 1С на DSH
 service: _platform
 status: active
-updated: 2026-11-20
+updated: 2026-11-30
 links:
   relates_to: [dsh-gates.md, UNICA.md, README.md]
   implemented_by: [../package.json, ../cordis.patch.yml, ../scripts/doctor.py]
@@ -12,8 +12,8 @@ links:
 # Установка контура 1С на DSH
 
 Процедура ставит контур с нуля: bundle `dsh-1c-contour` в профиль DSH
-(одна хост-строка: гейты и доставка), Юнику на машину, проект на раскладку
-`.dsh/1c`. Проверка
+(одна хост-строка: гейты и доставка), Юнику бандлом плагина в профиль,
+проект на раскладку `.dsh/1c`. Проверка
 установки — `scripts/doctor.py`. Устройство гейтов — [dsh-gates.md](dsh-gates.md),
 канал Юники — [UNICA.md](UNICA.md).
 
@@ -24,7 +24,7 @@ links:
 | DSH | 0.2.2-rc.2+ — нужен фикс `mcp-client` (ntin60775/deepseek-harness#1): без него MCP-инструменты отдают пустой результат |
 | Node.js + pnpm | сборка плагина TS → `lib/` |
 | python3 | stdlib, без зависимостей: doctor, стартеры, замки |
-| Unica | версии — `unica.yaml` контура, бинарники глобально на машину — [UNICA.md](UNICA.md) |
+| Unica | бандл `@ingvarconsulting/unica` в профиль DSH, версии — `unica.yaml` контура — [UNICA.md](UNICA.md) |
 | Тест-контур | `1c-testpilot` и прокси `1c-mcp-toolkit` на машину: `scripts/install_testpilot.sh`, `scripts/install_1c_mcp_proxy.sh` (пины в скриптах); профили и инстансы — входы проекта, шаг 5 |
 | Профиль DSH | `$DSH_HOME/profiles/<профиль>` (по умолчанию `~/.dsh`) |
 
@@ -68,8 +68,9 @@ pnpm build        # tsc → lib/
 
 Правило одно: каталог сессии резолвится в проект 1С → хост-плагин монтирует
 в область агента скиллы контура, вендоренные паки проекта
-(`.dsh/1c/skills`: стиль, bsp), скиллы Юники, команды `/1c-*` и MCP-записи
-`unica`, `1c-testpilot`, `1c-db` (+ инстансы), `1c-kd`. Пресет сессии при
+(`.dsh/1c/skills`: стиль, bsp), команды `/1c-*` и MCP-записи
+`1c-testpilot`, `1c-db` (+ инстансы), `1c-kd`. Инструменты и 50 скиллов
+Unica — от бандла профиля (шаг 4); доставка контура их не несёт. Пресет сессии при
 этом не важен: standard, ролевой, любой другой — доставка приходит поверх
 его композиции. Вне 1С-проекта контура не видно.
 
@@ -84,12 +85,11 @@ pnpm build        # tsc → lib/
 
 ## 4. Юника
 
-Бинарники — одна глобальная установка на машину
-(`~/.local/share/unica/runtimes`, лаунчер `~/.local/bin/unica`); ставит и
-обновляет `scripts/install_unica_runtime.py` (версии — `unica.yaml`),
-скиллы Юники ставит `scripts/install_unica_skills.py`, MCP-запись `unica`
-поднимает доставка контура на уровне проекта. Процедура — [UNICA.md](UNICA.md).
-Проверка: `unica --help` печатает версию из `unica.yaml`.
+Юнику ставит upstream DSH-плагин `@ingvarconsulting/unica` в профиль: он
+держит MCP-инструменты, 50 скиллов и рантайм. Контур несёт гейты, команды,
+свои 15 скиллов и MCP `1c-testpilot`/`1c-db`/`1c-kd`. Процедура —
+[UNICA.md](UNICA.md); проверка — `/1c-doctor` и
+`python3 scripts/unica_ping.py --profile <профиль>`.
 
 ## 5. Проект
 
@@ -197,11 +197,11 @@ doctor называет её WARN `delivery.stale-default`. Пресет-коп�
 ## Контроль установки
 
 Сессия в 1С-проекте под любым пресетом (включая standard): 15 скиллов
-контура, скиллы Юники, 3 команды, MCP-инструменты `mcp__unica__*`,
+контура, 3 команды, MCP-инструменты `mcp__unica__*` (бандл профиля),
 `mcp__1c-testpilot__*`, `mcp__1c-db__*`, `mcp__1c-kd__*` (имена нормализованы
 DSH под контракт function-name, хвост `<12hex>` гейты отбрасывают).
-Контроль: сессия вне 1С-проекта — ни скиллов контура, ни Юники, ни MCP,
-независимо от пресета.
+Контроль: сессия вне 1С-проекта — ни контурных скиллов, ни команд, ни MCP
+контура; инструменты и 50 скиллов Unica видны — они на уровне профиля.
 
 ## Состояние
 

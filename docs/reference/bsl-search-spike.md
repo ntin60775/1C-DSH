@@ -7,7 +7,7 @@ updated: 2026-11-24
 tags: [semantic, embeddings, bsl-analyzer, spike, bypass]
 links:
   part_of: [README.md]
-  documents: [../../unica.yaml, ../../scripts/install_unica_runtime.py]
+  documents: [../../unica.yaml]
   depends_on: [../UNICA.md]
   relates_to: [../ops/unica-watch.md]
 ---
@@ -31,8 +31,8 @@ links:
 - Эмбеддинги neuraldeep bge-m3 (free-квота).
 - Результат — семантический индекс корпуса методов с самообновляемым кэшем.
 
-Версии анализатора и рантайма в контуре пинует `unica.yaml`; поставка
-рантайма — `scripts/install_unica_runtime.py`.
+Версии анализатора и рантайма в контуре пинует `unica.yaml`; поставку
+рантайма ведёт бандл upstream-плагина (docs/UNICA.md).
 
 ## Числа прогона
 

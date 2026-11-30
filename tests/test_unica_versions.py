@@ -1,8 +1,8 @@
 #!/usr/bin/env python3
 """Тесты конфига версий Юники: unica.yaml — единственный носитель пинов.
 
-spec: обновление Юники 0.15 — версии бинарей живут в yaml, код и доки
-сличаются с ним, а не дублируют литералы.
+spec: версии бинарей живут в unica.yaml, код и доки сличаются с ним, а не
+дублируют литералы; установку ведёт upstream DSH-плагин.
 invariant: поставляемый слой не содержит конкретных версий артефактов
 Юники вне unica.yaml; пререлизные пины не возвращаются.
 
@@ -53,27 +53,9 @@ def main() -> int:
 	      all(values.get(key) for key in KEYS), str(values))
 	check("тег и версия ядра согласованы",
 	      values["tag"] == f"v{values['unica']}", values["tag"])
-	check("skills_version — тег без v",
-	      load_module("uv", ROOT / "scripts/unica_versions.py").skills_version()
-	      == values["tag"].removeprefix("v"), "")
-
 	doctor = load_module("doctor", ROOT / "scripts/doctor.py")
 	check("doctor без литерала UNICA_MIN", not hasattr(doctor, "UNICA_MIN"), "")
 	check("doctor читает тот же yaml", doctor.load_unica_versions() == values, "")
-	installer = load_module("installer", ROOT / "scripts/install_unica_skills.py")
-	check("установщик скиллов берёт версию из yaml",
-	      installer.skills_version() == values["tag"].removeprefix("v"), "")
-
-	# invariant: лаунчер несёт полный handoff ядра финала 0.15 — без
-	# UNICA_ARTIFACT_CACHE/UNICA_RUNTIME_MANIFEST движки не резолвятся
-	# (bundled_tool_missing), без provider-state состояние уезжает в ~/.unica.
-	runtime = load_module("runtime", ROOT / "scripts/install_unica_runtime.py")
-	missing_env = [name for name in ("UNICA_RUNTIME_CACHE_DIR", "UNICA_ARTIFACT_CACHE",
-	                                 "UNICA_RUNTIME_MANIFEST", "UNICA_PROVIDER_STATE_DIR")
-	               if name not in runtime.LAUNCHER]
-	check("лаунчер экспортирует полный handoff ядра", not missing_env,
-	      ", ".join(missing_env))
-
 	# Запрет литералов: текущие версии артефактов и любые пререлизные пины
 	# ядра вне unica.yaml. «0.15» как имя поверхности не литерал версии.
 	version_res = [

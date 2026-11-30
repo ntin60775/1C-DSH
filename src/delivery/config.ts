@@ -53,18 +53,8 @@ export interface DeliveryEnv {
   readonly packageRoot: string
   /** Домашний каталог машины. */
   readonly home: string
-  /** Окружение процесса: `UNICA_LAUNCHER`, `DSH_1C_TESTPILOT`. */
+  /** Окружение процесса: подмена команды testpilot — `DSH_1C_TESTPILOT`. */
   readonly env?: NodeJS.ProcessEnv
-}
-
-/** Глобальная установка Юники: кэш рантаймов. */
-export function unicaRuntimeCache(home: string): string {
-  return join(home, '.local', 'share', 'unica', 'runtimes')
-}
-
-/** Скиллы Юники, поставленные на машину одной версией. */
-export function unicaSkillsDir(home: string): string {
-  return join(home, '.local', 'share', 'unica', 'skills')
 }
 
 /**
@@ -260,10 +250,11 @@ export function readProject(
 /**
  * MCP-записи доставки для проекта.
  *
- * Состав: `unica` (stdio, cwd проекта, глобальный кэш рантаймов),
- * `1c-testpilot` (stdio, профили проекта), `1c-db` (HTTP, адрес проекта) и
- * `1c-kd` (HTTP). Мультистенд добавляет `1c-db-<имя>` с `?channel=…`;
- * запись `1c-db` остаётся за main, дубля `1c-db-main` нет.
+ * Состав: `1c-testpilot` (stdio, профили проекта), `1c-db` (HTTP, адрес
+ * проекта) и `1c-kd` (HTTP). Мультистенд добавляет `1c-db-<имя>` с
+ * `?channel=…`; запись `1c-db` остаётся за main, дубля `1c-db-main` нет.
+ * Unica сюда не входит: её MCP-инструменты поднимает upstream-плагин в
+ * профиле DSH (docs/UNICA.md).
  * @param project - найденный проект контура.
  * @param reading - прочитанные проектные входы.
  * @param env - домашний каталог и подмены команд.
@@ -276,43 +267,15 @@ export function mcpRows(
 ): McpRow[] {
   const home = env.home
   const processEnv = env.env ?? {}
-  const unica = processEnv['UNICA_LAUNCHER'] ?? join(home, '.local', 'bin', 'unica')
-  // Абсолютный путь глобальной установки — как у unica: PATH хоста может
-  // не содержать ~/.local/bin (systemd user service), команда по имени
-  // не стартует. Подмена команды — DSH_1C_TESTPILOT.
+  // Абсолютный путь установки testpilot: PATH хоста может не содержать
+  // ~/.local/bin (systemd user service), команда по имени не стартует.
+  // Подмена команды — DSH_1C_TESTPILOT.
   const testpilot = processEnv['DSH_1C_TESTPILOT'] ?? join(home, '.local', 'bin', '1c-testpilot')
   const db = actualDbUrl(reading.contour, reading.local)
   const kd = kdUrl(reading.contour)
   const profiles = join(reading.dataDir, 'testpilot', 'profiles.yaml')
 
   const rows: McpRow[] = [
-    {
-      id: 'mcp-unica',
-      config: {
-        serverName: 'unica',
-        transport: 'stdio',
-        // Юника отдаёт ответ только в `structuredContent`; клиент MCP DSH
-        // проецирует его в текст модели начиная с 0.2.2-rc.2 — контур
-        // требует DSH с этим фиксом (docs/UNICA.md).
-        command: unica,
-        args: ['mcp'],
-        cwd: project.root,
-        env: {
-          UNICA_RUNTIME_CACHE_DIR: unicaRuntimeCache(home),
-          // Лаунчер передаёт ядру UNICA_RUNTIME_MANIFEST, а тот включает
-          // строгий хост-контекст: cwd-канал больше не фолбэк. Привязку
-          // воркспейса подаёт доставка (канал startupEnvironment).
-          // ZCODE_PROJECT_DIR — имя env-канала юники (хост ZCode), не
-          // ZCode-слой контура (снят в Т10) и не зависимость от ZCode:
-          // DSH не входит в хосты юники, а из её каналов (per-call meta
-          // Codex, MCP roots, env) клиенту DSH доступен только env.
-          // Имя канала — решение оператора; нейтральный ключ
-          // (UNICA_PROJECT_DIR) — кандидат в апстрим-ишью.
-          ZCODE_PROJECT_DIR: project.root,
-        },
-        startupTimeoutMs: 30_000,
-      },
-    },
     {
       id: 'mcp-1c-testpilot',
       config: {
@@ -352,18 +315,15 @@ export function mcpRows(
  * Каталоги скиллов доставки.
  *
  * Контурные скиллы и три команды живут в пакете контура, вендоренные паки
- * проекта (стиль, bsp) — в раскладке `.dsh/1c/skills`, скиллы Юники —
- * в глобальной установке на машине. Порядок задаёт приоритет имён: контур
- * перекрывает проектные паки, проектные паки — одноимённые скиллы Юники.
+ * проекта (стиль, bsp) — в раскладке `.dsh/1c/skills`. Скиллы Unica сюда не
+ * входят: их монтирует upstream-плагин в профиле DSH.
  * @param packageRoot - корень пакета контура.
- * @param home - домашний каталог машины.
- * @param projectSkills - каталог вендоренных паков проекта; без него — только пакет и Юника.
+ * @param projectSkills - каталог вендоренных паков проекта; без него — только пакет.
  * @returns абсолютные корни для провайдера скиллов.
  */
-export function skillDirs(packageRoot: string, home: string, projectSkills?: string): string[] {
+export function skillDirs(packageRoot: string, projectSkills?: string): string[] {
   const dirs = [join(packageRoot, 'skills'), join(packageRoot, 'commands')]
   if (projectSkills !== undefined) dirs.push(projectSkills)
-  dirs.push(unicaSkillsDir(home))
   return dirs
 }
 

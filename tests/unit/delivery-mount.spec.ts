@@ -3,6 +3,8 @@
  *
  * Правило одно: каталог сессии резолвится в проект 1С → доставка поверх
  * ЛЮБОГО пресета (standard, ролевой, без пресета). Вне 1С-проекта — ничего.
+ * Unica в доставку не входит: её инструменты и скиллы поднимает
+ * upstream-плагин в профиле DSH (docs/UNICA.md).
  * Отдельного пресета контура нет; выбор пресета доставку не включает и не
  * выключает.
  * @module tests/unit/delivery-mount.spec
@@ -88,30 +90,29 @@ function bareTree(): { root: string; cleanup: () => void } {
   return { root, cleanup: () => rmSync(root, { recursive: true, force: true }) }
 }
 
-/** Состав монтирования: провайдер скиллов и четыре MCP-сервера. */
+/** Состав монтирования: провайдер скиллов и три MCP-сервера (без Unica). */
 const DELIVERY_SPECS = [
   '@deepseek-ai/dsh-skill-filesystem',
-  '@deepseek-ai/dsh-mcp-client',
   '@deepseek-ai/dsh-mcp-client',
   '@deepseek-ai/dsh-mcp-client',
   '@deepseek-ai/dsh-mcp-client',
 ]
 
 describe('доставка контура', () => {
-  it('в 1С-проекте монтирует провайдер скиллов и четыре MCP-сервера', async () => {
+  it('в 1С-проекте монтирует провайдер скиллов и три MCP-сервера', async () => {
     const tree = projectTree()
     try {
       const stand = harness({ cwd: tree.root })
       await stand.emit('agent/created', { agent: stand.agent('s1', 'standard') })
-      await settle(() => stand.mounts.length === 5)
+      await settle(() => stand.mounts.length === 4)
       expect(stand.mounts.map((mount) => mount.spec)).toEqual(DELIVERY_SPECS)
       const skills = stand.mounts[0]?.config
       expect(skills?.['includeDefaultRoots']).toBe(false)
       expect(skills?.['providerName']).toBe('1c-contour')
       expect((skills?.['customSkillDirs'] as string[])[0]).toMatch(/\/skills$/)
-      expect(stand.mounts[1]?.config['serverName']).toBe('unica')
+      expect(stand.mounts[1]?.config['serverName']).toBe('1c-testpilot')
       expect(stand.mounts[1]?.config['cwd']).toBe(tree.root)
-      expect(stand.mounts[2]?.config['serverName']).toBe('1c-testpilot')
+      expect(stand.mounts[2]?.config['serverName']).toBe('1c-db')
       expect(stand.registered).toHaveLength(1)
     } finally {
       tree.cleanup()
@@ -124,7 +125,7 @@ describe('доставка контура', () => {
       for (const [index, preset] of ['standard', '1c-executor', undefined].entries()) {
         const stand = harness({ cwd: tree.root })
         await stand.emit('agent/created', { agent: stand.agent(`s${index}`, preset) })
-        await settle(() => stand.mounts.length === 5)
+        await settle(() => stand.mounts.length === 4)
         expect(stand.mounts.map((mount) => mount.spec)).toEqual(DELIVERY_SPECS)
       }
     } finally {
@@ -140,8 +141,8 @@ describe('доставка контура', () => {
       await stand.emit('agent/created', { agent })
       await stand.emit('agent/pre-step', { agent })
       await stand.emit('agent/created', { agent })
-      await settle(() => stand.mounts.length === 5)
-      expect(stand.mounts).toHaveLength(5)
+      await settle(() => stand.mounts.length === 4)
+      expect(stand.mounts).toHaveLength(4)
     } finally {
       tree.cleanup()
     }
@@ -164,7 +165,7 @@ describe('доставка контура', () => {
     try {
       const stand = harness({ cwd: tree.root })
       await stand.emit('agent/pre-step', { agent: stand.agent('s1', 'standard') })
-      expect(stand.mounts).toHaveLength(5)
+      expect(stand.mounts).toHaveLength(4)
     } finally {
       tree.cleanup()
     }
