@@ -497,7 +497,8 @@ doctor сличает их с манифестом бандла; проверк�
 `~/.local/bin/unica` и `~/.local/share/unica`, установщики
 `install_unica_runtime.py`/`install_unica_skills.py`. Тикет —
 [tickets/unica-017-plugin/](../../tickets/unica-017-plugin/00-unit.md);
-процедура — docs/UNICA.md. Бандл 0.17.0 установлен в профиль `web`.
+процедура — docs/UNICA.md. Бандл 0.17.0 установлен в профиль `web`;
+коммит `e60a675` в `main` и `origin`.
 
 ## Отложенные юниты
 
