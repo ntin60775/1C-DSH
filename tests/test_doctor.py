@@ -28,6 +28,12 @@
         чужой провайдер не перетирается (конфликт), без --fix файлы не меняются,
         просроченный замок ИБ убран / живой остался; отбор DESIGNER-процессов —
         чистая функция (чужой путь и ENTERPRISE не отбираются);
+  invariant: пин платформы (`tools.platform.path`) называется версией —
+        каталог установки вида 8.3.27.1859 или его `bin`; другой каталог
+        (шим, `platform-bin`) — FAIL `project.platform-pin-shape`, потому что
+        с ним молча ломаются `unica.docs` и v8-runner; объявленная версия
+        обязана совпадать с каталогом, а с `path` без `strict` версия
+        раннером игнорируется (WARN `project.platform-pin-strict`);
   spec: юнит Unica 0.17 — doctor читает бандл `@ingvarconsulting/unica` из
         профиля DSH: бандла нет — FAIL `mcp.unica-plugin-missing`, манифест
         расходится с unica.yaml — FAIL `mcp.unica-version`, скиллов не 50 —
@@ -250,6 +256,17 @@ V8LOCAL = ("infobases:\n  origin:\n    connection: 'File=build/ib'\n"
            "  infobase.dump: ibcmd\n"
            "  infobase.restore: ibcmd\n"
            "  extensions: ibcmd\n")
+
+
+def local_with_platform(path: str, *, version: str = "8.3.27.1859",
+                        strict: bool = True) -> str:
+	"""Local-слой с пином `tools.platform`: так пин объявляет проект."""
+	lines = [V8LOCAL.rstrip("\n"), "tools:", "  platform:",
+	         f'    version: "{version}"']
+	if strict:
+		lines.append("    strict: true")
+	lines.append(f'    path: "{path}"')
+	return "\n".join(lines) + "\n"
 
 
 def write_project(fx: Fixture, *, contour=None,
@@ -1015,6 +1032,64 @@ def main() -> int:
 		check("--help показывает --fix",
 		      help_res.returncode == 0 and "--fix" in help_res.stdout,
 		      help_res.stdout[:200])
+
+		# ── 9c. Пин платформы: имя каталога — версия (unica.docs + v8-runner) ──
+		# Пин отменяет обход /opt: с именем, которое не разбирается как
+		# версия, docs отвечает `not-configured`, а раннер — `no exact version`,
+		# и Unica показывает это как «could not confirm login». До правки
+		# doctor такой пин не видел вовсе и оставался зелёным.
+		pin_cases = (
+			("install-root", "tools/8.3.27.1859", "8.3.27.1859", True,
+			 "ok", None),
+			("bin-dir", "tools/8.3.27.1859/bin", "8.3.27.1859", True,
+			 "ok", None),
+			("shim-dir", "tools/platform-bin", "8.3.27.1859", True,
+			 "fail", "project.platform-pin-shape"),
+			("version-mismatch", "tools/8.3.27.1859", "8.5.1.123", True,
+			 "fail", "project.platform-pin-version"),
+			("no-strict", "tools/8.3.27.1859", "8.3.27.1859", False,
+			 "warn", "project.platform-pin-strict"),
+		)
+		for index, (label, relative, version, strict, expect, code) in enumerate(pin_cases):
+			fx_pin = Fixture(Path(tmp) / f"platform-pin-{index}")
+			make_testpilot(fx_pin)
+			write_install(fx_pin, make_package(Path(tmp) / f"platform-pin-{index}" / "pkgsrc"))
+			write_project(fx_pin)
+			pin_dir = fx_pin.project / relative
+			pin_dir.mkdir(parents=True, exist_ok=True)
+			(pin_dir / "1cv8").write_text("", encoding="utf-8")
+			(fx_pin.project / "v8project.local.yaml").write_text(
+				local_with_platform(relative, version=version, strict=strict),
+				encoding="utf-8")
+			rep_pin = fx_pin.report()
+			project_section = rep_pin["data"]["project"]
+			if expect == "ok":
+				check(f"пин платформы — {label}: project ok",
+				      rep_pin["result"].returncode == 0
+				      and project_section["status"] != "fail",
+				      json.dumps(project_section, ensure_ascii=False)[:500])
+			else:
+				check(f"пин платформы — {label}: {expect} {code}",
+				      project_section["status"] == expect
+				      and project_section["code"] == code
+				      and rep_pin["result"].returncode == (1 if expect == "fail" else 0),
+				      json.dumps(project_section, ensure_ascii=False)[:600])
+
+		fx_pin_file = Fixture(Path(tmp) / "platform-pin-file")
+		make_testpilot(fx_pin_file)
+		write_install(fx_pin_file, make_package(Path(tmp) / "platform-pin-file" / "pkgsrc"))
+		write_project(fx_pin_file)
+		(fx_pin_file.project / "tools" / "8.3.27.1859").mkdir(parents=True, exist_ok=True)
+		(fx_pin_file.project / "tools" / "8.3.27.1859" / "1cv8").write_text(
+			"", encoding="utf-8")
+		(fx_pin_file.project / "v8project.local.yaml").write_text(
+			local_with_platform("tools/8.3.27.1859/1cv8"), encoding="utf-8")
+		pin_file = fx_pin_file.report()
+		check("пин платформы — путь на файл: FAIL project.platform-pin-shape",
+		      pin_file["data"]["project"]["status"] == "fail"
+		      and pin_file["data"]["project"]["code"] == "project.platform-pin-shape"
+		      and pin_file["result"].returncode == 1,
+		      json.dumps(pin_file["data"]["project"], ensure_ascii=False)[:500])
 
 		return summary()
 
