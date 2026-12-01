@@ -935,17 +935,43 @@ def section_values(text: str, section: str) -> dict:
 	return values
 
 
-def platform_path(text: str) -> str:
-	"""Путь `tools.platform.path`: кавычки и inline-комментарий снимаются.
+def platform_fields(text: str) -> dict:
+	"""Поля блока `tools.platform`: `path`, `version`, `strict`.
 
-	Иначе хвост комментария из шаблона уезжает в путь.
+	Значение `path` — любой путь: пин вправе указывать внутрь проекта, и
+	разбор по префиксу `/opt/1cv8/` такой пин молча терял. Кавычки и
+	inline-комментарий снимаются — иначе хвост комментария уезжает в путь.
 	"""
 	if not text:
-		return ""
-	match = re.search(
-		r"(?m)^[ \t]+path[ \t]*:[ \t]*"
-		r"(?:(['\"])(/opt/1cv8/[^'\"\n]+)\1|(/opt/1cv8/[^\s#]+))", text)
-	return (match.group(2) or match.group(3)) if match else ""
+		return {}
+	fields = {}
+	inside_tools = False
+	inside_platform = False
+	for line in text.splitlines():
+		if re.match(r"^tools\s*:\s*$", line):
+			inside_tools = True
+			inside_platform = False
+			continue
+		if inside_tools and line and not line.startswith((" ", "\t")):
+			inside_tools = False
+			inside_platform = False
+		if not inside_tools:
+			continue
+		if re.match(r"^\s+platform\s*:\s*$", line):
+			inside_platform = True
+			continue
+		if not inside_platform:
+			continue
+		match = re.match(r"^\s{4,}([A-Za-z0-9_.-]+)\s*:\s*(.*)$", line)
+		if match:
+			value = re.sub(r"\s+#.*$", "", match.group(2)).strip().strip("'\"")
+			fields[match.group(1)] = value
+	return fields
+
+
+def platform_path(text: str) -> str:
+	"""Путь `tools.platform.path`."""
+	return platform_fields(text).get("path", "")
 
 
 def check_v8project(report: Report, v8text: str, local_text: str) -> None:
@@ -1044,14 +1070,22 @@ def check_platform(report: Report, root: Path, v8text: str, local_text: str,
 	local_platform = platform_path(local_text)
 	declared = (local_platform or platform_path(v8text)
 	            or str(((contour.get("1c") or {}).get("platform") or {}).get("path") or ""))
-	if declared and Path(declared).exists():
+	# Относительный пин читается от корня проекта: так же его читает раннер и
+	# Unica, и так же он не зависит от каталога вызова doctor.
+	declared_path = Path(declared)
+	if declared and not declared_path.is_absolute():
+		declared_path = root / declared_path
+	if declared and declared_path.exists():
 		source = ("локальный оверлей" if local_platform
 		          else "v8project.yaml" if platform_path(v8text)
 		          else "contour.json")
 		report.ok("project", f"платформа на месте ({source}): {declared}")
 	elif declared:
 		base = Path("/opt/1cv8/x86_64")
-		found = sorted(str(path) for path in base.glob("*/1cv8")) if base.is_dir() else []
+		# Подсказка называет каталог установки: пин на файл `1cv8`
+		# не разбирается как версия ни справкой, ни раннером.
+		found = sorted(str(path.parent) for path in base.glob("*/1cv8")) \
+			if base.is_dir() else []
 		if not found:
 			report.fail("project", f"платформа не найдена: {declared}, и в "
 			            "/opt/1cv8/x86_64/ платформ нет — установи нужную версию",
@@ -1059,7 +1093,8 @@ def check_platform(report: Report, root: Path, v8text: str, local_text: str,
 		elif len(found) == 1:
 			report.warn("project", f"заявленная платформа не найдена: {declared}; "
 			            f"установлена одна — {found[0]}. Пропиши её в "
-			            "v8project.local.yaml: tools: path: " + found[0],
+			            "v8project.local.yaml: tools: path: " + found[0]
+			            + " (каталог установки, не файл 1cv8)",
 			            code="project.platform-drift")
 		else:
 			report.warn("project", f"заявленная платформа не найдена: {declared}; "
@@ -1069,6 +1104,80 @@ def check_platform(report: Report, root: Path, v8text: str, local_text: str,
 		report.warn("project", "платформа не объявлена ни в local-слое, ни в "
 		            "v8project.yaml, ни в contour.json — прогоны уйдут в дефолт "
 		            "платформы", code="project.platform-drift")
+
+
+PLATFORM_VERSION_NAME = re.compile(r"^\d+\.\d+\.\d+\.\d+$")
+
+
+def check_platform_pin(report: Report, root: Path, v8text: str,
+                       local_text: str) -> None:
+	"""Пин `tools.platform.path` обязан называть установку платформы.
+
+	Пин отменяет обход стандартных корней: `unica.docs` берёт его как
+	каталог установки, а имя каталога обязано разбираться как версия, иначе
+	справка платформы отвечает `not-configured`; v8-runner выводит версию из
+	того же каталога и без неё отказывает `no exact version is known`, а
+	Unica показывает этот отказ как «could not confirm login». Молча
+	сломанный пин поэтому не виден ни в отчёте, ни в выводе инструмента.
+	"""
+	local = platform_fields(local_text)
+	project = platform_fields(v8text)
+	fields = local if local.get("path") else project
+	raw = fields.get("path") or ""
+	if not raw:
+		return
+	source = "v8project.local.yaml" if local.get("path") else "v8project.yaml"
+	pin = Path(raw)
+	if not pin.is_absolute():
+		pin = root / pin
+	if not pin.exists():
+		report.fail("project", f"{source}: tools.platform.path = {raw} не существует; "
+		            "пин отменяет обход /opt, поэтому ни справка платформы, ни раннер "
+		            "установку не найдут", code="project.platform-pin-missing")
+		return
+	if not pin.is_dir():
+		report.fail("project", f"{source}: tools.platform.path = {raw} — файл, а пин "
+		            "обязан быть каталогом установки (имя каталога — версия) или его "
+		            "`bin`: unica.docs версию из файла не выводит",
+		            code="project.platform-pin-shape")
+		return
+	candidate = pin.parent if pin.name == "bin" else pin
+	if not PLATFORM_VERSION_NAME.match(candidate.name):
+		report.fail("project", f"{source}: каталог пина {pin} не назван версией; "
+		            "ожидается каталог установки вида 8.3.27.1859 или его bin. "
+		            "С таким именем unica.docs ответит «установка платформы не "
+		            "разрешена для рабочего пространства», а v8-runner — «no exact "
+		            "version is known», и Unica покажет это как «could not confirm "
+		            "login»", code="project.platform-pin-shape")
+		return
+	version = fields.get("version") or project.get("version") or ""
+	if version and version != "sources":
+		exact = PLATFORM_VERSION_NAME.match(version)
+		matches = candidate.name == version if exact else candidate.name.startswith(version)
+		if not matches:
+			report.fail("project", f"{source}: пин {pin} — установка "
+			            f"{candidate.name}, а объявлена версия {version}; пин "
+			            "заменяет обход корней, поэтому docs и раннер ищут ровно "
+			            "объявленную версию", code="project.platform-pin-version")
+			return
+	binary = next((pin / name for name in ("1cv8", "1cv8.exe")
+	               if (pin / name).is_file()), None)
+	if candidate != pin:
+		binary = binary or next((bin_dir / name
+		                         for bin_dir in (pin / "bin", candidate / "bin")
+		                         for name in ("1cv8", "1cv8.exe")
+		                         if (bin_dir / name).is_file()), None)
+	if binary is None:
+		report.fail("project", f"{source}: в каталоге пина {pin} нет 1cv8 — "
+		            "установка не найдена", code="project.platform-pin-missing")
+		return
+	if version and version != "sources" and fields.get("strict", "").lower() \
+			not in ("true", "yes", "on"):
+		report.warn("project", f"{source}: tools.platform.version = {version} без "
+		            f"strict — с путём раннер версию игнорирует; допиши strict: true",
+		            code="project.platform-pin-strict")
+		return
+	report.ok("project", f"пин платформы — установка {candidate.name}: {pin}")
 
 
 def check_topology(report: Report, root: Path) -> None:
@@ -1261,6 +1370,7 @@ def check_project(report: Report, root: Path, project: dict) -> None:
 	report.ok("project", "v8project.yaml на месте")
 	check_v8project(report, v8text, local_text)
 	check_platform(report, root, v8text, local_text, project["contour"])
+	check_platform_pin(report, root, v8text, local_text)
 	check_topology(report, root)
 	check_build_out(report, root)
 	check_style(report, root)

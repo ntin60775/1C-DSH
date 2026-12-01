@@ -137,6 +137,23 @@ ibcmd-скрипты `epf-load.sh`/`epf-dump.sh`, `.cfe` — `config save`.
 | `client_mcp` | `port`, `wait_ready_timeout_ms`, `extension` (source или artifact `.cfe`). |
 | `va` | `epf_path` — внешняя обработка Vanessa. |
 
+### Форма пина платформы
+
+`platform.path` отменяет обход стандартных корней, и его читают не только
+команды раннера, но и `unica.docs`. Поэтому имя каталога-пина обязано
+разбираться как версия: каталог установки вида `8.3.27.1859` либо его `bin`.
+Каталог с другим именем (`build/tools/platform-bin`, любой шим) ломает обе
+поверхности молча: справка платформы отвечает `not-configured` («установка
+платформы не разрешена для рабочего пространства»), а раннер — `no exact
+version is known`, и Unica показывает этот отказ как «could not confirm
+login», то есть называет неверную причину.
+
+Для пина-каталога `bin` версия выводится из самого `1cv8`: шелл-обёртка
+вместо бинаря даёт `unknown platform version`. Корень установки версию берёт
+из имени каталога, поэтому обёртка внутри `/opt/1cv8/x86_64/8.3.27.1859`
+допустима. Пин проверяет `doctor.py` (`project.platform-pin-shape`,
+`project.platform-pin-version`, `project.platform-pin-strict`).
+
 `client_mcp.extension` — один из двух вариантов: `name` + `source {path,
 format?}` (исходники расширения) либо `name` + `artifact {path}` (готовый
 `.cfe`). `name` обязательно; `source` и `artifact` взаимоисключающие.
