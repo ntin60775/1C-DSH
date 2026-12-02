@@ -99,6 +99,14 @@ local-слоя (`File=` / `Srvr+Ref`); не совпало — прогон не
 
 ## Грабли
 
+- `view source set was not admitted by the workspace actor` — неверное имя
+  source set в адресе, а не отказ воркспейса: конфигурация адресуется своим
+  именем (`cf` или имя из `unica.view {}` → `sourceSets`), расширение —
+  именем расширения (`ЭР_Доработки:CommonModule.…`), не `main:`. Префикс
+  `main:` не является универсальным алиасом. Диагноз — `unica.view {}`:
+  список `sourceSets` несёт точные имена; сверяй адрес с ним до вывода
+  «юника не пускает в дерево».
+
 - `unica.view` отдаёт данные в `structuredContent`; `content` бывает
   пустым — скрипты парсят `structuredContent`.
 - `unica.docs` уходит в async и ищет от воркспейса вызова (может попасть в
