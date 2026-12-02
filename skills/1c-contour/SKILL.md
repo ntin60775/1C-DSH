@@ -71,10 +71,13 @@ view/check/diff (перепроверка)`. План `apply` не меняет 
 4. **Серверная база одна на все деревья**: тяжёлые операции разводит замок
    (TTL 20 мин). Файловая база изолируется сама: `File=` относительный путь
    от каталога `v8project.yaml` — у каждого ворктри своя.
-5. **Ворктри инициализируется** `"$DSH_1C_ROOT/scripts/init_worktree.sh"`
-   (`v8project.local.yaml`, `build/tools/`, база); unica-вызов из
-   неинициализированного ворктри блокируется. Воркспейс юники (cwd сессии)
-   и cwd-механика — скилл `1c-unica-worktree`.
+5. **Ворктри инициализируется** `"$DSH_1C_ROOT/scripts/init_worktree.sh" <ворктри> --test-contour`
+   (`v8project.local.yaml`, `build/tools/`, своя файловая база, `.dsh/1c/contour`
+   со словом `test`, паки `.agents/skills`); unica-вызов из
+   неинициализированного ворктри блокируется. Без `--test-contour` дерево
+   считается прод-контуром и изменяющие MCP-инструменты блокируются
+   (инвариант 7); без копии базы MCP-канал и e2e работать не могут.
+   Воркспейс юники (cwd сессии) и cwd-механика — скилл `1c-unica-worktree`.
 6. **Третий идентичный повтор упавшей команды заблокирован** — диагностируй
    или меняй условия.
 7. **Прод-контур fail-closed**: изменяющие инструменты тест-контура
@@ -88,7 +91,15 @@ view/check/diff (перепроверка)`. План `apply` не меняет 
    исполняет ibcmd — пины `providers` в `v8project.local.yaml`
    (`push`, `pull`, `download`, `make`, `infobase.create`,
    `infobase.dump`, `infobase.restore`, `extensions`); scaffold пишет
-   их, doctor сверяет. Исключение — кластерная база (`Srvr=`):
+   их, doctor сверяет. **Применение расширения из исходников — только
+   `push`** (раннер ведёт загрузку и apply пакетным Конфигуратором);
+   прямой `ibcmd config import --extension` + `config apply` для
+   расширения не использовать — импорт XML не выравнивает контролируемые
+   свойства с расширяемой конфигурацией, apply падает (разбор —
+   `1c-ibcmd-delivery`, раздел «Расширение из исходников»). Перенос
+   расширения в ДРУГУЮ ИБ — `.cfe` из применённой конфигурации
+   (`config save --db` → `config load` → `config apply`). Исключение —
+   кластерная база (`Srvr=`):
    валидатор раннера не даёт ibcmd ни `push`/`pull`/`download`, ни
    `infobase.dump`/`restore`/`extensions` (implemented: agent,
    designer), а у `infobase.create` там единственный исполнитель;
@@ -170,8 +181,8 @@ view/check/diff (перепроверка)`. План `apply` не меняет 
 | Правка узлов внешней epf/erf | `unica.apply` |
 | Сборка epf/erf из XML | `scripts/epf-load.sh` (ibcmd `config import --out`, без ИБ) |
 | Разбор epf/erf в XML | `scripts/epf-dump.sh` (ibcmd `config export --file`) |
-| Сборка `.cfe` | `ibcmd config save --extension=<имя>` из базы |
-| Поставка исходников | цикл ibcmd import → apply → export (`1c-ibcmd-delivery`) |
+| Сборка `.cfe` | `ibcmd config save --extension=<имя>` из базы (для другой ИБ — с `--db`) |
+| Поставка исходников | `unica.run {op: push}` (расширение — только так); полный цикл ibcmd — `1c-ibcmd-delivery` |
 | `unica.run make` | запрещён: единственный исполнитель — Конфигуратор (гейт `no-designer`) |
 | Проверка конфигурации | `unica.check` (batch-проверка раннера — именованное исключение) |
 
@@ -213,6 +224,7 @@ view/check/diff (перепроверка)`. План `apply` не меняет 
 | Прямая правка исходника | `.dsh/1c/unica-gate-escalations.txt` | одна строка = путь относительно корня дерева; причина комментарием `#`; после правки строку убрать |
 | Изменяющий вызов в прод-контуре | `.dsh/1c/mcp-write-allow.txt` | строка = короткое имя инструмента или `*`; пишется в аудит |
 | Правила пересборки проекта | `.dsh/1c/contour.json` → `unica.rebuild_rules` | включать только после сверки на стенде |
+| Корневое свойство расширения (`InterfaceCompatibilityMode`, `DefaultLanguage`) | не выражается `props.set` (в контракте `Configuration` только идентичность) | не править дескриптор наугад: выравнивать `pull` из базы и `push` обратно (`1c-ibcmd-delivery`) |
 
 Все решения гейтов пишутся в
 `${DSH_1C_STATE_DIR:-~/.dsh/state/1c}/logs/rule-audit.jsonl`.
