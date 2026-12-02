@@ -123,6 +123,15 @@ for f in .dsh/1c/contour.local.json .dsh/1c/testpilot/profiles.yaml .dsh/1c/db-i
 	fi
 done
 
+# 1в. Паки стандартов (.agents/skills) в git не живут: гейт пака и
+# стилевой чекер ищут их в дереве. Без копии в ворктри run_gates отвечает
+# «паков нет: гейтов 0», и проверка выглядит зелёной при выключенных гейтах.
+if [[ -d "$MAIN_TREE/.agents/skills" && ! -d "$WORKTREE/.agents/skills" ]]; then
+	mkdir -p "$WORKTREE/.agents"
+	cp -a "$MAIN_TREE/.agents/skills" "$WORKTREE/.agents/skills"
+	echo "✓ .agents/skills (паки, машино-локальный)"
+fi
+
 # 2. build/tools/
 mkdir -p "$WORKTREE/build"
 if [[ -d "$MAIN_TREE/build/tools" ]]; then
@@ -229,9 +238,11 @@ for f in "${REQUIRED[@]}"; do
 		MISSING=$((MISSING + 1))
 	fi
 done
-for d in build/tools; do
+for d in build/tools .agents/skills; do
 	if [[ -d "$WORKTREE/$d" ]]; then
 		echo "✓ $d/"
+	elif [[ "$d" == ".agents/skills" && ! -d "$MAIN_TREE/.agents/skills" ]]; then
+		echo "• $d/ нет и в основном дереве — гейты пака в ворктри недоступны"
 	else
 		echo "✗ $d/" >&2
 		MISSING=$((MISSING + 1))
