@@ -117,6 +117,13 @@ local-слоя (`File=` / `Srvr+Ref`); не совпало — прогон не
 
 - `unica.view` отдаёт данные в `structuredContent`; `content` бывает
   пустым — скрипты парсят `structuredContent`.
+- `view source set was not admitted by the workspace actor` — не отказ
+  воркспейса, не поломка ворктри и не проблема привязки: в логическом
+  адресе неверное имя набора. Диагноз — `unica.view {}` → `sourceSets`
+  (наборы этого дерева) и `effectiveSourceSet` (набор по умолчанию).
+  Адрес — `<набор>:<Kind>.…`; имя брать из `sourceSets`, а не
+  угадывать: у расширения набор назван его именем, `main` — только
+  набор основной конфигурации.
 - `unica.docs` уходит в async и ищет от воркспейса вызова (может попасть в
   platform-help чужого дерева) — факт привязки проверяют `unica.view`, не
   docs.
