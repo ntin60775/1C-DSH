@@ -5,7 +5,7 @@
 плагин onec_db при таймауте ожидания канала (дописывает блок к ошибке).
 Своей копии сборки у вызывающих нет.
 
-Что собирается (четыре группы — по ним читают таймаут канала, в логе
+Что собирается (пять групп — по ним читают таймаут канала, в логе
 тулкита это «Timeout waiting for the 1C consumer»):
 
 1. процессы с базой в cmdline — `File=`/`Srvr=` в argv, Usr/Pwd маскированы
@@ -13,7 +13,10 @@
 2. владелец порта — `ss -tlnp` по порту из url, прокси тулкита или
    посторонний процесс;
 3. лок сеанса `1Cv8.1CL` — есть/нет в каталоге файловой базы;
-4. stand-замок — живой держатель (pid клиента) либо свободен.
+4. stand-замок — живой держатель (pid клиента) либо свободен;
+5. канал — `GET /1c/status` прокси, если порт держит прокси тулкита:
+   `last_seen_at` и `last_seen_seconds_ago` (проба только читает, станция
+   и клиент не поднимаются).
 
 Входы контура (url, инстансы) читаются раскладкой `contour_paths`
 (`.dsh/1c`, затем промежуточная `.dsh`): адрес — фактический, с локальным
@@ -34,12 +37,14 @@ pid может отсутствовать; «не найдено» и «своб
 старта (нет `user`/`password`), диагностике не мешает: состояние снимается
 по `connection`, неполнота полей названа заметкой.
 """
+import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 import urllib.parse
+import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -295,6 +300,66 @@ def _port_owner(port) -> dict:
 	return {"pid": pid, "comm": _comm(pid) + others, "is_proxy": is_proxy}
 
 
+# ── канал прокси ──
+
+CHANNEL_PROBE_TIMEOUT = 1.5
+
+
+def _main_channel(root: Path) -> str:
+	"""Канал main из contour.json (`1c_db.channel`); пусто — дефолт тулкита."""
+	found = contour_paths.find_input(root, "contour.json")
+	if not found:
+		return ""
+	data, error = contour_paths.load_json(found[0])
+	if error or not isinstance(data, dict):
+		return ""
+	db = data.get("1c_db")
+	channel = db.get("channel") if isinstance(db, dict) else None
+	return channel if isinstance(channel, str) else ""
+
+
+def _channel_status(url: str, channel: str):
+	"""Ответ `/1c/status` прокси; None — прокси не ответил.
+
+	Проба только читает: GET по оригину MCP-адреса с каналом из url
+	(инстанс), `1c_db.channel` main либо каналом тулкита по умолчанию.
+	Станция и клиент не поднимаются и не гасятся; таймаут короткий —
+	мёртвый эндпоинт диагностику не держит.
+	"""
+	split = urllib.parse.urlsplit(url)
+	if not split.scheme or not split.netloc:
+		return None
+	target = contour_paths.channel_url(
+		f"{split.scheme}://{split.netloc}/1c/status", channel)
+	try:
+		with urllib.request.urlopen(
+				target, timeout=CHANNEL_PROBE_TIMEOUT) as response:
+			payload = json.loads(response.read(65536).decode("utf-8"))
+	except Exception:  # noqa: BLE001 — любая причина = «не отвечает»
+		return None
+	return payload if isinstance(payload, dict) else None
+
+
+def _print_channel(url: str, channel: str, owner: dict) -> None:
+	"""Группа «канал»: ответ `/1c/status` либо причина пропуска пробы."""
+	if owner.get("is_proxy") is not True:
+		print("канал: не прокси тулкита")
+		return
+	status = _channel_status(url, channel)
+	if status is None:
+		print("канал: прокси не отвечает")
+		return
+	last_seen = status.get("last_seen_at")
+	seconds = status.get("last_seen_seconds_ago")
+	ago = "null" if seconds is None else seconds
+	if last_seen is None:
+		print(f"канал: клиент не опрашивает канал — last_seen_at: null, "
+		      f"last_seen_seconds_ago: {ago}")
+	else:
+		print(f"канал: клиент опрашивает канал — last_seen_at: {last_seen}, "
+		      f"last_seen_seconds_ago: {ago}")
+
+
 # ── отчёт ──
 
 def _report(root: Path, instance: str) -> int:
@@ -307,6 +372,7 @@ def _report(root: Path, instance: str) -> int:
 		print(f"  ! {note}")
 
 	split = urllib.parse.urlsplit(url)
+	owner = {}
 	if split.port is None:
 		print("порт: в url нет номера — владелец не определён")
 	else:
@@ -357,6 +423,7 @@ def _report(root: Path, instance: str) -> int:
 			print(f"stand-замок: занят — {ib_lock.describe_holder(lock)}")
 		else:
 			print("stand-замок: свободен")
+	_print_channel(url, channel or _main_channel(root) or "default", owner)
 	return 0
 
 
@@ -379,7 +446,7 @@ def main(argv: list) -> int:
 		elif arg in ("-h", "--help"):
 			print("db_status.py <корень-проекта> [--instance <имя>] — "
 			      "состояние стенда 1c-db: процессы с базой, владелец порта, "
-			      "лок 1Cv8.1CL, stand-замок")
+			      "лок 1Cv8.1CL, stand-замок, канал прокси")
 			return 0
 		elif arg.startswith("-"):
 			_fail(f"неизвестный флаг {arg}: db_status.py <корень> "

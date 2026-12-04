@@ -8,6 +8,10 @@
         стенда), критерий 4 (в каноне 1c-test-contour нет сырого
         pgrep-рецепта диагностики — инвариант, зелёный до и после);
         «Что делается»: носитель сборки один, оба носителя зовут её.
+  spec: tickets/1c-db-tools-recovery/03-status-channel.md — группа «канал»
+        после stand-замка: живой клиент (значение и секунды), живой без
+        клиента (`last_seen_at: null`), молчащий прокси, владелец порта не
+        прокси (сетевой пробы нет).
   invariant: сборка ничего не гасит и не поднимает; Usr/Pwd и значения
         паролей не печатаются ни одной веткой (в т.ч. `;` внутри кавычек
         значения); недоступное помечается, а не выдаётся за факт.
@@ -17,8 +21,9 @@
 Сборка — `scripts/db_status.py`; `start_1c_db.sh --status` делегирует ей
 (вывод совпадает побайтно), плагин onec_db дописывает блок к ошибке канала.
 
-Ожидаемые значения — из контракта тикета и семантики контура (четыре
-группы, форма `File=`, stand-замок `ib_lock`), не из кода сборки.
+Ожидаемые значения — из контракта тикета и семантики контура (пять
+групп, форма `File=`, stand-замок `ib_lock`, поля `/1c/status` прокси
+`last_seen_at`/`last_seen_seconds_ago`), не из кода сборки.
 Запуск: python3 tests/test_db_status.py
 """
 import hashlib
@@ -107,6 +112,83 @@ def listener(port):
             probe.close()
         time.sleep(0.05)
     raise RuntimeError(f"слушатель :{port} не поднялся за 10 с")
+
+
+def channel_line(text):
+    """Строка группы «канал» (метка сборки) либо пустая строка."""
+    return next((line for line in text.splitlines()
+                 if line.startswith("канал:")), "")
+
+
+def log_text(path):
+    return path.read_text(encoding="utf-8") if path.exists() else ""
+
+
+# Стаб `/1c/status` прокси: жив (свежий клиент), жив без клиента, молчит.
+# Путь в cmdline со словом onec_mcp_toolkit_proxy делает процесс прокси
+# тулкита для `_port_owner` (ss + /proc); без слова — посторонний слушатель.
+STUB_SOURCE = '''\
+import json, os, time
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+
+MODE = os.environ.get("MOCK_MODE", "client")
+LOG = os.environ.get("MOCK_LOG", "")
+BODY = {
+    "client": {"version": 1, "channel": "default",
+               "last_seen_at": "2026-12-04T10:00:00.000Z",
+               "last_seen_seconds_ago": 7.0},
+    "null": {"version": 1, "channel": "default",
+             "last_seen_at": None, "last_seen_seconds_ago": None},
+}
+
+
+class H(BaseHTTPRequestHandler):
+    def do_GET(self):
+        if LOG:
+            with open(LOG, "a", encoding="utf-8") as log:
+                log.write(self.path + "\\n")
+        if MODE == "silent":
+            time.sleep(30)
+            return
+        body = json.dumps(BODY[MODE]).encode("utf-8")
+        self.send_response(200)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def log_message(self, *args):
+        pass
+
+
+ThreadingHTTPServer(("127.0.0.1", int(os.environ["PORT"])), H).serve_forever()
+'''
+
+PROXY_STUB = tmp / "toolkit" / "onec_mcp_toolkit_proxy" / "status_stub.py"
+PROXY_STUB.parent.mkdir(parents=True)
+PROXY_STUB.write_text(STUB_SOURCE, encoding="utf-8")
+PLAIN_STUB = tmp / "plain" / "status_stub.py"
+PLAIN_STUB.parent.mkdir(parents=True)
+PLAIN_STUB.write_text(STUB_SOURCE, encoding="utf-8")
+
+
+def status_stub(script, port, mode, log):
+    """Процесс-стаб `/1c/status`; PORT/MOCK_MODE/MOCK_LOG — окружением."""
+    proc = subprocess.Popen(
+        [sys.executable, str(script)],
+        env=dict(os.environ, PORT=str(port), MOCK_MODE=mode,
+                 MOCK_LOG=str(log)))
+    pids.append(proc)
+    deadline = time.time() + 10
+    while time.time() < deadline:
+        probe = socket.socket()
+        try:
+            if probe.connect_ex(("127.0.0.1", port)) == 0:
+                return proc
+        finally:
+            probe.close()
+        time.sleep(0.05)
+    raise RuntimeError(f"стаб :{port} не поднялся за 10 с")
 
 
 def project(name, port, connection=TREE_CONN, instances=""):
@@ -243,6 +325,83 @@ try:
         direct.returncode == 0 and direct.stdout == r.stdout,
         f"rc={direct.returncode}, сборка={direct.stdout[:300]!r}, "
         f"скрипт={r.stdout[:300]!r}")
+
+    # ── Т3: группа «канал» после stand-замка ──
+    _lib.check(
+        "Т3: группа «канал» стоит после stand-замка (порт держит не прокси)",
+        channel_line(out) == "канал: не прокси тулкита"
+        and out.index("stand-замок:") < out.index("канал:"),
+        f"канал={channel_line(out)!r}, out={out[:700]!r}")
+
+    # живой канал с клиентом: значение и секунды из ответа прокси
+    chan_port = free_port()
+    chan_root = project("chan-client", chan_port)
+    (chan_root / ".dsh" / "1c" / "contour.json").write_text(
+        f'{{"1c_db": {{"url": "http://127.0.0.1:{chan_port}/mcp", '
+        f'"channel": "main"}}}}', encoding="utf-8")
+    chan_log = tmp / "chan-client.log"
+    status_stub(PROXY_STUB, chan_port, "client", chan_log)
+    rc = run(chan_root, "--status")
+    out_c = rc.stdout + rc.stderr
+    fresh = ("канал: клиент опрашивает канал — last_seen_at: "
+             "2026-12-04T10:00:00.000Z, last_seen_seconds_ago: 7.0")
+    _lib.check(
+        "Т3: живой канал с клиентом — last_seen_at и last_seen_seconds_ago",
+        rc.returncode == 0 and fresh in out_c,
+        f"rc={rc.returncode}, out={out_c[:700]!r}")
+    _lib.check(
+        "Т3: проба адресует канал из contour.json (1c_db.channel)",
+        "/1c/status?channel=main" in log_text(chan_log),
+        f"log={log_text(chan_log)!r}")
+
+    # живой канал без клиента: прокси отвечает, последнего контакта нет
+    null_port = free_port()
+    null_root = project("chan-null", null_port)
+    null_log = tmp / "chan-null.log"
+    status_stub(PROXY_STUB, null_port, "null", null_log)
+    rn = run(null_root, "--status")
+    out_n = rn.stdout + rn.stderr
+    no_client = ("канал: клиент не опрашивает канал — last_seen_at: null, "
+                 "last_seen_seconds_ago: null")
+    _lib.check(
+        "Т3: живой канал без клиента — «клиент не опрашивает канал»",
+        rn.returncode == 0 and no_client in out_n,
+        f"rc={rn.returncode}, out={out_n[:700]!r}")
+    _lib.check(
+        "Т3: без 1c_db.channel проба идёт в default тулкита",
+        "/1c/status?channel=default" in log_text(null_log),
+        f"log={log_text(null_log)!r}")
+
+    # прокси молчит: проба не держит диагностику и не меняет код выхода
+    silent_port = free_port()
+    silent_root = project("chan-silent", silent_port)
+    status_stub(PROXY_STUB, silent_port, "silent", tmp / "chan-silent.log")
+    started = time.time()
+    rs = run(silent_root, "--status")
+    elapsed = time.time() - started
+    out_s = rs.stdout + rs.stderr
+    _lib.check(
+        "Т3: молчащий прокси — «канал: прокси не отвечает», код прежний (0), "
+        "проба с коротким таймаутом",
+        rs.returncode == 0 and "канал: прокси не отвечает" in out_s
+        and elapsed < 10,
+        f"rc={rs.returncode}, {elapsed:.1f} с, out={out_s[:700]!r}")
+
+    # владелец порта не прокси: строки пробы нет, запросов к стабу нет
+    plain_port = free_port()
+    plain_root = project("chan-plain", plain_port)
+    plain_log = tmp / "chan-plain.log"
+    status_stub(PLAIN_STUB, plain_port, "client", plain_log)
+    rp = run(plain_root, "--status")
+    out_p = rp.stdout + rp.stderr
+    _lib.check(
+        "Т3: владелец порта не прокси — строка «канал: не прокси тулкита», "
+        "сетевой пробы нет",
+        rp.returncode == 0
+        and channel_line(out_p) == "канал: не прокси тулкита"
+        and not log_text(plain_log),
+        f"rc={rp.returncode}, канал={channel_line(out_p)!r}, "
+        f"log={log_text(plain_log)!r}")
 
     # ── критерий 1: инстанс — url канала и база записи ──
     port2 = free_port()
