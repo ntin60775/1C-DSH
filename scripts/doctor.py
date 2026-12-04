@@ -38,6 +38,7 @@ import signal
 import subprocess
 import sys
 import urllib.error
+import urllib.parse
 import urllib.request
 from datetime import datetime, timezone
 from pathlib import Path
@@ -520,6 +521,80 @@ def http_alive(url: str, timeout: float = 3.0):
 		return False, type(error).__name__
 
 
+# Проба канала не держит doctor: прокси на localhost отвечает мгновенно,
+# таймаут — граница для чужого/зависшего эндпоинта.
+CHANNEL_PROBE_TIMEOUT = 1.5
+
+
+def channel_origin(url: str) -> str:
+	"""Оригин прокси из адреса MCP-строки: `http://host:port/mcp` → `http://host:port`."""
+	split = urllib.parse.urlsplit(url)
+	if not split.scheme or not split.netloc:
+		return ""
+	return f"{split.scheme}://{split.netloc}"
+
+
+def main_channel(url: str, contour: dict) -> str:
+	"""Канал main: `channel` из query адреса, затем `1c_db.channel` contour.json."""
+	values = urllib.parse.parse_qs(urllib.parse.urlsplit(url).query).get("channel") or []
+	if values:
+		return values[0]
+	layer = contour.get("1c_db") if isinstance(contour, dict) else None
+	channel = layer.get("channel") if isinstance(layer, dict) else None
+	return channel if isinstance(channel, str) and channel else "default"
+
+
+def probe_channel(url: str, channel: str, timeout: float = CHANNEL_PROBE_TIMEOUT):
+	"""Проба канала прокси: `(эндпоинт тулкита ответил, last_seen_at)`.
+
+	Недоступный эндпоинт, 404 и чужой ответ — `(False, None)`: проверка
+	канала пропускается, вердикт живости прокси не меняется.
+	"""
+	origin = channel_origin(url)
+	if not origin:
+		return False, None
+	target = channel_url(f"{origin}/1c/status", channel)
+	try:
+		with urllib.request.urlopen(target, timeout=timeout) as response:
+			if response.status != 200:
+				return False, None
+			payload = json.loads(response.read(65536).decode("utf-8"))
+	except Exception:  # noqa: BLE001 — любая причина = «не прокси тулкита»
+		return False, None
+	if not isinstance(payload, dict) or "last_seen_at" not in payload:
+		return False, None
+	return True, payload["last_seen_at"]
+
+
+def probe_channels(report: Report, project: dict) -> list:
+	"""Каналы прокси: main и инстансы `db-instances.yaml`.
+
+	Ответ 200 с `last_seen_at: null` — прокси жив, клиент 1С канал не
+	опрашивает: вызов висит до 60 с, поэтому WARN `mcp.db-no-client`.
+	Эндпоинт не прокси тулкита — проверка канала пропускается молча:
+	вердикт живости не меняется.
+	"""
+	targets = [("1c-db", main_channel(project["dbUrl"], project["contour"]))]
+	targets.extend((f"1c-db-{instance['name']}",
+	                instance["channel"] or instance["name"])
+	               for instance in project["instances"])
+	probed = []
+	for server, channel in targets:
+		reachable, last_seen = probe_channel(project["dbUrl"], channel)
+		if not reachable:
+			# Эндпоинт общий для всех каналов: не прокси тулкита — проверка
+			# канала пропускается целиком, doctor не ждёт таймаут на каждом.
+			break
+		probed.append({"server": server, "channel": channel,
+		               "last_seen_at": last_seen})
+		if last_seen is None:
+			report.warn("mcp", f"{server}: канал {channel} — прокси жив, клиент 1С "
+			            "канал не опрашивает: тулы есть, вызовы повиснут до "
+			            "подключения клиента 1С (scripts/start_1c_db.sh)",
+			            code="mcp.db-no-client")
+	return probed
+
+
 def check_unica_liveness(report: Report, root: Path, no_ping: bool, bundle: dict) -> dict:
 	"""Плагин Unica в профиле: манифест, bootstrap, скиллы, кэш и живой ping."""
 	server = {"name": "unica", "transport": "stdio", "state": "ok"}
@@ -839,14 +914,17 @@ def check_mcp(report: Report, root: Path, no_ping: bool, bundle: dict) -> dict:
 	records.extend(check_instances(report, project))
 
 	alive, detail = http_alive(project["dbUrl"])
+	channels = []
 	if alive:
 		report.ok("mcp", f"1c-db отвечает: {project['dbUrl']} ({detail})")
 		servers.append({"name": "1c-db", "transport": "streamable-http",
 		                "url": project["dbUrl"], "state": "ok", "detail": detail})
+		channels = probe_channels(report, project)
 	else:
 		report.warn("mcp", f"1c-db не отвечает ({project['dbUrl']}, {detail}) — "
-		            "запись объявлена, сервер поднимется со стендом; до старта стенда "
-		            "инструменты 1c-db в сессии недоступны",
+		            "тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки "
+		            "доставки несут политику реконнекта ≈57 мин (120 попыток, "
+		            "потолок 30 с), после бюджета — рестарт хоста",
 		            code="mcp.db-down")
 		servers.append({"name": "1c-db", "transport": "streamable-http",
 		                "url": project["dbUrl"], "state": "down", "detail": detail})
@@ -871,7 +949,8 @@ def check_mcp(report: Report, root: Path, no_ping: bool, bundle: dict) -> dict:
 			server.update({"state": "down", "detail": detail})
 	servers.append(server)
 	report.sections["mcp"].update({"servers": servers, "records": records,
-	                               "problems": project["problems"]})
+	                               "problems": project["problems"],
+	                               "channels": channels})
 	return project
 
 

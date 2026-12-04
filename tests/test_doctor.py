@@ -39,16 +39,25 @@
         расходится с unica.yaml — FAIL `mcp.unica-version`, скиллов не 50 —
         WARN `mcp.unica-skills`, живой ping сверяет версию ядра с unica.yaml,
         `--no-ping` не запускает bootstrap.
+  spec: tickets/1c-db-tools-recovery/02-doctor-channel.md — проба канала
+        `GET /1c/status`: 200 с `last_seen_at: null` → WARN `mcp.db-no-client`
+        с именем канала, свежий — без WARN, не прокси тулкита (404) — пропуск
+        без смены вердикта liveness; инстансы `db-instances.yaml` — по каждому
+        каналу; `mcp.db-down` говорит о бюджете реконнекта, а не об отказавших
+        инструментах.
 
-Сеть: фикстуры пробуют только заведомо закрытый 127.0.0.1:1, поэтому проба
-`1c-db` даёт WARN, а не FAIL. Запуск: python3 tests/test_doctor.py
+Сеть: фикстуры без стаба пробуют только заведомо закрытый 127.0.0.1:1
+(проба `1c-db` даёт WARN, а не FAIL); проба канала — локальный стаб на
+127.0.0.1 и свободном порту. Запуск: python3 tests/test_doctor.py
 """
 import json
 import os
 from collections import defaultdict
+import socket
 import subprocess
 import sys
 import tempfile
+import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -270,7 +279,9 @@ def local_with_platform(path: str, *, version: str = "8.3.27.1859",
 
 
 def write_project(fx: Fixture, *, contour=None,
-                  local=None, topology: bool = True, v8local=None) -> Path:
+                  local=None, topology: bool = True, v8local=None,
+                  db_url: str = "http://127.0.0.1:1/mcp",
+                  db_channel: str = "") -> Path:
 	root = fx.project
 	data = root / ".dsh/1c"
 	(data / "testpilot").mkdir(parents=True, exist_ok=True)
@@ -288,7 +299,8 @@ def write_project(fx: Fixture, *, contour=None,
 	platform.write_text("", encoding="utf-8")
 	(data / "contour.json").write_text(json.dumps(
 		contour if contour is not None else {
-			"1c_db": {"url": "http://127.0.0.1:1/mcp"},
+			"1c_db": ({"url": db_url, "channel": db_channel} if db_channel
+			          else {"url": db_url}),
 			"1c": {"platform": {"path": str(platform)}}}),
 		encoding="utf-8")
 	if local is not None:
@@ -304,6 +316,92 @@ def write_project(fx: Fixture, *, contour=None,
 		for relative in ("packagedef", "AGENTS.md", ".gitignore", ".gitattributes"):
 			(root / relative).write_text("", encoding="utf-8")
 	return root
+
+
+STUB_SOURCE = '''"""Стаб прокси тулкита: `/mcp` жив, `/1c/status` отвечает по режиму."""
+import json
+import os
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from urllib.parse import parse_qs, urlsplit
+
+MODE = os.environ.get("STUB_MODE", "channels")
+NO_CLIENT = {item for item in os.environ.get("STUB_NO_CLIENT", "").split(",") if item}
+FRESH = "2026-01-01T00:00:00+00:00"
+
+
+class Handler(BaseHTTPRequestHandler):
+    def _reply(self, code, payload):
+        body = json.dumps(payload).encode("utf-8")
+        self.send_response(code)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        split = urlsplit(self.path)
+        if split.path == "/1c/status":
+            if MODE == "missing":
+                self._reply(404, {})
+                return
+            channel = (parse_qs(split.query).get("channel") or ["default"])[0]
+            last_seen = None if channel in NO_CLIENT else FRESH
+            self._reply(200, {"version": 1, "channel": channel,
+                              "last_seen_at": last_seen,
+                              "last_seen_seconds_ago": None if last_seen is None else 5})
+            return
+        self._reply(200, {})
+
+    def log_message(self, *args):
+        pass
+
+
+ThreadingHTTPServer(("127.0.0.1", int(os.environ["PORT"])), Handler).serve_forever()
+'''
+
+
+def free_port() -> int:
+	"""Свободный порт 127.0.0.1: стаб не зависит от занятости портов машины."""
+	with socket.socket() as probe:
+		probe.bind(("127.0.0.1", 0))
+		return probe.getsockname()[1]
+
+
+class ProxyStub:
+	"""Прокси тулкита на 127.0.0.1: `/mcp` жив, `/1c/status` — по режиму.
+
+	Приём — как в tests/test_start_1c_db.py: отдельный python-сервер на
+	свободном порту, порт и режим — переменными окружения. `no_client` —
+	каналы, которые не опрашиваются (`last_seen_at: null`), `mode=missing`
+	— эндпоинт не прокси тулкита (404).
+	"""
+
+	def __init__(self, script: Path, mode: str = "channels", no_client=()):
+		self.port = free_port()
+		self.proc = subprocess.Popen(
+			[sys.executable, str(script)],
+			env=dict(os.environ, PORT=str(self.port), STUB_MODE=mode,
+			         STUB_NO_CLIENT=",".join(no_client)),
+			stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+		deadline = time.monotonic() + 10
+		while time.monotonic() < deadline:
+			with socket.socket() as probe:
+				if probe.connect_ex(("127.0.0.1", self.port)) == 0:
+					return
+			time.sleep(0.05)
+		self.close()
+		raise RuntimeError(f"стаб не поднялся на порту {self.port}")
+
+	def url(self, channel: str = "") -> str:
+		url = f"http://127.0.0.1:{self.port}/mcp"
+		return f"{url}?channel={channel}" if channel else url
+
+	def close(self) -> None:
+		self.proc.terminate()
+		try:
+			self.proc.wait(timeout=10)
+		except subprocess.TimeoutExpired:
+			self.proc.kill()
 
 
 def failing(report: dict) -> list:
@@ -363,6 +461,14 @@ def main() -> int:
 		      json.dumps(data["mcp"], ensure_ascii=False)[:600])
 		check("--no-ping не запускает bootstrap бандла",
 		      not (fx.home / "ping-ran").exists(), "bootstrap запускался")
+		# spec: 02-doctor-channel.md, критерий 4 — mcp.db-down не обещает
+		# «инструменты недоступны», а называет бюджет реконнекта HTTP-строк.
+		down = [item for item in (data["mcp"]["messages"] or [])
+		        if "1c-db не отвечает" in item]
+		check("mcp.db-down называет бюджет реконнекта, ложного обещания нет",
+		      len(down) == 1 and "≈57 мин" in down[0]
+		      and "в сессии недоступны" not in down[0],
+		      json.dumps(down, ensure_ascii=False)[:600])
 		check("--json: раскладка .dsh/1c", data["layout"]["dir"] == ".dsh/1c",
 		      json.dumps(data["layout"]))
 		check("здоровая установка — ни одного FAIL", not failing(data), failing(data))
@@ -725,6 +831,96 @@ def main() -> int:
 		      instances["data"]["mcp"]["code"] == "mcp.instances"
 		      and "объявлен дважды" in instances["result"].stdout,
 		      instances["result"].stdout[-800:])
+
+		# ── 12a. Канал 1c-db: прокси жив, клиент 1С его не опрашивает ──
+		# spec: docs/plans/1c-db-tools-recovery.md, «Готово» 2 — `/1c/status`
+		# 200 с `last_seen_at: null` даёт WARN с именем канала; свежий
+		# `last_seen_at` — без WARN; эндпоинт не прокси тулкита (404) —
+		# проверка канала пропускается, вердикт liveness не меняется.
+		stub_script = Path(tmp) / "status_stub.py"
+		stub_script.write_text(STUB_SOURCE, encoding="utf-8")
+
+		fx_null = Fixture(Path(tmp) / "channel-null")
+		make_testpilot(fx_null)
+		write_install(fx_null, make_package(Path(tmp) / "channel-null" / "pkgsrc"))
+		stub_null = ProxyStub(stub_script, no_client=("main",))
+		try:
+			write_project(fx_null, db_url=stub_null.url(), db_channel="main")
+			null_channel = fx_null.report()
+		finally:
+			stub_null.close()
+		check("канал без клиента — WARN mcp.db-no-client",
+		      null_channel["data"]["mcp"]["code"] == "mcp.db-no-client"
+		      and null_channel["result"].returncode == 0,
+		      json.dumps(null_channel["data"]["mcp"], ensure_ascii=False)[:600])
+		check("канал без клиента — названы канал из contour.json и ожидание",
+		      any("канал main" in item and "тулы есть" in item
+		          and "вызовы повиснут до подключения клиента 1С" in item
+		          for item in (null_channel["data"]["mcp"]["messages"] or [])),
+		      json.dumps(null_channel["data"]["mcp"]["messages"],
+		                 ensure_ascii=False)[:600])
+		check("канал без клиента — --json несёт канал и last_seen_at",
+		      any(item.get("channel") == "main" and item.get("last_seen_at") is None
+		          for item in (null_channel["data"]["mcp"]["channels"] or [])),
+		      json.dumps(null_channel["data"]["mcp"]["channels"],
+		                 ensure_ascii=False)[:400])
+
+		fx_fresh = Fixture(Path(tmp) / "channel-fresh")
+		make_testpilot(fx_fresh)
+		write_install(fx_fresh, make_package(Path(tmp) / "channel-fresh" / "pkgsrc"))
+		stub_fresh = ProxyStub(stub_script)
+		try:
+			write_project(fx_fresh, db_url=stub_fresh.url("main"))
+			fresh_channel = fx_fresh.report()
+		finally:
+			stub_fresh.close()
+		check("свежий last_seen_at — WARN mcp.db-no-client нет",
+		      fresh_channel["data"]["mcp"]["code"] != "mcp.db-no-client"
+		      and not any("повиснут" in item
+		                  for item in (fresh_channel["data"]["mcp"]["messages"] or [])),
+		      json.dumps(fresh_channel["data"]["mcp"], ensure_ascii=False)[:600])
+		check("свежий last_seen_at — --json несёт значение канала",
+		      any(item.get("channel") == "main" and item.get("last_seen_at")
+		          for item in (fresh_channel["data"]["mcp"]["channels"] or [])),
+		      json.dumps(fresh_channel["data"]["mcp"]["channels"],
+		                 ensure_ascii=False)[:400])
+
+		fx_404 = Fixture(Path(tmp) / "channel-404")
+		make_testpilot(fx_404)
+		write_install(fx_404, make_package(Path(tmp) / "channel-404" / "pkgsrc"))
+		stub_404 = ProxyStub(stub_script, mode="missing")
+		try:
+			write_project(fx_404, db_url=stub_404.url())
+			missing_channel = fx_404.report()
+		finally:
+			stub_404.close()
+		check("эндпоинт 404 — liveness жив, WARN канала и mcp.db-down нет",
+		      "1c-db отвечает" in missing_channel["result"].stdout
+		      and missing_channel["data"]["mcp"]["code"] != "mcp.db-no-client"
+		      and missing_channel["data"]["mcp"]["code"] != "mcp.db-down"
+		      and not (missing_channel["data"]["mcp"]["channels"] or []),
+		      json.dumps(missing_channel["data"]["mcp"], ensure_ascii=False)[:600])
+
+		fx_chan_inst = Fixture(Path(tmp) / "channel-instance")
+		make_testpilot(fx_chan_inst)
+		write_install(fx_chan_inst,
+		              make_package(Path(tmp) / "channel-instance" / "pkgsrc"))
+		stub_inst = ProxyStub(stub_script, no_client=("inst2",))
+		try:
+			write_project(fx_chan_inst, db_url=stub_inst.url())
+			(fx_chan_inst.project / ".dsh" / "1c" / "db-instances.yaml").write_text(
+				"instances:\n"
+				"  inst2:\n    channel: inst2\n    connection: File=x\n    user: u\n"
+				'    password: ""\n    display: 98\n', encoding="utf-8")
+			inst_channel = fx_chan_inst.report()
+		finally:
+			stub_inst.close()
+		check("канал инстанса без клиента — WARN с именем канала",
+		      any("1c-db-inst2" in item and "канал inst2" in item
+		          for item in (inst_channel["data"]["mcp"]["messages"] or []))
+		      and any(item.get("channel") == "inst2"
+		              for item in (inst_channel["data"]["mcp"]["channels"] or [])),
+		      json.dumps(inst_channel["data"]["mcp"], ensure_ascii=False)[:800])
 
 		# ── 13. Реестр проектов: нет записи, расхождение, битый файл ──
 		# spec: docs/plans/dsh-contour.md, «Готово» 9 — реестр читают doctor
