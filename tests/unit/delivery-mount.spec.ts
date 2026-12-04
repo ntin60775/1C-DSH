@@ -113,6 +113,13 @@ describe('доставка контура', () => {
       expect(stand.mounts[1]?.config['serverName']).toBe('1c-testpilot')
       expect(stand.mounts[1]?.config['cwd']).toBe(tree.root)
       expect(stand.mounts[2]?.config['serverName']).toBe('1c-db')
+      // target: конфиг, реально переданный пакету, несёт политику реконнекта
+      // и не бросает старт сессии из-за мёртвой станции.
+      for (const mount of stand.mounts.slice(2)) {
+        expect(mount.config['reconnect']).toEqual({ maxAttempts: 120, maxDelayMs: 30_000 })
+        expect(mount.config['failOnStartupError']).toBe(false)
+      }
+      expect(stand.mounts[1]?.config['reconnect']).toBeUndefined()
       expect(stand.registered).toHaveLength(1)
     } finally {
       tree.cleanup()

@@ -109,6 +109,12 @@ describe('readProject и mcpRows', () => {
       expect(rows[1]?.config.url).toBe('http://127.0.0.1:6101/mcp')
       expect(rows[2]?.config.url).toBe('http://127.0.0.1:9060/mcp')
       expect(rows[3]?.config.url).toBe('http://127.0.0.1:6101/mcp?channel=second')
+      // target: поздняя станция — бюджет реконнекта на HTTP-строках, не на stdio.
+      const policy = { maxAttempts: 120, maxDelayMs: 30_000 }
+      expect(rows[1]?.config.reconnect).toEqual(policy)
+      expect(rows[2]?.config.reconnect).toEqual(policy)
+      expect(rows[3]?.config.reconnect).toEqual(policy)
+      expect(rows[0]?.config.reconnect).toBeUndefined()
     } finally {
       tree.cleanup()
     }
