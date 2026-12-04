@@ -139,6 +139,7 @@ BODY = {
                "last_seen_seconds_ago": 7.0},
     "null": {"version": 1, "channel": "default",
              "last_seen_at": None, "last_seen_seconds_ago": None},
+    "bare": {"version": 1, "channel": "default"},
 }
 
 
@@ -402,6 +403,33 @@ try:
         and not log_text(plain_log),
         f"rc={rp.returncode}, канал={channel_line(out_p)!r}, "
         f"log={log_text(plain_log)!r}")
+
+    # контракт эндпоинта не выполнен: ответ без last_seen_at не выдаётся
+    # за «клиент не опрашивает»
+    bare_port = free_port()
+    bare_root = project("chan-bare", bare_port)
+    status_stub(PROXY_STUB, bare_port, "bare", tmp / "chan-bare.log")
+    rb = run(bare_root, "--status")
+    out_b = rb.stdout + rb.stderr
+    _lib.check(
+        "Т3: ответ без last_seen_at — «состояние неизвестно», не «не опрашивает»",
+        rb.returncode == 0
+        and "канал: ответ прокси без last_seen_at — состояние неизвестно"
+        in out_b,
+        f"rc={rb.returncode}, out={out_b[:700]!r}")
+
+    # владелец порта не определён: проба не делается, факт не выдумывается
+    noport_root = project("chan-noport", free_port())
+    (noport_root / ".dsh" / "1c" / "contour.json").write_text(
+        '{"1c_db": {"url": "http://127.0.0.1/mcp"}}', encoding="utf-8")
+    rnp = run(noport_root, "--status")
+    out_np = rnp.stdout + rnp.stderr
+    _lib.check(
+        "Т3: владелец порта не определён — проба канала не делалась",
+        rnp.returncode == 0
+        and "канал: владелец порта не определён — проба канала не делалась"
+        in out_np,
+        f"rc={rnp.returncode}, out={out_np[:700]!r}")
 
     # ── критерий 1: инстанс — url канала и база записи ──
     port2 = free_port()

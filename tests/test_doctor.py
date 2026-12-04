@@ -850,18 +850,18 @@ def main() -> int:
 		finally:
 			stub_null.close()
 		check("канал без клиента — WARN mcp.db-no-client",
-		      null_channel["data"]["mcp"]["code"] == "mcp.db-no-client"
+		      null_channel["data"]["mcp"].get("code") == "mcp.db-no-client"
 		      and null_channel["result"].returncode == 0,
 		      json.dumps(null_channel["data"]["mcp"], ensure_ascii=False)[:600])
 		check("канал без клиента — названы канал из contour.json и ожидание",
 		      any("канал main" in item and "тулы есть" in item
 		          and "вызовы повиснут до подключения клиента 1С" in item
-		          for item in (null_channel["data"]["mcp"]["messages"] or [])),
+		          for item in (null_channel["data"]["mcp"].get("messages") or [])),
 		      json.dumps(null_channel["data"]["mcp"]["messages"],
 		                 ensure_ascii=False)[:600])
 		check("канал без клиента — --json несёт канал и last_seen_at",
 		      any(item.get("channel") == "main" and item.get("last_seen_at") is None
-		          for item in (null_channel["data"]["mcp"]["channels"] or [])),
+		          for item in (null_channel["data"]["mcp"].get("channels") or [])),
 		      json.dumps(null_channel["data"]["mcp"]["channels"],
 		                 ensure_ascii=False)[:400])
 
@@ -875,14 +875,14 @@ def main() -> int:
 		finally:
 			stub_fresh.close()
 		check("свежий last_seen_at — WARN mcp.db-no-client нет",
-		      fresh_channel["data"]["mcp"]["code"] != "mcp.db-no-client"
+		      fresh_channel["data"]["mcp"].get("code") != "mcp.db-no-client"
 		      and not any("повиснут" in item
-		                  for item in (fresh_channel["data"]["mcp"]["messages"] or [])),
+		                  for item in (fresh_channel["data"]["mcp"].get("messages") or [])),
 		      json.dumps(fresh_channel["data"]["mcp"], ensure_ascii=False)[:600])
 		check("свежий last_seen_at — --json несёт значение канала",
 		      any(item.get("channel") == "main" and item.get("last_seen_at")
-		          for item in (fresh_channel["data"]["mcp"]["channels"] or [])),
-		      json.dumps(fresh_channel["data"]["mcp"]["channels"],
+		          for item in (fresh_channel["data"]["mcp"].get("channels") or [])),
+		      json.dumps(fresh_channel["data"]["mcp"].get("channels"),
 		                 ensure_ascii=False)[:400])
 
 		fx_404 = Fixture(Path(tmp) / "channel-404")
@@ -896,9 +896,9 @@ def main() -> int:
 			stub_404.close()
 		check("эндпоинт 404 — liveness жив, WARN канала и mcp.db-down нет",
 		      "1c-db отвечает" in missing_channel["result"].stdout
-		      and missing_channel["data"]["mcp"]["code"] != "mcp.db-no-client"
-		      and missing_channel["data"]["mcp"]["code"] != "mcp.db-down"
-		      and not (missing_channel["data"]["mcp"]["channels"] or []),
+		      and missing_channel["data"]["mcp"].get("code") != "mcp.db-no-client"
+		      and missing_channel["data"]["mcp"].get("code") != "mcp.db-down"
+		      and not (missing_channel["data"]["mcp"].get("channels") or []),
 		      json.dumps(missing_channel["data"]["mcp"], ensure_ascii=False)[:600])
 
 		fx_chan_inst = Fixture(Path(tmp) / "channel-instance")
@@ -917,9 +917,9 @@ def main() -> int:
 			stub_inst.close()
 		check("канал инстанса без клиента — WARN с именем канала",
 		      any("1c-db-inst2" in item and "канал inst2" in item
-		          for item in (inst_channel["data"]["mcp"]["messages"] or []))
+		          for item in (inst_channel["data"]["mcp"].get("messages") or []))
 		      and any(item.get("channel") == "inst2"
-		              for item in (inst_channel["data"]["mcp"]["channels"] or [])),
+		              for item in (inst_channel["data"]["mcp"].get("channels") or [])),
 		      json.dumps(inst_channel["data"]["mcp"], ensure_ascii=False)[:800])
 
 		# ── 13. Реестр проектов: нет записи, расхождение, битый файл ──

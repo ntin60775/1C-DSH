@@ -37,19 +37,18 @@ pid может отсутствовать; «не найдено» и «своб
 старта (нет `user`/`password`), диагностике не мешает: состояние снимается
 по `connection`, неполнота полей названа заметкой.
 """
-import json
 import os
 import re
 import shutil
 import subprocess
 import sys
 import urllib.parse
-import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import contour_paths
 import ib_lock
+import mcp_channel
 
 
 def _fail(message: str) -> None:
@@ -302,55 +301,37 @@ def _port_owner(port) -> dict:
 
 # ── канал прокси ──
 
-CHANNEL_PROBE_TIMEOUT = 1.5
-
-
-def _main_channel(root: Path) -> str:
-	"""Канал main из contour.json (`1c_db.channel`); пусто — дефолт тулкита."""
+def _main_channel(root: Path, url: str) -> str:
+	"""Канал main: `1c_db.channel` из contour.json, иначе `default` тулкита."""
 	found = contour_paths.find_input(root, "contour.json")
-	if not found:
-		return ""
-	data, error = contour_paths.load_json(found[0])
-	if error or not isinstance(data, dict):
-		return ""
-	db = data.get("1c_db")
-	channel = db.get("channel") if isinstance(db, dict) else None
-	return channel if isinstance(channel, str) else ""
+	data = {}
+	if found:
+		loaded, error = contour_paths.load_json(found[0])
+		if not error and isinstance(loaded, dict):
+			data = loaded
+	return mcp_channel.main_channel(url, data)
 
 
-def _channel_status(url: str, channel: str):
-	"""Ответ `/1c/status` прокси; None — прокси не ответил.
-
-	Проба только читает: GET по оригину MCP-адреса с каналом из url
-	(инстанс), `1c_db.channel` main либо каналом тулкита по умолчанию.
-	Станция и клиент не поднимаются и не гасятся; таймаут короткий —
-	мёртвый эндпоинт диагностику не держит.
-	"""
-	split = urllib.parse.urlsplit(url)
-	if not split.scheme or not split.netloc:
-		return None
-	target = contour_paths.channel_url(
-		f"{split.scheme}://{split.netloc}/1c/status", channel)
-	try:
-		with urllib.request.urlopen(
-				target, timeout=CHANNEL_PROBE_TIMEOUT) as response:
-			payload = json.loads(response.read(65536).decode("utf-8"))
-	except Exception:  # noqa: BLE001 — любая причина = «не отвечает»
-		return None
-	return payload if isinstance(payload, dict) else None
-
-
-def _print_channel(url: str, channel: str, owner: dict) -> None:
+def _print_channel(root: Path, url: str, channel: str, owner: dict) -> None:
 	"""Группа «канал»: ответ `/1c/status` либо причина пропуска пробы."""
-	if owner.get("is_proxy") is not True:
+	if "pid" not in owner:
+		print("канал: владелец порта не определён — проба канала не делалась")
+		return
+	if owner.get("is_proxy") is False:
 		print("канал: не прокси тулкита")
 		return
-	status = _channel_status(url, channel)
-	if status is None:
+	if owner.get("is_proxy") is not True:
+		print("канал: род процесса порта не читается — проба канала не делалась")
+		return
+	payload = mcp_channel.probe(url, channel or _main_channel(root, url))
+	if payload is None:
 		print("канал: прокси не отвечает")
 		return
-	last_seen = status.get("last_seen_at")
-	seconds = status.get("last_seen_seconds_ago")
+	if "last_seen_at" not in payload:
+		print("канал: ответ прокси без last_seen_at — состояние неизвестно")
+		return
+	last_seen = payload["last_seen_at"]
+	seconds = payload.get("last_seen_seconds_ago")
 	ago = "null" if seconds is None else seconds
 	if last_seen is None:
 		print(f"канал: клиент не опрашивает канал — last_seen_at: null, "
@@ -423,7 +404,7 @@ def _report(root: Path, instance: str) -> int:
 			print(f"stand-замок: занят — {ib_lock.describe_holder(lock)}")
 		else:
 			print("stand-замок: свободен")
-	_print_channel(url, channel or _main_channel(root) or "default", owner)
+	_print_channel(root, url, channel, owner)
 	return 0
 
 
