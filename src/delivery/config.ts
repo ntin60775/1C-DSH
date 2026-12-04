@@ -39,7 +39,32 @@ export interface McpServerConfig {
   readonly cwd?: string
   readonly startupTimeoutMs?: number
   readonly failOnStartupError?: boolean
+  readonly reconnect?: ReconnectConfig
 }
+
+/**
+ * Политика реконнекта: форма `@deepseek-ai/dsh-mcp-client` (неизвестный ключ
+ * пакет отбивает исключением на монтировании, поэтому форма — копия, а не
+ * вольная запись).
+ */
+export interface ReconnectConfig {
+  readonly enabled?: boolean
+  readonly initialDelayMs?: number
+  readonly maxDelayMs?: number
+  readonly maxAttempts?: number
+}
+
+/**
+ * Бюджет ожидания поздней станции для HTTP-строк контура.
+ *
+ * Дефолт пакета — 10 попыток по 0.5–30 с (≈2,5 мин), затем `gave-up` и снятие
+ * тулов; подъём стенда в типовом сценарии дольше. 120 попыток с потолком 30 с —
+ * ≈57 мин при мгновенном отказе порта (до ≈88 мин, когда TCP молчит и каждая
+ * попытка ждёт `startupTimeoutMs`). Мёртвый сервер всё равно снимается: вечных
+ * «зомби»-тулов нет. Успешная связь живёт ≥`maxDelayMs` — счётчик попыток
+ * сбрасывается, поэтому разрывы живой сессии переживаются.
+ */
+export const HTTP_RECONNECT: ReconnectConfig = Object.freeze({ maxAttempts: 120, maxDelayMs: 30_000 })
 
 /** Строка доставки: идентификатор строки Loader и конфигурация сервера. */
 export interface McpRow {
@@ -294,8 +319,14 @@ export function mcpRows(
         startupTimeoutMs: 15_000,
       },
     },
-    { id: 'mcp-1c-db', config: { serverName: '1c-db', transport: 'streamable-http', url: db, startupTimeoutMs: 15_000 } },
-    { id: 'mcp-1c-kd', config: { serverName: '1c-kd', transport: 'streamable-http', url: kd, startupTimeoutMs: 15_000 } },
+    {
+      id: 'mcp-1c-db',
+      config: { serverName: '1c-db', transport: 'streamable-http', url: db, startupTimeoutMs: 15_000, reconnect: HTTP_RECONNECT },
+    },
+    {
+      id: 'mcp-1c-kd',
+      config: { serverName: '1c-kd', transport: 'streamable-http', url: kd, startupTimeoutMs: 15_000, reconnect: HTTP_RECONNECT },
+    },
   ]
   for (const instance of reading.instances) {
     rows.push({
@@ -305,6 +336,7 @@ export function mcpRows(
         transport: 'streamable-http',
         url: channelUrl(db, instance.channel),
         startupTimeoutMs: 15_000,
+        reconnect: HTTP_RECONNECT,
       },
     })
   }
