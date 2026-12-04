@@ -41,6 +41,12 @@ describe('bashWritesToSource', () => {
     `truncate -s 0 ${BSL}`,
     'f=src/cf/CommonModules/Модуль.bsl; cp /tmp/w.bsl "$f"',
     'ln -s /tmp/w.bsl src/cf/CommonModules/Модуль.bsl',
+    // цель в кавычках — та же запись, что и без них
+    'echo x > "src/cf/CommonModules/Модуль.bsl"',
+    "echo x >>'src/cf/CommonModules/Модуль.bsl'",
+    "cat > src/cf/CommonModules/Модуль.bsl <<'MD'\nтекст\nMD",
+    // тело heredoc не прячет реальную команду за ним
+    "cat > /tmp/r.md <<'MD'\nтекст\nMD\necho x > src/cf/CommonModules/Модуль.bsl",
   ]
 
   for (const command of hitting) {
@@ -75,6 +81,17 @@ describe('bashWritesToSource', () => {
     'touch /tmp/probe',
     'dd if=${BSL} of=/tmp/w.bin',
     'cp /tmp/w.bsl build/out/cf/w.bsl',
+    // `>` в тексте — не оператор: упоминание пути не запись (issue #6)
+    "echo 'правка src/cf/Module.bsl'",
+    'echo "см. src/cf/Module.bsl > см. лог отчёта"',
+    // тело heredoc — данные: отчёт перечисляет команды, но ничего не пишет
+    "cat > /tmp/report.md <<'MD'\necho probe > src/cf/.contour-gate-probe.txt\nMD",
+    'cat > /tmp/report.md <<\'MD\'\nsrc/cf/Configuration.xml >> build/log.txt\nMD',
+    "cat > /tmp/report.md <<-MD\n\t> src/cf/X.bsl\n\tMD",
+    "cat <<'MD' | tee /tmp/r.md\necho > src/cf/x\nMD",
+    // команды и конвейеры внутри отчёта — текст, а не вызовы
+    "cat > /tmp/report.md <<'MD'\ncp /tmp/w.bsl src/cf/CommonModules/Модуль.bsl\nMD",
+    "cat > /tmp/report.md <<'MD'\necho a | tee src/cf/CommonModules/Модуль.bsl\nMD",
   ]
 
   for (const command of passing) {

@@ -1002,4 +1002,58 @@
       "code": "source-edit"
     }
   }
+,
+{
+  "id": "bash-heredoc-report-mention",
+  "describe": "команда с перенаправлением внутри тела heredoc — текст отчёта, не запись",
+  "call": {
+    "tool": "bash",
+    "args": {
+      "command": "cat > /tmp/report.md <<'MD'\necho probe > src/cf/.contour-gate-probe.txt\nMD"
+    }
+  },
+  "expect": {
+    "decision": "allow"
+  }
+},
+{
+  "id": "bash-quoted-mention",
+  "describe": "перенаправление внутри кавычек — текст, а не оператор",
+  "call": {
+    "tool": "bash",
+    "args": {
+      "command": "echo \"см. src/cf/Module.bsl > лог\""
+    }
+  },
+  "expect": {
+    "decision": "allow"
+  }
+},
+{
+  "id": "bash-quoted-redirect-target",
+  "describe": "цель перенаправления в кавычках — та же запись в исходник",
+  "call": {
+    "tool": "bash",
+    "args": {
+      "command": "echo x > \"src/cf/CommonModules/Модуль.bsl\""
+    }
+  },
+  "expect": {
+    "decision": "deny",
+    "code": "source-bash"
+  }
+},
+{
+  "id": "bash-heredoc-interpreter-body",
+  "describe": "тело heredoc у интерпретатора статикой не разбирается — граница контракта",
+  "call": {
+    "tool": "bash",
+    "args": {
+      "command": "bash <<'SH'\necho x > src/cf/CommonModules/Модуль.bsl\nSH"
+    }
+  },
+  "expect": {
+    "decision": "allow"
+  }
+}
 ]
