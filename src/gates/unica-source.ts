@@ -11,7 +11,8 @@
  * 2. `bash` с `sed -i`, перенаправлением или командой записи (`cp`, `mv`,
  *    `install`, `rsync`, `ln`, `tee`, `truncate`, `touch`, `dd`) в исходник
  *    блокируется; sed разбирается по операндам, правка копии вне исходников
- *    проходит.
+ *    проходит. Перенаправление читается в позиции оператора: `>` в кавычках
+ *    и в теле heredoc — текст, а не запись.
  * 3. Вызовы `mcp__*unica*__*`: неинициализированный ворктри, правила
  *    пересборки проекта, замок инфобазы.
  * 4. Правка allowlist'а эскалаций журналируется — бумажный след обхода.
@@ -52,7 +53,6 @@ const FILE_TOOLS = new Set(['write', 'edit', 'apply_patch'])
 const BASH_TOOL = 'bash'
 
 const SED_INPLACE_RE = /sed\s+(-[a-zA-Z]*i[a-zA-Z]*|--in-place)/
-const REDIRECT_RE = />>?\s*([^\s;|&]+)/g
 
 /** Команды оболочки, пишущие в файл-приёмник, и как считать приёмник. */
 const WRITE_COMMANDS: Readonly<Record<string, 'last' | 'all' | 'dd'>> = {
@@ -274,6 +274,168 @@ function sedOperands(segment: readonly string[]): { targets: string[]; unresolve
 }
 
 /**
+ * Пропустить строку в кавычках.
+ * @param command - командная строка.
+ * @param start - позиция открывающей кавычки.
+ * @returns позиция за закрывающей кавычкой (или конец строки).
+ */
+function skipQuoted(command: string, start: number): number {
+  const quote = command[start] as string
+  let index = start + 1
+  while (index < command.length) {
+    const char = command[index] as string
+    if (char === '\\' && quote === '"') {
+      index += 2
+      continue
+    }
+    if (char === quote) return index + 1
+    index += 1
+  }
+  return command.length
+}
+
+/**
+ * Слово-цель перенаправления: кавычки снимаются, спецсимволы обрывают слово.
+ * @param command - командная строка.
+ * @param start - позиция первого символа слова.
+ * @returns значение слова и позиция за ним.
+ */
+function redirectWord(command: string, start: number): { word: string; end: number } {
+  let word = ''
+  let index = start
+  while (index < command.length) {
+    const char = command[index] as string
+    if (char === '\\') {
+      word += command[index + 1] ?? ''
+      index += 2
+      continue
+    }
+    if (char === "'" || char === '"') {
+      const end = command.indexOf(char, index + 1)
+      word += command.slice(index + 1, end < 0 ? command.length : end)
+      index = end < 0 ? command.length : end + 1
+      continue
+    }
+    if (/\s/.test(char) || PUNCTUATION.has(char)) break
+    word += char
+    index += 1
+  }
+  return { word, end: index }
+}
+
+/** Разделитель и режим тела heredoc. */
+interface Heredoc {
+  readonly delimiter: string
+  readonly stripTabs: boolean
+}
+
+/**
+ * Затереть тела heredoc: строки до строки-разделителя — данные, а не команды.
+ *
+ * Оба разбора (токены и перенаправления) идут по результату, поэтому `>`,
+ * `|`, `cp` внутри отчёта или скрипта по heredoc не считаются записью.
+ * Разделитель остаётся в тексте: он не команда и ничего не открывает.
+ * @param command - командная строка.
+ * @returns команда без тел heredoc (тела схлопнуты в переводы строк).
+ */
+function maskHeredocBodies(command: string): string {
+  const pending: Heredoc[] = []
+  let output = ''
+  let index = 0
+  while (index < command.length) {
+    const char = command[index] as string
+    if (char === '\\') {
+      output += command.slice(index, index + 2)
+      index += 2
+      continue
+    }
+    if (char === "'" || char === '"') {
+      const end = skipQuoted(command, index)
+      output += command.slice(index, end)
+      index = end
+      continue
+    }
+    if (char === '<' && command[index + 1] === '<' && command[index + 2] !== '<') {
+      const stripTabs = command[index + 2] === '-'
+      let at = index + (stripTabs ? 3 : 2)
+      while (at < command.length && (command[at] === ' ' || command[at] === '\t')) at += 1
+      const { word, end } = redirectWord(command, at)
+      output += command.slice(index, end)
+      if (word !== '') pending.push({ delimiter: word, stripTabs })
+      index = end > index ? end : index + 1
+      continue
+    }
+    if (char === '\n' && pending.length > 0) {
+      output += '\n'
+      index += 1
+      for (const heredoc of pending) {
+        while (index < command.length) {
+          const end = command.indexOf('\n', index)
+          const lineEnd = end < 0 ? command.length : end
+          const line = command.slice(index, lineEnd)
+          const bare = line.endsWith('\r') ? line.slice(0, -1) : line
+          const compared = heredoc.stripTabs ? bare.replace(/^\t+/, '') : bare
+          index = end < 0 ? command.length : end + 1
+          if (compared === heredoc.delimiter) {
+            output += line
+            if (end >= 0) output += '\n'
+            break
+          }
+          output += '\n'
+        }
+      }
+      pending.length = 0
+      continue
+    }
+    output += char
+    index += 1
+  }
+  return output
+}
+
+/**
+ * Цели перенаправления в командной строке.
+ *
+ * `>` — оператор только вне кавычек и вне тела heredoc: в отчёте или
+ * скрипте по heredoc это текст. Цель читается словом оболочки, поэтому
+ * `> "src/cf/Файл.bsl"` — та же запись, что и без кавычек. Тело heredoc не
+ * разбирается вовсе: команды, скормленные интерпретатору через heredoc,
+ * статикой не видны — та же граница, что у `python -c`.
+ * @param command - командная строка без тел heredoc.
+ * @returns слова-цели в порядке появления.
+ */
+function redirectTargets(command: string): string[] {
+  const targets: string[] = []
+  let index = 0
+  while (index < command.length) {
+    const char = command[index] as string
+    if (char === '\\') {
+      index += 2
+      continue
+    }
+    if (char === "'" || char === '"') {
+      index = skipQuoted(command, index)
+      continue
+    }
+    if (char === '<' && command[index + 1] === '<') {
+      index += command[index + 2] === '<' ? 3 : 2
+      continue
+    }
+    if (char === '>') {
+      let at = index + 1
+      if (command[at] === '>' || command[at] === '|') at += 1
+      while (at < command.length && /\s/.test(command[at] as string)) at += 1
+      const { word, end } = redirectWord(command, at)
+      if (word !== '') targets.push(word)
+      index = Math.max(end, index + 1)
+      continue
+    }
+    index += 1
+  }
+  return targets
+}
+
+/**
  * Приёмник записи лежит в исходниках 1С.
  *
  * Путь проверяется как файл и как каталог: `cp файл src/cf` пишет в
@@ -310,12 +472,13 @@ export function bashWritesToSource(command: string, cwd: string): string | null 
     return null
   }
   let tokens: string[]
+  const shell = maskHeredocBodies(command)
   try {
-    tokens = tokenize(command)
+    tokens = tokenize(shell)
   } catch {
     return legacyHit()
   }
-  const prefixInCommand = SOURCE_PREFIXES.some((prefix) => command.includes(prefix))
+  const prefixInCommand = SOURCE_PREFIXES.some((prefix) => shell.includes(prefix))
   for (const segment of segments(tokens)) {
     if (basename(segment[0] as string) !== 'sed') continue
     const { targets, unresolved } = sedOperands(segment)
@@ -338,9 +501,7 @@ export function bashWritesToSource(command: string, cwd: string): string | null 
       if (writeTargetHitsSource(token, cwd)) return token
     }
   }
-  for (const match of command.matchAll(REDIRECT_RE)) {
-    const target = match[1]
-    if (target === undefined) continue
+  for (const target of redirectTargets(shell)) {
     const normalized = normalizeSourcePath(target, cwd)
     if (normalized !== null && !isAgentsDoc(normalized.rel)) return target
   }
