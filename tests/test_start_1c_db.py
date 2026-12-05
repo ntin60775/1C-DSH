@@ -716,79 +716,6 @@ echo "rc=$rc"
                r.returncode == 0 and r.stdout.strip() == want_q,
                f"rc={r.returncode}, out={r.stdout!r}, err={r.stderr[:300]!r}")
 
-    # дисплей: поле → пул (занят = живой Xvfb; stale-сокет не отнимает слот)
-    # → исчерпание exit 2. Занятость на машине внешняя: живые Xvfb'ы других
-    # стендов учатся списком pgrep — ожидание выводится из системного
-    # состояния, не из кода pick_display
-    pd = subprocess.run(
-        ["bash", "-c", f"sed -n '/^pick_display()/,/^}}/p' {SCRIPT}"],
-        capture_output=True, text=True).stdout
-    xunix = tmp / "xunix"
-    xunix.mkdir()
-    dh = (f"{pd}\npick_display \"$@\"\n")
-    dpath = tmp / "rt-pick.sh"
-    dpath.write_text(dh, encoding="utf-8")
-    denv = dict(os.environ)
-    denv["XUNIX_DIR"] = str(xunix)
-    holders = []
-
-    def xvfb_alive(d: int) -> bool:
-        return subprocess.run(
-            ["pgrep", "-f", f"X[v]fb :{d}"],
-            capture_output=True).returncode == 0
-
-    def pick_expect():
-        r = subprocess.run(["bash", str(dpath)],
-                           capture_output=True, text=True, env=denv)
-        return r
-
-    def fake_xvfb(display: int):
-        # живой процесс с cmdline «Xvfb :N …» — так его видит pgrep пула
-        holders.append(subprocess.Popen(
-            ["bash", "-c", f"exec -a 'Xvfb :{display}' sleep 60"]))
-
-    try:
-        for d in (97, 98, 99):
-            (xunix / f"X{d}").touch()  # сокеты без процесса — stale, слот не отнимают
-        occupied = {d for d in (97, 98, 99) if xvfb_alive(d)}
-        free = [d for d in (97, 98, 99) if d not in occupied]
-        r = pick_expect()
-        if free:
-            _lib.check("Т5: stale-сокеты не занятие — пул даёт первый свободный",
-                       r.returncode == 0 and r.stdout.strip() == str(free[0]),
-                       f"free={free}, rc={r.returncode}, out={r.stdout!r}")
-        else:
-            _lib.check("Т5: все дисплеи машины заняты — исчерпание exit 2",
-                       r.returncode == 2 and "97–99" in r.stderr,
-                       f"rc={r.returncode}, err={r.stderr[:200]!r}")
-        # занять живыми фейками остальные слоты → исчерпание; освободить
-        # первый → он возвращается несмотря на stale-сокеты
-        for d in free:
-            fake_xvfb(d)
-        r = pick_expect()
-        _lib.check("Т5: исчерпание пула живыми Xvfb'ами — exit 2 с подсказкой",
-                   r.returncode == 2 and "display" in r.stderr and "97–99" in r.stderr,
-                   f"rc={r.returncode}, err={r.stderr[:200]!r}")
-        if holders:
-            holders.pop(0).terminate()
-            import time
-            time.sleep(0.3)
-        r = pick_expect()
-        _lib.check("Т5: после освобождения слот возвращается (stale не мешает)",
-                   r.returncode == 0 and r.stdout.strip() == str(free[0])
-                   if free else r.returncode == 2,
-                   f"free={free}, rc={r.returncode}, out={r.stdout!r}")
-    finally:
-        for proc in holders:
-            proc.kill()
-        for proc in holders:
-            proc.wait()
-    r = subprocess.run(["bash", str(dpath), "95"],
-                       capture_output=True, text=True, env=denv)
-    _lib.check("Т5: заданное поле display берётся как есть",
-               r.returncode == 0 and r.stdout.strip() == "95",
-               f"rc={r.returncode}, out={r.stdout!r}")
-
     # проводка в потоке скрипта: канал инстанса до print-config, пробы и
     # прогрев — по PROBE_URL, замок — на связь инстанса
     take_at = txt.find('STAND_CONN="$INST_CONN" stand_lock_py take')
@@ -816,13 +743,19 @@ echo "rc=$rc"
                'if [[ $INSTANCE_SET -eq 1 ]]; then\n\tCONN="$INST_CONN"' in txt
                and "resolve_infobase_connection" in txt,
                "инстанс-ветка CONN или mono-резолв не найдены")
-    _lib.check("Т5: проводка дисплея — pick_display с полем записи, exit при исчерпании",
-               'DISPLAY_NUM="$(pick_display "$INST_DISPLAY")" || exit 2' in txt
+    _lib.check("T1: дисплей — аренда display_lease.py с ключом и explicit",
+               'CLAIM_CMD=(python3 "$LEASE_PY" claim --root "$ROOT" --key "$IHASH"' in txt
+               and '--explicit' in txt
                and 'CHILD_ENV+=(DISPLAY=":$DISPLAY_NUM")' in txt,
-               "инстанс-ветка выбора дисплея не найдена")
-    _lib.check("Т5: mono-дисплей жёсткий :97 (поведение сегодняшнего дня)",
-               'DISPLAY_NUM="97"' in txt,
-               "mono-ветка :97 не найдена")
+               "ветка аренды дисплея не найдена")
+    _lib.check("T1: невидимый дефолт Linux — HEADLESS=1 при DBMODE=proxy",
+               'if [[ "$DBMODE" == "proxy" ]]; then' in txt
+               and 'HEADLESS=1' in txt
+               and 'DISPLAY_NUM="97"' not in txt,
+               "дефолт HEADLESS или остаток :97 не найдены")
+    _lib.check("T1: --visible берёт адрес из contour.local.json",
+               'python3 "$LEASE_PY" visible --root "$ROOT"' in txt,
+               "видимая ветка не найдена")
 
     # 9. Т6 flock-арбитраж порта: полный прогон скрипта с мок-прокси
     #    (fake HOME: venv/bin/python → http-сервер на $PORT). Чужой на

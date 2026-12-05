@@ -37,6 +37,7 @@ pid может отсутствовать; «не найдено» и «своб
 старта (нет `user`/`password`), диагностике не мешает: состояние снимается
 по `connection`, неполнота полей названа заметкой.
 """
+import hashlib
 import os
 import re
 import shutil
@@ -312,6 +313,44 @@ def _main_channel(root: Path, url: str) -> str:
 	return mcp_channel.main_channel(url, data)
 
 
+def _display_leases(root: Path, instance: str) -> list:
+	"""Аренды дисплея этого стенда: owner-файлы 90–189, key = sha1(root|instance)."""
+	state = Path(os.environ.get("DSH_1C_STATE_DIR")
+	             or Path.home() / ".dsh" / "state" / "1c")
+	leases = state / "display-leases"
+	key = hashlib.sha1(
+		(f"{root}" if not instance else f"{root}|{instance}").encode()).hexdigest()[:8]
+	found = []
+	for path in sorted(leases.glob("*.owner")):
+		try:
+			lines = path.read_text(encoding="utf-8").splitlines()
+		except OSError:
+			continue
+		owner = dict(line.split("=", 1) for line in lines if "=" in line)
+		if owner.get("key") != key:
+			continue
+		pid = int(owner.get("pid", 0) or 0)
+		alive = False
+		if pid > 0:
+			try:
+				os.kill(pid, 0)
+				alive = True
+			except OSError:
+				alive = False
+		found.append({"display": path.stem, "pid": pid, "alive": alive})
+	return found
+
+
+def _print_display(root: Path, instance: str) -> None:
+	found = _display_leases(root, instance)
+	if not found:
+		print("дисплей: не занят (аренды нет)")
+		return
+	for item in found:
+		state = "аренда стенда" if item["alive"] else "аренда без процесса (stale)"
+		print(f"дисплей: :{item['display']} (pid {item['pid'] or '—'}) — {state}")
+
+
 def _print_channel(root: Path, url: str, channel: str, owner: dict) -> None:
 	"""Группа «канал»: ответ `/1c/status` либо причина пропуска пробы."""
 	if "pid" not in owner:
@@ -404,6 +443,7 @@ def _report(root: Path, instance: str) -> int:
 			print(f"stand-замок: занят — {ib_lock.describe_holder(lock)}")
 		else:
 			print("stand-замок: свободен")
+	_print_display(root, instance)
 	_print_channel(root, url, channel, owner)
 	return 0
 

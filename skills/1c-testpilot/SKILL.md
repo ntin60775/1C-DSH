@@ -29,7 +29,7 @@ metadata:
   `1cv8c ENTERPRISE … /TESTCLIENT …` умирает мгновенно и тихо —
   не трать на него время. Ручной запуск имеет смысл только
   как редко нужный attach-цель: на видимый дисплей владельца (адрес из
-  `contour.json → 1c.display.visible`, типовой `:1`; нет ключа —
+  `contour.local.json → 1c.display.visible`, типовой `:1`; нет ключа —
   спроси), с фиксированным портом:
   `env -u WAYLAND_DISPLAY DISPLAY=<видимый> 1cv8c ENTERPRISE
   /IBConnectionString … /TESTCLIENT -TPort48010
@@ -211,7 +211,7 @@ testpilot.execute_command(command="e1cib/list/Документ.Реализац�
 - Пароль светится в cmdline клиента (`/IBConnectionString`) — известное
   ограничение; не публиковать, ротация — задача владельца `v8project.local.yaml`.
 - Тест-клиент на видимый дисплей: `env -u WAYLAND_DISPLAY
-  DISPLAY=<1c.display.visible из contour.json, дефолт :1> …` — адрес
+  DISPLAY=<1c.display.visible из contour.local.json> …` — адрес
   видимого дисплея машина-специфичен, не хардкодь (софтверный рендер
   `GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1` по ситуации);
   в Xvfb — `desktop: isolated` профиля.
