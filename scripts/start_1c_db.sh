@@ -17,8 +17,12 @@
 # но прокси не нужен (mode=embedded поднимет сервер внутри клиента).
 #
 # Использование:
-#   start_1c_db.sh <project-root>            # прокси (если надо) + клиент, ждать подключения
-#   start_1c_db.sh <project-root> --headless # клиент под Xvfb (среда без GUI)
+#   start_1c_db.sh <project-root>            # прокси (если надо) + клиент на
+#                   # арендованном Xvfb (Linux; --headless — совместимый флаг)
+#   start_1c_db.sh <project-root> --visible  # видимый экран владельца:
+#                   # адрес из .dsh/1c/contour.local.json → 1c.display.visible
+#   start_1c_db.sh <project-root> --display 98  # невидимый стенд на номере
+#                   # аренды 90–189 (свободный или свой)
 #   start_1c_db.sh <project-root> --stop     # погасить mono-клиента и прокси;
 #                   # клиенты инстансов не гасятся — поимённо: --stop --instance X
 #   start_1c_db.sh <project-root> --stop --base <строка соединения>
@@ -61,8 +65,8 @@
 # [A-Za-z0-9_-]{1,64}) — exit 2, фолбэк на main запрещён (мультистенд #37
 # Готово 2); пустой password валиден — база без пароля (решение оператора
 # 06.11, mono-резолв читает пустые кавычки и inline-комментарий так же).
-# Файла штатно может
-# не быть — моно-режим (main из v8project.local.yaml, дисплей :97).
+# Файла штатно может не быть — моно-режим (main из v8project.local.yaml),
+# дисплей — из аренды 90–189, не жёсткий :97.
 # Kill-маркер (мультистенд Т7): инстанс запускается с копией обработки в
 # build/.1c-db-autostart-<имя>/ — путь копии в cmdline различает инстансы
 # (матч по файлу каталога, паттерн экранирован для pgrep/pkill), клиент
@@ -85,6 +89,13 @@
 # 10 портов; исчерпание — exit 2. Смена порта на живой сессии DSH:
 # перезапусти сессию — пресет разведёт MCP по фактическому url из
 # contour.local.json (drift применяется, пока желаемый в contour не менялся).
+#
+# Аренда дисплея (T1): номер 90–189 занимается flock-файлом в
+# ${DSH_1C_STATE_DIR:-~/.dsh/state/1c}/display-leases/; Xvfb наследует fd —
+# аренда жива, пока жив Xvfb, и освобождается ядром при его смерти. Свободен =
+# нет аренды и нет живого X (сокет + процесс/соединение); чужой живой дисплей
+# не сносится. --visible аренду не берёт: адрес только из машино-локального
+# contour.local.json.
 #
 # Зомби-прокси (юнит #56 Т4): живость усыновлённого прокси при старте —
 # execute-проба (initialize + execute_code «Результат = Истина» со сверкой
@@ -127,6 +138,9 @@ set -euo pipefail
 
 MODE="start"
 HEADLESS=0
+HEADLESS_SET=0
+VISIBLE=0
+DISPLAY_FLAG=""
 ROOT=""
 INSTANCE=""
 INSTANCE_SET=0
@@ -136,6 +150,8 @@ _instance_next=0
 _instance_fail=""
 _base_next=0
 _base_fail=""
+_display_next=0
+_display_fail=""
 for arg in "$@"; do
 	if [[ $_instance_next -eq 1 ]]; then
 		_instance_next=0
@@ -161,8 +177,37 @@ for arg in "$@"; do
 		fi
 		continue
 	fi
+	if [[ $_display_next -eq 1 ]]; then
+		_display_next=0
+		if [[ "$arg" == -* ]]; then
+			_display_fail="--display требует номер дисплея"
+		elif [[ -z "$arg" ]]; then
+			_display_fail="--display получил пустой номер"
+		elif [[ ! "$arg" =~ ^[0-9]+$ ]]; then
+			_display_fail="--display «$arg» — нужен номер без двоеточия"
+		else
+			DISPLAY_FLAG="$arg"
+		fi
+		continue
+	fi
 	case "$arg" in
-	--headless) HEADLESS=1 ;;
+	--headless) HEADLESS=1; HEADLESS_SET=1 ;;
+	--visible) VISIBLE=1 ;;
+	--display)
+		if [[ -n "$DISPLAY_FLAG" ]]; then
+			_display_fail="--display указан повторно"
+		fi
+		_display_next=1 ;;
+	--display=*)
+		if [[ -n "$DISPLAY_FLAG" ]]; then
+			_display_fail="--display указан повторно"
+		fi
+		DISPLAY_FLAG="${arg#--display=}"
+		if [[ -z "$DISPLAY_FLAG" ]]; then
+			_display_fail="--display получил пустой номер"
+		elif [[ ! "$DISPLAY_FLAG" =~ ^[0-9]+$ ]]; then
+			_display_fail="--display «$DISPLAY_FLAG» — нужен номер без двоеточия"
+		fi ;;
 	--stop) MODE="stop" ;;
 	--proxy-only) MODE="proxy_only" ;;
 	--stop-proxy) MODE="stop_proxy" ;;
@@ -203,6 +248,22 @@ if [[ -n "$_base_fail" ]]; then
 	echo "✗ $_base_fail: start_1c_db.sh <корень> --stop --base <строка соединения>" >&2
 	exit 2
 fi
+if [[ -n "$_display_fail" ]]; then
+	echo "✗ $_display_fail: start_1c_db.sh <корень> --display <номер>" >&2
+	exit 2
+fi
+if [[ $VISIBLE -eq 1 && $HEADLESS_SET -eq 1 ]]; then
+	echo "✗ --visible и --headless вместе не определяются: видимый экран — только --visible, невидимый — только --headless" >&2
+	exit 2
+fi
+if [[ $VISIBLE -eq 1 && -n "$DISPLAY_FLAG" && $MODE == start ]]; then
+	echo "✗ --visible и --display вместе не определяются: --display — номер аренды, видимый адрес берётся из contour.local.json" >&2
+	exit 2
+fi
+if [[ $MODE != start && ( $VISIBLE -eq 1 || -n "$DISPLAY_FLAG" ) ]]; then
+	echo "✗ --visible/--display действуют только при подъёме стенда (без --stop/--status/--proxy-only)" >&2
+	exit 2
+fi
 if [[ $BASE_SET -eq 1 ]]; then
 	if [[ $MODE != stop ]]; then
 		echo "✗ --base работает только с --stop: start_1c_db.sh <корень> --stop --base <строка соединения>" >&2
@@ -214,7 +275,7 @@ if [[ $BASE_SET -eq 1 ]]; then
 	fi
 fi
 [ -n "$ROOT" ] || ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
-ROOT="$(cd "$ROOT" 2>/dev/null && pwd)" || {
+ROOT="$(cd "$ROOT" 2>/dev/null && pwd -P)" || {
 	echo "✗ корень проекта не существует: $ROOT" >&2
 	exit 2
 }
@@ -630,29 +691,9 @@ print(f"display\t{display}")
 PY
 }
 
-# ── выбор X-дисплея --headless инстанса (мультистенд Т5): заданное поле
-# display; не задано — свободный из пула 97–99 по порядку. Занят = живой
-# Xvfb: сокет без процесса — stale, его ветка очистки ниже снесёт и поднимет
-# чисто. Исчерпание пула — exit 2 с подсказкой задать display (мультистенд
-# #37). Каталог сокетов подменяемый — XUNIX_DIR (тесты; вне тестов дефолт).
-# Гонка «двое разом выбрали один дисплей» этим не закрывается — арбитраж
-# ресурсов мультистенда носит следующий тикет (порт — Т6).
-pick_display() { # $1 — поле display (пусто = пул); stdout — номер дисплея
-	local XUNIX="${XUNIX_DIR:-/tmp/.X11-unix}" d
-	if [[ -n "${1:-}" ]]; then
-		printf '%s\n' "$1"
-		return 0
-	fi
-	for d in 97 98 99; do
-		if [[ ! -e "$XUNIX/X$d" ]] || ! pgrep -f "X[v]fb :$d" >/dev/null 2>&1; then
-			printf '%s\n' "$d"
-			return 0
-		fi
-	done
-	echo "✗ пул дисплеев 97–99 исчерпан (живой Xvfb на каждом) — задай display явно в db-instances.yaml" >&2
-	return 2
-}
-
+# Дисплей стенда — аренда (scripts/display_lease.py): номер 90–189,
+# владелец key/root, свободен = нет аренды и нет живого X. Видимый экран —
+# только --visible, адрес из машино-локального contour.local.json.
 # ── рантайм инстанса (мультистенд Т5): связь/канал/дисплей из записи;
 # клиент/Xvfb/WM — ключи от sha1(корень|имя), прокси — общий от корня.
 # Тихого фолбэка на main нет: годная запись применяется, негодная — отказ.
@@ -733,6 +774,20 @@ LOCAL_DESIRED_URL="$WANTED_URL"
 # alive() — живость самого прокси, он общий.
 if [[ $INSTANCE_SET -eq 1 ]]; then
 	CHANNEL="$INST_CHANNEL"
+fi
+
+# Дефолт экрана: Linux (proxy) — невидимый; embedded (Windows) — видимый,
+# как раньше. --headless и --visible задают явно; конфликт отвергнут выше.
+if [[ $MODE == start && $VISIBLE -eq 0 && $HEADLESS_SET -eq 0 ]]; then
+	if [[ "$DBMODE" == "proxy" ]]; then
+		HEADLESS=1
+	else
+		HEADLESS=0
+	fi
+fi
+if [[ $HEADLESS -eq 1 && "$DBMODE" != "proxy" ]]; then
+	echo "✗ невидимый стенд требует proxy-режима (Xvfb); embedded-режим видимый — убери --headless" >&2
+	exit 2
 fi
 
 # Порт валиден? (мультистенд Т6: арбитраж — арифметика по портам, url
@@ -1261,11 +1316,23 @@ if [[ $MODE == stop ]]; then
 		echo "• WM остановлен"
 	fi
 	rm -f "$WM_PIDFILE"
-	# Xvfb --headless-стенда тоже свой — гасим по pidfile, иначе оседают
-	# «забытые» Xvfb стенда.
+	# Аренда дисплея: release гасит Xvfb владельца, снимает owner и
+	# освобождает номер; pidfile добивает стенд, поднятый до T1.
+	LEASE_PY="$SELF_DIR/display_lease.py"
+	if [[ -f "$LEASE_PY" ]]; then
+		set +e
+		RELEASE_OUT="$(python3 "$LEASE_PY" release --key "$IHASH" 2>&1)"
+		RELEASE_RC=$?
+		set -e
+		if [[ $RELEASE_RC -ne 0 ]]; then
+			echo "⚠ аренда дисплея не снята (rc $RELEASE_RC): $RELEASE_OUT" >&2
+		elif [[ -n "$RELEASE_OUT" ]]; then
+			echo "• аренда дисплея снята"
+		fi
+	fi
 	if [[ -f "$XVFB_PIDFILE" ]] && kill -0 "$(cat "$XVFB_PIDFILE")" 2>/dev/null; then
 		kill "$(cat "$XVFB_PIDFILE")" 2>/dev/null || true
-		echo "• Xvfb остановлен"
+		echo "• Xvfb остановлен (pidfile)"
 	fi
 	rm -f "$XVFB_PIDFILE"
 	# Прокси общий на проект (Т6): инстансный стоп его не гасит — канал нужен
@@ -1700,46 +1767,39 @@ HYGIENE_CONN="$CONN" hygiene_py || exit $?
 CHILD_ENV=(env -u WAYLAND_DISPLAY GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1)
 if [[ $HEADLESS -eq 1 ]]; then
 	if ! command -v Xvfb >/dev/null 2>&1; then
-		echo "✗ --headless требует Xvfb" >&2
+		echo "✗ невидимый стенд требует Xvfb (Linux): поставь xvfb или запусти --visible" >&2
 		exit 2
 	fi
-	# Дисплей: у инстанса — поле display записи, не задано — свободный из
-	# пула 97–99 (мультистенд Т5); mono — жёсткий :97, как до мультистенда
-	# (рамки спеки: моно-режим — поведение сегодняшнего дня)
-	XUNIX="${XUNIX_DIR:-/tmp/.X11-unix}"
-	if [[ $INSTANCE_SET -eq 1 ]]; then
-		DISPLAY_NUM="$(pick_display "$INST_DISPLAY")" || exit 2
-	else
-		DISPLAY_NUM="97"
-	fi
-	# Xvfb :N — ресурс стенда: если живой уже есть (хвост прошлого стенда),
-	# переиспользуем; если сокет остался от мёртвого — сносим и стартуем чисто
-	# (иначе второй Xvfb молча умирает «address in use», а клиент садится на
-	# чужой — наблюдение 2026-10-12).
-	if [[ -S "$XUNIX/X$DISPLAY_NUM" ]] && pgrep -f "X[v]fb :$DISPLAY_NUM" >/dev/null 2>&1; then
-		pgrep -f "X[v]fb :$DISPLAY_NUM" | head -1 > "$XVFB_PIDFILE"
-		echo "• Xvfb :$DISPLAY_NUM уже поднят — переиспользую (pid $(cat "$XVFB_PIDFILE"))"
-	elif [[ -S "$XUNIX/X$DISPLAY_NUM" ]]; then
-		rm -f "$XUNIX/X$DISPLAY_NUM"
-		setsid Xvfb ":$DISPLAY_NUM" -screen 0 1920x1080x24 >"$XVFB_LOG" 2>&1 &
-		echo $! > "$XVFB_PIDFILE"
-		echo "• Xvfb :$DISPLAY_NUM поднят заново (убран stale-сокет; pid $(cat "$XVFB_PIDFILE"))"
-	else
-		setsid Xvfb ":$DISPLAY_NUM" -screen 0 1920x1080x24 >"$XVFB_LOG" 2>&1 &
-		echo $! > "$XVFB_PIDFILE"
-		echo "• Xvfb :$DISPLAY_NUM поднят (pid $(cat "$XVFB_PIDFILE"))"
-	fi
-	# ждём X-сокет: клиент стартует мгновенно и без него падает «Unable to
-	# initialize GTK» — это была реальная поломка прогона
-	XREADY=0
-	for _ in $(seq 1 20); do
-		if [[ -S "$XUNIX/X$DISPLAY_NUM" ]]; then XREADY=1; break; fi
-		sleep 0.5
-	done
-	if [[ $XREADY -ne 1 ]]; then
-		echo "✗ Xvfb :$DISPLAY_NUM не поднялся за 10с; лог: $XVFB_LOG" >&2
-		tail -3 "$XVFB_LOG" >&2
+	LEASE_PY="$SELF_DIR/display_lease.py"
+	if [[ ! -f "$LEASE_PY" ]]; then
+		echo "✗ нет $LEASE_PY — аренда дисплеев живёт рядом со стартером; поставь пакет контура целиком" >&2
 		exit 2
+	fi
+	# Явный номер: --display перекрывает поле display записи инстанса.
+	# Аренда — 90–189; видимый экран идёт только через --visible.
+	LEASE_EXPLICIT="$INST_DISPLAY"
+	[[ -n "$DISPLAY_FLAG" ]] && LEASE_EXPLICIT="$DISPLAY_FLAG"
+	CLAIM_CMD=(python3 "$LEASE_PY" claim --root "$ROOT" --key "$IHASH" --log "$XVFB_LOG")
+	[[ -n "$LEASE_EXPLICIT" ]] && CLAIM_CMD+=(--explicit "$LEASE_EXPLICIT")
+	CLAIM_OUT="$("${CLAIM_CMD[@]}")" || exit $?
+	DISPLAY_NUM=""; XVFB_PID=""; LEASE_REUSED=0
+	while IFS=$'\t' read -r _k _v; do
+		case "$_k" in
+		display) DISPLAY_NUM="$_v" ;;
+		pid) XVFB_PID="$_v" ;;
+		reused) LEASE_REUSED="$_v" ;;
+		*) echo "✗ display_lease: неизвестная строка «$_k»" >&2; exit 2 ;;
+		esac
+	done <<< "$CLAIM_OUT"
+	if [[ -z "$DISPLAY_NUM" || -z "$XVFB_PID" ]]; then
+		echo "✗ display_lease: аренда не назвала дисплей/pid — расхождение протокола" >&2
+		exit 2
+	fi
+	echo "$XVFB_PID" > "$XVFB_PIDFILE"
+	if [[ "$LEASE_REUSED" == "1" ]]; then
+		echo "• Xvfb :$DISPLAY_NUM уже поднят — переиспользую (pid $XVFB_PID)"
+	else
+		echo "• Xvfb :$DISPLAY_NUM поднят (аренда; pid $XVFB_PID)"
 	fi
 	# Полноценный невидимый дисплей = X-сервер + оконный менеджер (ишью #40).
 	# Голый Xvfb не отрисовывает модальные диалоги платформы («Предупреждение
@@ -1770,6 +1830,15 @@ if [[ $HEADLESS -eq 1 ]]; then
 			echo "⚠ $WM не поднялся (лог: $WM_LOG) — модальные диалоги будут невидимы" >&2
 		fi
 	fi
+	CHILD_ENV+=(DISPLAY=":$DISPLAY_NUM")
+elif [[ $VISIBLE -eq 1 ]]; then
+	LEASE_PY="$SELF_DIR/display_lease.py"
+	if [[ ! -f "$LEASE_PY" ]]; then
+		echo "✗ нет $LEASE_PY — --visible берёт адрес из машино-локального слоя через него" >&2
+		exit 2
+	fi
+	DISPLAY_NUM="$(python3 "$LEASE_PY" visible --root "$ROOT")" || exit $?
+	echo "• видимый экран владельца: :$DISPLAY_NUM (аренда не берётся)"
 	CHILD_ENV+=(DISPLAY=":$DISPLAY_NUM")
 else
 	CHILD_ENV+=(DISPLAY="${DISPLAY:-:0}")

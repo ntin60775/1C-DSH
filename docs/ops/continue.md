@@ -3,7 +3,7 @@ node_type: runbook
 title: Продолжение работы над проектом
 service: _platform
 status: active
-updated: 2026-11-30
+updated: 2026-12-05
 links:
   part_of: [README.md]
 ---
@@ -376,6 +376,12 @@ stand-замка) и границу `--stop --base` на общей базе; `e
 - «Поставка 1c-ibcmd-delivery» (ZCode-эпоха) — закрыт 05.11, релиз v0.4.92.
 
 ## Порядок тикетов
+
+Юнит `agent-display-sandbox` (невидимый экран, аренда дисплеев 90–189,
+запрет видимого запуска): спека
+[agent-display-sandbox.md](../plans/agent-display-sandbox.md), тикеты
+[tickets/agent-display-sandbox/](../../tickets/agent-display-sandbox/).
+T1–T5 приняты 05.12, T1 в ship; гейт проекций закрыт 04.12.
 
 Юнит `bsp-v017-contour` (граница БСП v0.17 в контуре) выполнен 22.11
 (коммит `feat(contour)` в main); спека

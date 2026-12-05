@@ -5,7 +5,7 @@
 плагин onec_db при таймауте ожидания канала (дописывает блок к ошибке).
 Своей копии сборки у вызывающих нет.
 
-Что собирается (пять групп — по ним читают таймаут канала, в логе
+Что собирается (шесть групп — по ним читают таймаут канала, в логе
 тулкита это «Timeout waiting for the 1C consumer»):
 
 1. процессы с базой в cmdline — `File=`/`Srvr=` в argv, Usr/Pwd маскированы
@@ -16,7 +16,8 @@
 4. stand-замок — живой держатель (pid клиента) либо свободен;
 5. канал — `GET /1c/status` прокси, если порт держит прокси тулкита:
    `last_seen_at` и `last_seen_seconds_ago` (проба только читает, станция
-   и клиент не поднимаются).
+   и клиент не поднимаются);
+6. дисплей — аренда стенда (`display-leases/`), номер и pid владельца.
 
 Входы контура (url, инстансы) читаются раскладкой `contour_paths`
 (`.dsh/1c`, затем промежуточная `.dsh`): адрес — фактический, с локальным
@@ -37,6 +38,7 @@ pid может отсутствовать; «не найдено» и «своб
 старта (нет `user`/`password`), диагностике не мешает: состояние снимается
 по `connection`, неполнота полей названа заметкой.
 """
+import hashlib
 import os
 import re
 import shutil
@@ -312,6 +314,41 @@ def _main_channel(root: Path, url: str) -> str:
 	return mcp_channel.main_channel(url, data)
 
 
+def _display_leases(root: Path, instance: str) -> list:
+	"""Аренды дисплея этого стенда: owner-файлы 90–189, key = sha1(root|instance)."""
+	leases = contour_paths.state_root()[0] / "display-leases"
+	key = hashlib.sha1(
+		(f"{root}" if not instance else f"{root}|{instance}").encode()).hexdigest()[:8]
+	found = []
+	for path in sorted(leases.glob("*.owner")):
+		try:
+			lines = path.read_text(encoding="utf-8").splitlines()
+		except OSError:
+			continue
+		owner = dict(line.split("=", 1) for line in lines if "=" in line)
+		if owner.get("key") != key:
+			continue
+		try:
+			pid = int(owner.get("pid", 0) or 0)
+		except (TypeError, ValueError):
+			pid = 0
+		found.append({"display": path.stem, "pid": pid,
+		              "root": owner.get("root", ""),
+		              "alive": ib_lock._stand_owner_alive(pid)})
+	return found
+
+
+def _print_display(root: Path, instance: str) -> None:
+	found = _display_leases(root, instance)
+	if not found:
+		print("дисплей: не занят (аренды нет)")
+		return
+	for item in found:
+		state = "аренда стенда" if item["alive"] else "аренда без процесса (stale)"
+		owner = f", корень {item['root']}" if item.get("root") else ""
+		print(f"дисплей: :{item['display']} (pid {item['pid'] or '—'}{owner}) — {state}")
+
+
 def _print_channel(root: Path, url: str, channel: str, owner: dict) -> None:
 	"""Группа «канал»: ответ `/1c/status` либо причина пропуска пробы."""
 	if "pid" not in owner:
@@ -404,6 +441,7 @@ def _report(root: Path, instance: str) -> int:
 			print(f"stand-замок: занят — {ib_lock.describe_holder(lock)}")
 		else:
 			print("stand-замок: свободен")
+	_print_display(root, instance)
 	_print_channel(root, url, channel, owner)
 	return 0
 
