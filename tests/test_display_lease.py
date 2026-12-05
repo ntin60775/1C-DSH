@@ -26,6 +26,7 @@ SCRIPT = REPO / "scripts" / "display_lease.py"
 FAKE = """#!/bin/bash
 n="${1#:}"
 touch "$XUNIX_DIR/X$n"
+echo $$ > "$X_LOCK_DIR/.X$n-lock"
 exec -a "Xvfb :$n" sleep 120
 """
 
@@ -89,9 +90,7 @@ try:
                f"rc={again.returncode}, out={again.stdout!r}, err={again.stderr!r}")
 
     # 3. явный чужой живой X — отказ, сокет не снесён
-    foreign = subprocess.Popen(
-        ["bash", "-c", "exec -a 'Xvfb :95' sleep 120"], env=env)
-    (xunix / "X95").touch()
+    foreign = subprocess.Popen([str(fake_bin / "Xvfb"), ":95"], env=env)
     bad = run("claim", "--root", str(tmp / "p3"), "--key", "k3", "--explicit", "95",
               "--log", str(tmp / "x.log"))
     _lib.check("T1: занятый живой дисплей — отказ без rm сокета",
@@ -101,6 +100,48 @@ try:
     foreign.kill()
     foreign.wait()
     (xunix / "X95").unlink(missing_ok=True)
+
+    # 3b. аренда держится flock'ом: чужой flock не берётся
+    lease90 = state / "display-leases" / f"{da['display']}.lock"
+    held = subprocess.run(["flock", "-n", str(lease90), "true"],
+                          capture_output=True, text=True)
+    _lib.check("T1: аренда держит flock (мутация pass_fds краснеет)",
+               held.returncode != 0,
+               f"flock rc={held.returncode}, err={held.stderr!r}")
+
+    # 3c. мутант без pass_fds оставляет flock свободным — тест это ловит
+    mutant = tmp / "mutant.py"
+    mutant.write_text(
+        Path(SCRIPT).read_text(encoding="utf-8").replace(
+            "pass_fds=(fd,)", "pass_fds=()"), encoding="utf-8")
+    mstate = tmp / "mstate"
+    menv = dict(env, DSH_1C_STATE_DIR=str(mstate),
+                PYTHONPATH=str(REPO / "scripts"))
+    m = subprocess.run(["python3", str(mutant), "claim", "--root", str(tmp / "m"),
+                        "--key", "mk", "--log", str(tmp / "m.log")],
+                       capture_output=True, text=True, env=menv)
+    mnum = parse(m.stdout).get("display", "")
+    mlock = Path(mstate) / "display-leases" / f"{mnum}.lock"
+    mfree = subprocess.run(["flock", "-n", str(mlock), "true"],
+                           capture_output=True, text=True)
+    _lib.check("T1: мутант без pass_fds оставляет flock свободным",
+               m.returncode == 0 and mfree.returncode == 0,
+               f"rc={m.returncode}, flock={mfree.returncode}, err={mfree.stderr!r}")
+    if parse(m.stdout).get("pid"):
+        os.kill(int(parse(m.stdout)["pid"]), 9)
+
+    # 3d. явный свободный номер и свой explicit
+    fr = run("claim", "--root", str(tmp / "pf"), "--key", "kf",
+             "--explicit", "150", "--log", str(tmp / "x.log"))
+    _lib.check("T1: явный свободный номер арендуется",
+               fr.returncode == 0 and parse(fr.stdout)["display"] == "150",
+               f"rc={fr.returncode}, out={fr.stdout!r}, err={fr.stderr!r}")
+    claims.append(int(parse(fr.stdout)["pid"]))
+    own = run("claim", "--root", str(tmp / "pf"), "--key", "kf",
+              "--explicit", "150", "--log", str(tmp / "x.log"))
+    _lib.check("T1: свой явный номер переиспользуется",
+               own.returncode == 0 and parse(own.stdout)["reused"] == "1",
+               f"rc={own.returncode}, out={own.stdout!r}, err={own.stderr!r}")
 
     # 4. release гасит Xvfb владельца и освобождает номер
     rel = run("release", "--key", "k1")
@@ -114,6 +155,22 @@ try:
                back.returncode == 0 and parse(back.stdout)["display"] == da["display"],
                f"rc={back.returncode}, out={back.stdout!r}, err={back.stderr!r}")
     claims.append(int(parse(back.stdout)["pid"]))
+
+    # 4b. второй стенд переживает release первого
+    _lib.check("T1: release одного не трогает второй стенд",
+               alive(int(db["pid"])) and (xunix / f"X{db['display']}").exists(),
+               f"pid={db['pid']} alive={alive(int(db['pid']))}")
+
+    # 4c. kill Xvfb освобождает аренду и номер выдаётся снова
+    os.kill(int(parse(back.stdout)["pid"]), 9)
+    import time as _time
+    _time.sleep(0.5)
+    redo = run("claim", "--root", str(tmp / "p5"), "--key", "k5",
+               "--log", str(tmp / "x.log"))
+    _lib.check("T1: после kill Xvfb номер выдаётся снова",
+               redo.returncode == 0,
+               f"rc={redo.returncode}, out={redo.stdout!r}, err={redo.stderr!r}")
+    claims.append(int(parse(redo.stdout)["pid"]))
 
     # 5. двенадцать аренд — двенадцать номеров
     got = set()
@@ -155,9 +212,16 @@ try:
              "--log", str(tmp / "x.log"))
     claims.append(int(parse(r7.stdout)["pid"]))
     found = db_status._display_leases(root7, "")
-    _lib.check("T1: db_status видит аренду стенда",
-               r7.returncode == 0 and len(found) == 1 and found[0]["alive"],
-               f"rc={r7.returncode}, found={found}, err={r7.stderr!r}")
+    import contextlib
+    import io
+    buf = io.StringIO()
+    with contextlib.redirect_stdout(buf):
+        db_status._print_display(root7, "")
+    line = buf.getvalue()
+    _lib.check("T1: --status печатает номер, pid и корень аренды",
+               found and found[0]["display"] in line and str(found[0]["pid"]) in line
+               and str(root7) in line,
+               f"line={line!r}, found={found}")
 finally:
     for pid in claims:
         if alive(pid):
@@ -167,3 +231,5 @@ finally:
             owner.unlink(missing_ok=True)
     import shutil
     shutil.rmtree(tmp, ignore_errors=True)
+
+_lib.summary()

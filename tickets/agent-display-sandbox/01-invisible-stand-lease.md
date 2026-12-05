@@ -53,9 +53,11 @@
 
 ## Носители
 
-`scripts/start_1c_db.sh`, `scripts/contour_paths.py`, `scripts/db_status.py`,
-`tests/test_start_1c_db.py`, `tests/test_db_status.py`,
-`tests/test_multistand.py`, `templates/db-instances.example.yaml`,
+`scripts/start_1c_db.sh`, `scripts/display_lease.py`,
+`scripts/contour_paths.py`, `scripts/db_status.py`,
+`tests/test_start_1c_db.py`, `tests/test_display_lease.py`,
+`tests/test_db_status.py`, `tests/test_multistand.py`,
+`templates/db-instances.example.yaml`,
 `skills/1c-db-data/SKILL.md`, `skills/1c-test-contour/SKILL.md`,
 `skills/1c-project-bootstrap/SKILL.md`, `templates/contour.json`,
 `skills/1c-project-layout/templates/e2e/test_contour_basics.py`.

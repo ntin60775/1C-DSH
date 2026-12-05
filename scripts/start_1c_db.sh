@@ -260,6 +260,10 @@ if [[ $VISIBLE -eq 1 && -n "$DISPLAY_FLAG" && $MODE == start ]]; then
 	echo "✗ --visible и --display вместе не определяются: --display — номер аренды, видимый адрес берётся из contour.local.json" >&2
 	exit 2
 fi
+if [[ $MODE != start && ( $VISIBLE -eq 1 || -n "$DISPLAY_FLAG" ) ]]; then
+	echo "✗ --visible/--display действуют только при подъёме стенда (без --stop/--status/--proxy-only)" >&2
+	exit 2
+fi
 if [[ $BASE_SET -eq 1 ]]; then
 	if [[ $MODE != stop ]]; then
 		echo "✗ --base работает только с --stop: start_1c_db.sh <корень> --stop --base <строка соединения>" >&2
@@ -271,7 +275,7 @@ if [[ $BASE_SET -eq 1 ]]; then
 	fi
 fi
 [ -n "$ROOT" ] || ROOT="$(git rev-parse --show-toplevel 2>/dev/null || pwd)"
-ROOT="$(cd "$ROOT" 2>/dev/null && pwd)" || {
+ROOT="$(cd "$ROOT" 2>/dev/null && pwd -P)" || {
 	echo "✗ корень проекта не существует: $ROOT" >&2
 	exit 2
 }
@@ -1316,8 +1320,15 @@ if [[ $MODE == stop ]]; then
 	# освобождает номер; pidfile добивает стенд, поднятый до T1.
 	LEASE_PY="$SELF_DIR/display_lease.py"
 	if [[ -f "$LEASE_PY" ]]; then
-		RELEASE_OUT="$(python3 "$LEASE_PY" release --key "$IHASH" 2>&1)" || true
-		[[ -n "$RELEASE_OUT" ]] && echo "• аренда дисплея снята"
+		set +e
+		RELEASE_OUT="$(python3 "$LEASE_PY" release --key "$IHASH" 2>&1)"
+		RELEASE_RC=$?
+		set -e
+		if [[ $RELEASE_RC -ne 0 ]]; then
+			echo "⚠ аренда дисплея не снята (rc $RELEASE_RC): $RELEASE_OUT" >&2
+		elif [[ -n "$RELEASE_OUT" ]]; then
+			echo "• аренда дисплея снята"
+		fi
 	fi
 	if [[ -f "$XVFB_PIDFILE" ]] && kill -0 "$(cat "$XVFB_PIDFILE")" 2>/dev/null; then
 		kill "$(cat "$XVFB_PIDFILE")" 2>/dev/null || true

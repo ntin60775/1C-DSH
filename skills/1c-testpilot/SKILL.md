@@ -29,7 +29,8 @@ metadata:
   `1cv8c ENTERPRISE … /TESTCLIENT …` умирает мгновенно и тихо —
   не трать на него время. Ручной запуск имеет смысл только
   как редко нужный attach-цель: на видимый дисплей владельца (адрес из
-  `contour.local.json → 1c.display.visible`, типовой `:1`; нет ключа —
+  `contour.local.json → 1c.display.visible` (номер машины; типовой
+  `:1` — не догма); нет ключа —
   спроси), с фиксированным портом:
   `env -u WAYLAND_DISPLAY DISPLAY=<видимый> 1cv8c ENTERPRISE
   /IBConnectionString … /TESTCLIENT -TPort48010

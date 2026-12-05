@@ -70,6 +70,29 @@ try:
         f"fields={fields}",
     )
 
+    # 1b. T1: конфликты экрана — отказ до подъёма прокси
+    def starter(*args):
+        return subprocess.run(["bash", str(SCRIPT), str(proj), *args],
+                              capture_output=True, text=True, cwd=str(tmp),
+                              env=dict(os.environ))
+
+    r = starter("--visible", "--display", "98")
+    _lib.check("T1: --visible и --display вместе — отказ",
+               r.returncode == 2 and "вместе не определяются" in r.stderr,
+               f"rc={r.returncode}, err={r.stderr[:200]!r}")
+    r = starter("--visible", "--headless")
+    _lib.check("T1: --visible и --headless вместе — отказ",
+               r.returncode == 2 and "вместе не определяются" in r.stderr,
+               f"rc={r.returncode}, err={r.stderr[:200]!r}")
+    r = starter("--display", "abc")
+    _lib.check("T1: --display не число — отказ",
+               r.returncode == 2 and "нужен номер" in r.stderr,
+               f"rc={r.returncode}, err={r.stderr[:200]!r}")
+    r = starter("--stop", "--display", "98")
+    _lib.check("T1: --display вне подъёма — отказ",
+               r.returncode == 2 and "только при подъёме" in r.stderr,
+               f"rc={r.returncode}, err={r.stderr[:200]!r}")
+
     # 2. явный epf_path перекрывает детект (том же ОС-логики не трогает)
     proj = tmp / "explicit"
     write_cfg(proj, '{"1c_db": {"epf_path": "tools/mcp/Custom.epf"}}')

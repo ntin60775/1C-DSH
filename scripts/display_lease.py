@@ -28,6 +28,10 @@ import sys
 import time
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import contour_paths
+import ib_lock
+
 RANGE_LO = 90
 RANGE_HI = 189
 
@@ -40,10 +44,7 @@ def _fail(message: str) -> None:
 def _state_dir(explicit: str = "") -> Path:
 	if explicit:
 		return Path(explicit).expanduser()
-	env = os.environ.get("DSH_1C_STATE_DIR")
-	if env:
-		return Path(env).expanduser()
-	return Path.home() / ".dsh" / "state" / "1c"
+	return contour_paths.state_root()[0]
 
 
 def _lease_dir(state: Path) -> Path:
@@ -90,17 +91,8 @@ def _write_owner(leases: Path, display: int, key: str, root: str,
 
 
 def _pid_alive(pid: int) -> bool:
-	if pid <= 0:
-		return False
-	try:
-		os.kill(pid, 0)
-	except OSError:
-		return False
-	try:
-		stat = Path(f"/proc/{pid}/stat").read_text(encoding="utf-8")
-		return stat.split(")", 1)[-1].split()[0] != "Z"
-	except OSError:
-		return True
+	"""Живость владельца: /proc-проба, зомби мёртв (канон ib_lock)."""
+	return ib_lock._stand_owner_alive(pid)
 
 
 def _x_live(display: int, xunix: Path) -> bool:
@@ -113,6 +105,9 @@ def _x_live(display: int, xunix: Path) -> bool:
 	sock = xunix / f"X{display}"
 	if not sock.exists():
 		return False
+	# Lock-файл X — авторитет: pid живого сервера. Машинный pgrep не
+	# используется: он ловит чужой Xvfb с тем же номером в другом каталоге
+	# сокетов и делает аренду средозависимой.
 	lock = Path(os.environ.get("X_LOCK_DIR", "/tmp")) / f".X{display}-lock"
 	try:
 		pid = int(lock.read_text(encoding="utf-8").split()[0])
@@ -120,12 +115,10 @@ def _x_live(display: int, xunix: Path) -> bool:
 		pid = 0
 	if _pid_alive(pid):
 		return True
-	try:
-		if subprocess.run(["pgrep", "-f", f"X[v]fb :{display}"],
-		                  capture_output=True, timeout=5).returncode == 0:
-			return True
-	except (OSError, subprocess.TimeoutExpired):
-		pass
+	# Нестандартный каталог сокетов — тестовый/изолированный: машинный
+	# X с тем же номером к нему не относится.
+	if xunix != Path("/tmp/.X11-unix"):
+		return False
 	if shutil.which("xdpyinfo"):
 		try:
 			done = subprocess.run(
@@ -213,14 +206,41 @@ def _claim(root: str, key: str, explicit: str, state: Path, xunix: Path,
 	return {}
 
 
+def _holds_lock(pid: int, lock_path: Path) -> bool:
+	"""Держит ли процесс этот lock-файл (fd в /proc)."""
+	target = str(lock_path)
+	try:
+		for entry in Path(f"/proc/{pid}/fd").iterdir():
+			try:
+				if os.readlink(entry) == target:
+					return True
+			except OSError:
+				continue
+	except OSError:
+		return False
+	return False
+
+
 def _release(key: str, state: Path) -> list:
 	leases = _lease_dir(state)
 	released = []
 	for path in sorted(leases.glob("*.owner")):
-		owner = _read_owner(leases, int(path.stem))
+		try:
+			number = int(path.stem)
+		except ValueError:
+			continue
+		owner = _read_owner(leases, number)
 		if owner.get("key") != key:
 			continue
-		pid = int(owner.get("pid", 0))
+		try:
+			pid = int(owner.get("pid", 0))
+		except (TypeError, ValueError):
+			pid = 0
+		if pid and _pid_alive(pid) and not _holds_lock(pid, _lock_path(leases, number)):
+			print(f"⚠ аренда :{number}: pid {pid} не держит flock — не гашу",
+			      file=sys.stderr)
+			path.unlink(missing_ok=True)
+			continue
 		if _pid_alive(pid):
 			try:
 				os.kill(pid, signal.SIGTERM)
@@ -241,7 +261,11 @@ def _release(key: str, state: Path) -> list:
 
 
 def _visible(root: str) -> int:
-	path = Path(root) / ".dsh" / "1c" / "contour.local.json"
+	found = contour_paths.find_input(Path(root), "contour.local.json")
+	if not found:
+		_fail(f"нет contour.local.json в раскладке {Path(root)} — --visible "
+		      f"требует 1c.display.visible в машино-локальном оверлее")
+	path = Path(found[0])
 	try:
 		data = json.loads(path.read_text(encoding="utf-8"))
 	except OSError:
