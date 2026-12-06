@@ -67,6 +67,29 @@ fi
 PROFILES="$ROOT/.dsh/1c/testpilot/profiles.yaml"
 [ -f "$PROFILES" ] || { echo "✗ нет $PROFILES — прогони bootstrap контура" >&2; exit 2; }
 
+# ── T2: профиль с файловой базой без desktop: isolated до pytest не идёт.
+# Иначе testpilot поднимает клиент на видимом экране владельца; отказ —
+# до подъёма клиента, с путём к profiles.yaml.
+PROFILE_CHECK="$(python3 - "$SELF_DIR" "$PROFILES" "$PROFILE" <<'PY'
+import pathlib, sys
+sys.path.insert(0, sys.argv[1])
+import contour_paths
+profiles, name = pathlib.Path(sys.argv[2]), sys.argv[3]
+try:
+    item = contour_paths.profile_at(profiles, name)
+except (OSError, UnicodeDecodeError) as error:
+    print(f"профиль {name}: не читается {profiles}: {error}")
+    raise SystemExit(2)
+if item is None:
+    print(f"профиль {name}: нет в {profiles}")
+    raise SystemExit(2)
+if item["base"] and not item["server"] and item["desktop"] != "isolated":
+    print(f"профиль {name}: desktop={item['desktop'] or 'нет ключа'} — "
+          f"добавь `desktop: isolated` в {profiles}")
+    raise SystemExit(2)
+PY
+)" || { echo "✗ $PROFILE_CHECK" >&2; exit 2; }
+
 # ── выборка: пути и/или глобы. Глоб разворачивает обвязка, а не шелл:
 # из workflow маска приходит одной строкой. Каталог уходит в pytest как
 # есть — правила сбора pytest не дублируются.

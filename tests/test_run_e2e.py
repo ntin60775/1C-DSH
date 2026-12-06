@@ -55,7 +55,7 @@ def make_proj(root: Path, *, instances=None, profile_instance=False, drift=False
 			{"1c_db": {"url": "http://127.0.0.1:6998/mcp",
 			           "desired_url": "http://127.0.0.1:6999/mcp"}}), encoding="utf-8")
 	(root / "tests" / "e2e").mkdir(parents=True, exist_ok=True)
-	block = "    base: build/ib\n    password: p\n"
+	block = "    base: build/ib\n    password: p\n    desktop: isolated\n"
 	if profile_instance:
 		block += "    instance: inst2\n"
 	(root / ".dsh" / "1c" / "testpilot" / "profiles.yaml").write_text(
@@ -113,6 +113,19 @@ def main() -> int:
 		check("моно: прогон зелёный", r.returncode == 0, (r.stdout + r.stderr)[:300])
 		check("моно: свип без --url", swept(proj) == "", swept(proj))
 		check("моно: сводка печатается", "E2E_SUMMARY_JSON" in r.stdout, r.stdout[-200:])
+
+		# T2: профиль без desktop: isolated останавливает прогон до pytest
+		proj = base / "visible-profile"
+		py = make_proj(proj)
+		(proj / ".dsh" / "1c" / "testpilot" / "profiles.yaml").write_text(
+			"profiles:\n  main:\n    base: build/ib\n    password: p\n",
+			encoding="utf-8")
+		r = run(proj, py, "main", "tests/e2e")
+		check("T2: профиль без desktop — exit 2 до pytest",
+		      r.returncode == 2 and "desktop" in (r.stdout + r.stderr),
+		      (r.stdout + r.stderr)[:400])
+		check("T2: прогон не стартовал (нет сводки)",
+		      "E2E_SUMMARY_JSON" not in r.stdout, r.stdout[-200:])
 
 		# флаг --instance: свип уходит в канал инстанса
 		proj = base / "flag"

@@ -53,6 +53,7 @@ from contour_paths import (  # noqa: E402
 	kd_url,
 	load_json,
 	parse_instances_at,
+	parse_profiles,
 	read_text,
 	state_root,
 	update_registry,
@@ -665,50 +666,14 @@ def check_unica_liveness(report: Report, root: Path, no_ping: bool, bundle: dict
 	return server
 
 
-def _profile_entries(text: str) -> list:
-	"""Профили testpilot из profiles.yaml: `(имя, base, server)`.
-
-	Разбор минимальный и без PyYAML (doctor — stdlib): формат профилей —
-	`profiles:` → имя профиля (отступ 2) → `base`/`server` (отступ 4).
-	Комментарии снимаются только целым словом (` #`), чтобы `#` в пути
-	остался; неизвестные ключи и чужой YAML просто не дают записей —
-	doctor не чинит разбор и не падает на нём.
-	"""
-	entries, in_profiles, current = [], False, None
-	for raw in text.splitlines():
-		line = re.split(r"\s+#", raw, maxsplit=1)[0].rstrip()
-		if not line.strip():
-			continue
-		indent = len(line) - len(line.lstrip(" "))
-		key, sep, value = line.strip().partition(":")
-		if not sep:
-			continue
-		value = value.strip().strip("'\"")
-		if indent == 0:
-			in_profiles = key.strip() == "profiles"
-			current = None
-			continue
-		if not in_profiles:
-			continue
-		if indent == 2:
-			current = {"name": key.strip().strip("'\""), "base": "", "server": False}
-			entries.append(current)
-		elif indent == 4 and current is not None:
-			if key.strip() == "base":
-				current["base"] = value
-			elif key.strip() == "server":
-				current["server"] = value.lower() in ("true", "yes", "on", "1")
-	return [(item["name"], item["base"], item["server"]) for item in entries]
-
-
 def _check_profile_bases(report: Report, path: Path) -> None:
-	"""`base` профилей testpilot: относительный — от каталога файла.
+	"""`base` и `desktop` профилей testpilot.
 
-	Каталог базы обязан существовать: битый base виден только в GUI-прогоне
-	(`launch_client: no such infobase directory`), поэтому проверка здесь.
-	Серверные профили (`server: true`, `base` вида `Кластер\База`) и профили
-	без base не проверяются — файлового каталога у них нет.
-	Нечитаемый файл — WARN с причиной: base не проверен, но doctor не падает.
+	`base`: относительный — от каталога файла; каталог обязан существовать.
+	`desktop`: профиль с файловой базой обязан нести `desktop: isolated` —
+	иначе testpilot поднимает клиент на видимом экране (T2). Серверные
+	профили и профили без base не проверяются: GUI-клиента у них нет.
+	Нечитаемый файл — WARN с причиной: doctor не падает.
 	"""
 	path = Path(path).resolve()
 	try:
@@ -717,30 +682,122 @@ def _check_profile_bases(report: Report, path: Path) -> None:
 		report.warn(
 			"mcp",
 			f"profiles testpilot не прочитан ({type(error).__name__}): {path} — "
-			"base не проверен",
+			"base и desktop не проверены",
 			code="mcp.testpilot-profiles-unreadable", profiles=str(path))
 		return
-	bad = []
-	for name, base, server in _profile_entries(text):
+	bad, bad_desktop = [], []
+	for entry in parse_profiles(text):
+		name, base, server = entry["name"], entry["base"], entry["server"]
 		if not base or server or "\\" in base:
 			continue
 		target = Path(base).expanduser()
 		if not target.is_absolute():
 			target = (path.parent / target).resolve()
-		if target.is_dir():
-			continue
-		bad.append({"profile": name, "base": base, "resolved": str(target)})
-	if not bad:
+		if not target.is_dir():
+			bad.append({"profile": name, "base": base, "resolved": str(target)})
+		desktop = entry["desktop"]
+		if desktop != "isolated":
+			bad_desktop.append({"profile": name,
+			                    "desktop": desktop or "нет ключа"})
+	if bad:
+		message = "; ".join(
+			f"«{item['profile']}»: «{item['base']}» → {item['resolved']}"
+			for item in bad)
+		report.fail(
+			"mcp",
+			f"профили testpilot: base не резолвится в каталог — {message}; "
+			"относительный base считается от каталога profiles.yaml "
+			"(образец — templates/profiles.example.yaml)",
+			code="mcp.testpilot-base", profiles=bad)
+	if bad_desktop:
+		message = "; ".join(
+			f"«{item['profile']}»: {item['desktop']}" for item in bad_desktop)
+		report.fail(
+			"mcp",
+			f"профили testpilot: desktop не isolated — {message}; "
+			f"добавь `desktop: isolated` в {path} (иначе тест-клиент "
+			"поднимается на видимом экране, T2)",
+			code="mcp.testpilot-desktop", profiles=bad_desktop)
+
+
+def _display_live(number: int) -> bool:
+	"""Живой X на номере: lock-файл с живым pid либо ответ xdpyinfo."""
+	if not (Path("/tmp/.X11-unix") / f"X{number}").exists():
+		return False
+	lock = Path(f"/tmp/.X{number}-lock")
+	try:
+		pid = int(lock.read_text(encoding="utf-8").split()[0])
+		if ib_lock._stand_owner_alive(pid):
+			return True
+	except (OSError, ValueError, IndexError):
+		pass
+	if shutil.which("xdpyinfo"):
+		try:
+			return subprocess.run(
+				["xdpyinfo", "-display", f":{number}"],
+				capture_output=True, timeout=2).returncode == 0
+		except (OSError, subprocess.TimeoutExpired):
+			pass
+	return False
+
+
+def _live_displays() -> list:
+	return sorted(number for number in range(0, 200)
+	              if _display_live(number))
+
+
+def check_visible_display(report: Report, root: Path) -> None:
+	"""`1c.display.visible`: ключ объявлен — адрес обязан быть живым.
+
+	Значение ищется в машино-локальном `contour.local.json` (канон T1);
+	старый `contour.json` — WARN с просьбой перенести. Ключа нет — WARN:
+	ритуал первой базы потребует его явно, старт без `--visible` работает.
+	"""
+	value, source = "", ""
+	found = find_input(root, "contour.local.json")
+	if found:
+		data, error = load_json(found[0])
+		if error:
+			report.warn("mcp", f"{found[1]}: {error} — 1c.display.visible не проверен",
+			            code="mcp.display-visible-unreadable")
+			return
+		section = data.get("1c") if isinstance(data, dict) else {}
+		display = section.get("display") if isinstance(section, dict) else {}
+		value = display.get("visible") if isinstance(display, dict) else ""
+		source = str(found[0])
+	if not value:
+		found = find_input(root, "contour.json")
+		if found:
+			data, error = load_json(found[0])
+			if not error and isinstance(data, dict):
+				section = data.get("1c") or {}
+				display = section.get("display") if isinstance(section, dict) else {}
+				legacy = display.get("visible") if isinstance(display, dict) else ""
+				if legacy:
+					report.warn(
+						"mcp", f"1c.display.visible в {found[1]} — ключ "
+						f"машино-локальный: перенеси в contour.local.json")
+					value, source = legacy, str(found[0])
+	if not value:
+		report.warn("mcp", "1c.display.visible не задан — ритуал первой базы "
+		            "потребует адрес явно (contour.local.json)")
 		return
-	message = "; ".join(
-		f"«{item['profile']}»: «{item['base']}» → {item['resolved']}"
-		for item in bad)
+	if not isinstance(value, str) or not re.fullmatch(r":[0-9]+", value):
+		report.fail("mcp", f"{source}: 1c.display.visible={value!r} — нужен "
+		            "адрес вида «:N»", code="mcp.display-visible", display=value)
+		return
+	number = int(value[1:])
+	if _display_live(number):
+		report.ok("mcp", f"1c.display.visible: {value} жив")
+		return
+	live = _live_displays()
 	report.fail(
 		"mcp",
-		f"профили testpilot: base не резолвится в каталог — {message}; "
-		"относительный base считается от каталога profiles.yaml "
-		"(образец — templates/profiles.example.yaml)",
-		code="mcp.testpilot-base", profiles=bad)
+		f"{source}: 1c.display.visible={value} не жив — ритуал первой базы "
+		f"не покажет окно; живые дисплеи: "
+		f"{', '.join(f':{n}' for n in live) or 'нет'}",
+		code="mcp.display-visible", display=value,
+		live=[f":{n}" for n in live])
 
 
 def check_testpilot(report: Report, root: Path) -> dict:
@@ -904,6 +961,7 @@ def check_mcp(report: Report, root: Path, no_ping: bool, bundle: dict) -> dict:
 			            code="mcp.kd-down")
 			server.update({"state": "down", "detail": detail})
 	servers.append(server)
+	check_visible_display(report, root)
 	report.sections["mcp"].update({"servers": servers, "records": records,
 	                               "problems": project["problems"],
 	                               "channels": channels})

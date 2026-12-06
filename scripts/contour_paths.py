@@ -269,6 +269,56 @@ def parse_instances_at(path: Path) -> list:
 	return instances
 
 
+def parse_profiles(text: str) -> list:
+	"""Профили testpilot из profiles.yaml (минимальный YAML, stdlib).
+
+	Формат: `profiles:` → имя профиля → `base`/`server`/`desktop`.
+	Возвращает {name, base, server, desktop} в порядке объявления; значение
+	desktop пустое, когда ключа нет (дефолт testpilot — `default`).
+	"""
+	entries, in_profiles, current = [], False, None
+	for raw in text.splitlines():
+		line = re.split(r"\s+#", raw, maxsplit=1)[0].rstrip()
+		if not line.strip():
+			continue
+		indent = len(line) - len(line.lstrip(" "))
+		key, sep, value = line.strip().partition(":")
+		if not sep:
+			continue
+		value = _yaml_scalar(value)
+		if indent == 0:
+			in_profiles = key.strip() == "profiles"
+			current = None
+			continue
+		if not in_profiles:
+			continue
+		if indent == 2:
+			current = {"name": _yaml_scalar(key), "base": "",
+			           "server": False, "desktop": ""}
+			entries.append(current)
+		elif indent == 4 and current is not None:
+			field = key.strip()
+			if field == "base":
+				current["base"] = value
+			elif field == "server":
+				current["server"] = value.lower() in ("true", "yes", "on", "1")
+			elif field == "desktop":
+				current["desktop"] = value
+	return entries
+
+
+def profile_at(path: Path, name: str):
+	"""Запись профиля по имени; None — профиля нет. Ошибки чтения — наружу."""
+	try:
+		text = Path(path).read_text(encoding="utf-8")
+	except (OSError, UnicodeDecodeError):
+		raise
+	for item in parse_profiles(text):
+		if item["name"] == name:
+			return item
+	return None
+
+
 def channel_url(url: str, channel: str) -> str:
 	"""url с привязкой MCP-сессии к каналу прокси (?channel=)."""
 	sep = "&" if "?" in url else "?"

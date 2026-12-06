@@ -506,16 +506,20 @@ def main() -> int:
 		# invariant: T12 — критерий 2 (серверные и профили без base не FAIL)
 		profile_cases = (
 			("битый относительный",
-			 "profiles:\n  main:\n    base: ../../build/ib\n", "fail", ".dsh/build/ib"),
-			("битый с inline-комментарием",
-			 "profiles:\n  main:\n    base: ../../build/ib  # от каталога файла\n",
+			 "profiles:\n  main:\n    base: ../../build/ib\n    desktop: isolated\n",
 			 "fail", ".dsh/build/ib"),
+			("битый с inline-комментарием",
+			 "profiles:\n  main:\n    base: ../../build/ib  # от каталога файла\n"
+			 "    desktop: isolated\n", "fail", ".dsh/build/ib"),
 			("два битых профиля",
-			 "profiles:\n  main:\n    base: ../../build/ib\n"
-			 "  visible:\n    base: ../../../missing\n", "fail", "missing"),
+			 "profiles:\n  main:\n    base: ../../build/ib\n    desktop: isolated\n"
+			 "  visible:\n    base: ../../../missing\n    desktop: isolated\n",
+			 "fail", "missing"),
 			("правильный относительный",
-			 "profiles:\n  main:\n    base: ../../../build/ib\n", "ok", ""),
-			("правильный абсолютный", "__ABS__", "ok", ""),
+			 "profiles:\n  main:\n    base: ../../../build/ib\n    desktop: isolated\n",
+			 "ok", ""),
+			("правильный абсолютный", "profiles:\n  main:\n    base: __ABS__\n"
+			 "    desktop: isolated\n", "ok", ""),
 			("server: true",
 			 "profiles:\n  main:\n    base: my_ib\n    server: true\n", "ok", ""),
 			("серверная строка",
@@ -528,9 +532,9 @@ def main() -> int:
 			write_install(fx_prof, make_package(Path(tmp) / f"profile-base-{index}" / "pkgsrc"))
 			write_project(fx_prof)
 			(fx_prof.project / "build" / "ib").mkdir(parents=True, exist_ok=True)
-			if text == "__ABS__":
-				text = (f"profiles:\n  main:\n    base: "
-				        f"{fx_prof.project / 'build' / 'ib'}\n")
+			if "__ABS__" in text:
+				text = text.replace("__ABS__",
+				                    str(fx_prof.project / "build" / "ib"))
 			profiles = fx_prof.project / ".dsh/1c/testpilot/profiles.yaml"
 			profiles.write_text(text, encoding="utf-8")
 			rep = fx_prof.report()
@@ -554,6 +558,61 @@ def main() -> int:
 				check(f"профиль testpilot — {label}: rc 0 и не FAIL",
 				      rep["result"].returncode == 0 and mcp["status"] != "fail",
 				      json.dumps(mcp, ensure_ascii=False)[:500])
+
+		# ── 1b2. T2: desktop профиля с файловой базой ──
+		desktop_cases = (
+			("нет ключа", "    base: ../../../build/ib\n", "fail"),
+			("desktop: default", "    base: ../../../build/ib\n"
+			 "    desktop: default\n", "fail"),
+			("desktop: isolated", "    base: ../../../build/ib\n"
+			 "    desktop: isolated\n", "ok"),
+			("server без ключа", "    base: my_ib\n    server: true\n", "ok"),
+		)
+		for index, (label, body, expect) in enumerate(desktop_cases):
+			fx_d = Fixture(Path(tmp) / f"profile-desktop-{index}")
+			make_testpilot(fx_d)
+			write_install(fx_d, make_package(Path(tmp) / f"profile-desktop-{index}" / "pkgsrc"))
+			write_project(fx_d)
+			(fx_d.project / "build" / "ib").mkdir(parents=True, exist_ok=True)
+			(fx_d.project / ".dsh/1c/testpilot/profiles.yaml").write_text(
+				"profiles:\n  main:\n" + body, encoding="utf-8")
+			rep = fx_d.report()
+			if expect == "fail":
+				check(f"T2 desktop — {label}: FAIL mcp.testpilot-desktop",
+				      rep["result"].returncode == 1
+				      and ("mcp", "mcp.testpilot-desktop") in failing(rep["data"])
+				      and "desktop: isolated" in (rep["data"]["mcp"]["message"] or ""),
+				      rep["result"].stdout[-500:])
+			else:
+				check(f"T2 desktop — {label}: не FAIL",
+				      rep["result"].returncode == 0
+				      and ("mcp", "mcp.testpilot-desktop") not in failing(rep["data"]),
+				      json.dumps(rep["data"]["mcp"], ensure_ascii=False)[:500])
+
+		# ── 1b3. T2: живость 1c.display.visible ──
+		fx_vis = Fixture(Path(tmp) / "visible-dead")
+		make_testpilot(fx_vis)
+		write_install(fx_vis, make_package(Path(tmp) / "visible-dead" / "pkgsrc"))
+		write_project(fx_vis)
+		(fx_vis.project / ".dsh/1c/contour.local.json").write_text(
+			'{"1c": {"display": {"visible": ":999"}}}', encoding="utf-8")
+		vis = fx_vis.report()
+		check("T2 display — мёртвый адрес: FAIL mcp.display-visible с адресом",
+		      vis["result"].returncode == 1
+		      and ("mcp", "mcp.display-visible") in failing(vis["data"])
+		      and ":999" in (vis["data"]["mcp"]["message"] or ""),
+		      vis["result"].stdout[-600:])
+
+		fx_none = Fixture(Path(tmp) / "visible-absent")
+		make_testpilot(fx_none)
+		write_install(fx_none, make_package(Path(tmp) / "visible-absent" / "pkgsrc"))
+		write_project(fx_none)
+		none = fx_none.report()
+		check("T2 display — ключа нет: WARN, не FAIL",
+		      none["result"].returncode == 0
+		      and any("1c.display.visible не задан" in item
+		              for item in (none["data"]["mcp"]["messages"] or [])),
+		      json.dumps(none["data"]["mcp"], ensure_ascii=False)[:500])
 
 		# spec: T12 — критерий 1: нечитаемый профиль не роняет doctor
 		fx_raw = Fixture(Path(tmp) / "profile-base-raw")

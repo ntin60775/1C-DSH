@@ -181,7 +181,7 @@
     "gate": "mcp",
     "fixture": {
       "write": {
-        "tree/.dsh/1c/testpilot/profiles.yaml": "profiles:\n  main:\n    base: $TMP/tree/db\n"
+        "tree/.dsh/1c/testpilot/profiles.yaml": "profiles:\n  main:\n    base: $TMP/tree/db\n    desktop: isolated\n"
       }
     },
     "seedStandLock": {
@@ -218,6 +218,134 @@
           "tool": "mcp__1c-db__execute_query",
           "args": {
             "query": "ВЫБРАТЬ 1"
+          }
+        },
+        "expect": {
+          "decision": "allow"
+        }
+      }
+    ]
+  },
+  {
+    "id": "mcp-desktop-profile-missing",
+    "describe": "профиль без desktop: isolated блокирует launch_client",
+    "gate": "mcp",
+    "fixture": {
+      "write": {
+        "tree/.dsh/1c/testpilot/profiles.yaml": "profiles:\n  main:\n    base: $TMP/tree/db\n"
+      }
+    },
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-testpilot__tc_session",
+          "args": {
+            "action": "launch_client",
+            "profile": "main"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "visible-desktop",
+          "reasonIncludes": [
+            "desktop: isolated"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "mcp-desktop-explicit-default",
+    "describe": "явный desktop=default перекрывает isolated профиля",
+    "gate": "mcp",
+    "fixture": {
+      "write": {
+        "tree/.dsh/1c/testpilot/profiles.yaml": "profiles:\n  main:\n    base: $TMP/tree/db\n    desktop: isolated\n"
+      }
+    },
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-testpilot__tc_session",
+          "args": {
+            "action": "launch_client",
+            "profile": "main",
+            "desktop": "default"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "visible-desktop",
+          "reasonIncludes": [
+            "desktop=default"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "mcp-desktop-unreadable",
+    "describe": "нет profiles.yaml при вызове через профиль — deny",
+    "gate": "mcp",
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-testpilot__tc_session",
+          "args": {
+            "action": "launch_client",
+            "profile": "main"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "visible-desktop",
+          "reasonIncludes": [
+            "profiles.yaml не читается"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "mcp-desktop-isolated-allows",
+    "describe": "профиль isolated пропускает launch_client",
+    "gate": "mcp",
+    "fixture": {
+      "write": {
+        "tree/.dsh/1c/testpilot/profiles.yaml": "profiles:\n  main:\n    base: $TMP/tree/db\n    desktop: isolated\n"
+      }
+    },
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-testpilot__tc_session",
+          "args": {
+            "action": "launch_client",
+            "profile": "main"
+          }
+        },
+        "expect": {
+          "decision": "allow"
+        }
+      }
+    ]
+  },
+  {
+    "id": "mcp-connect-allows",
+    "describe": "connect не поднимает клиент — desktop не проверяется",
+    "gate": "mcp",
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-testpilot__tc_session",
+          "args": {
+            "action": "connect",
+            "port": 48010
           }
         },
         "expect": {
