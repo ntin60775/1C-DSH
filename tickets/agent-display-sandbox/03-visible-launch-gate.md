@@ -66,6 +66,8 @@
 
 ## Запись отгрузки (ship 07.12)
 
+Принят 07.12; пробелы — P3-края парсера и неподтверждение роли спеки.
+
 - Ветка `t3-visible-launch`; реализация и правки панели — коммиты ниже.
 - Гейт `visible-launch` подключён после `no-designer`; корпус
   `tests/vectors/visible-launch.json` проигрывается `tests/parity/gates.spec.ts`
