@@ -64,7 +64,7 @@ links:
 |---|---|
 | `contract.ts` | контракт гейта: чистая функция над вызовом, без знания о Cordis |
 | `index.ts` | адаптер событий DSH (`agent/created`, `tools/pre-execute`, `tools/post-execute`, `tools/result`) в контракт и обратно |
-| `gates/` | одиннадцать гейтов (список — [dsh-gates.md](../dsh-gates.md)); `gates/edits.ts` — общая механика правок для post-гейтов |
+| `gates/` | тринадцать гейтов (список — [dsh-gates.md](../dsh-gates.md)); `gates/edits.ts` — общая механика правок для post-гейтов |
 | `paths.ts` | раскладки и пути: `LAYOUT_DIRS`, корень проекта, исходники 1С |
 | `state.ts` | корень состояния, журнал решений, время |
 | `lock.ts` | замки инфобаз и stand-замок (файлы, атомарно) |

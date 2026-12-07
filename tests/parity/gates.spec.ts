@@ -28,6 +28,7 @@ const corpora: readonly { name: string; url: URL }[] = [
   { name: 'mcp', url: new URL('../vectors/mcp.json', import.meta.url) },
   { name: 'bsl-style', url: new URL('../vectors/bsl-style.json', import.meta.url) },
   { name: 'bsl-module', url: new URL('../vectors/bsl-module.json', import.meta.url) },
+  { name: 'visible-launch', url: new URL('../vectors/visible-launch.json', import.meta.url) },
 ]
 
 let previousEngine: string | undefined

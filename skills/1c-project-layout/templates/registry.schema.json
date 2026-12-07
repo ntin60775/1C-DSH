@@ -73,7 +73,7 @@
             "properties": {
               "name": { "type": "string" },
               "endpoint": { "type": "string" },
-              "host_by": { "type": "string", "description": "чем поднимается (start_1c_db --headless, publish_ib.sh, distrobox:имя)" },
+              "host_by": { "type": "string", "description": "чем поднимается (start_1c_db, publish_ib.sh, distrobox:имя)" },
               "note": { "type": "string" }
             }
           }

@@ -51,7 +51,9 @@
 ## Носители
 
 `src/contract.ts`, `src/gates/` (модуль гейта), `src/index.ts`,
-`tests/vectors/`, `tests/parity/corpus.spec.ts`, `tests/parity/classify.ts`,
+`src/command.ts`, `src/gates/visible-launch.ts`, `tests/vectors/visible-launch.json`,
+`tests/unit/visible-launch.spec.ts`, `tests/parity/scenario.ts`,
+`tests/parity/gates.spec.ts`, `tests/parity/corpus.spec.ts`, `tests/parity/classify.ts`,
 `docs/dsh-gates.md`, `skills/1c-testpilot/SKILL.md`,
 `skills/1c-test-contour/SKILL.md`, `skills/1c-db-data/SKILL.md`,
 `skills/1c-unica-worktree/SKILL.md`, `src/gates/anon.ts`,
@@ -61,3 +63,22 @@
 ## Не входит
 
 Аренда и дефолт (T1), профили e2e (T2), приёмка 8 (T4), обмен (T5).
+
+## Запись отгрузки (ship 07.12)
+
+- Ветка `t3-visible-launch`; реализация и правки панели — коммиты ниже.
+- Гейт `visible-launch` подключён после `no-designer`; корпус
+  `tests/vectors/visible-launch.json` проигрывается `tests/parity/gates.spec.ts`
+  (16 кейсов), юнит `tests/unit/visible-launch.spec.ts` — края парсера
+  (`KEY=VALUE`, `bash -lc`, `sh -ec`, `&`, `--restricted`).
+- Проверки: `pnpm test` 450/450, `pnpm typecheck`, python-набор, линт скиллов
+  18/18 + 11/11, KB-линт чист.
+- Живая проба: `start_1c_db.sh erp-demo --visible` на `:120` — окно клиента
+  («Загрузка конфигурационной информации…») только на `:120`; на `:0`
+  `xdotool` — 0 строк; `--stop` убрал клиента и прокси. Артефакты:
+  `/tmp/t3-120-windows.txt`, `/tmp/t3-zero-windows.txt`, `/tmp/t3-120b.png`,
+  `/tmp/t3-zero0.png`, `/tmp/t3-stop2.log`. Клиент не дошёл до подключения
+  (база/software GL), для критерия 6 достаточно окна.
+- Ревью-панель: 4/4; P1 закрыт и подтверждён tests/code; два P3-края
+  эвристики (ложные deny) — пробел, не блокируют; подтверждение роли
+  спеки не получено (два падения агента); отчёт — `00-review-panel-t3.md`.

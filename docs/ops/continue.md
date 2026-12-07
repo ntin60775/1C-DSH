@@ -3,7 +3,7 @@ node_type: runbook
 title: Продолжение работы над проектом
 service: _platform
 status: active
-updated: 2026-12-05
+updated: 2026-12-07
 links:
   part_of: [README.md]
 ---
@@ -56,7 +56,7 @@ links:
   нет). Реестр проектов `projects.json` (атомарно, под flock). 11 живых
   проб на изолированном хосте (`DSH_HOME=~/.dsh-probe-t8`, порт 3099).
   Python-эталон `reference/` удалён; регрессия — векторы `tests/vectors/`
-  (11 гейтов, покрытие охраняет `corpus.spec.ts`). `ib_lock.py` перенесён
+  (13 гейтов, покрытие охраняет `corpus.spec.ts`). `ib_lock.py` перенесён
   в `scripts/`, межъязыковой охранник формата замка — литералы в обоих
   наборах.
 - **Т9** (инструменты разработки и доки) — ПРИНЯТ оператором 12.11,
