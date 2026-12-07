@@ -132,8 +132,8 @@ doctor сверяет наличие пака стиля (раздел project, 
 2. Замени секцию AGENTS.md между маркерами `1C CONTOUR` и её копию
    `.dsh/1c/templates/agents-section.md` текущим шаблоном
    `$DSH_1C_ROOT/templates/agents-section.md`: БСП-вопрос ведёт в
-   `1c-bsp-api`, ссылок на пак и `base-common.md` нет. Сверка — `diff -q`
-   копии с шаблоном.
+   `1c-bsp-api`, ссылок на пак и выведенный справочник нет. Сверка —
+   `diff -q` копии с шаблоном.
 3. `.dsh/1c/registry.local.json` (машино-локальный, не в git): снять записи
    `consumers.plugins` с именами `bsp` и `1c-ssl-skills` — встречаются оба.
 4. Проверка: `git ls-files .dsh/1c/skills/bsp` пуст, секция совпадает с
