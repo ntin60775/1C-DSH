@@ -309,10 +309,7 @@ def parse_profiles(text: str) -> list:
 
 def profile_at(path: Path, name: str):
 	"""Запись профиля по имени; None — профиля нет. Ошибки чтения — наружу."""
-	try:
-		text = Path(path).read_text(encoding="utf-8")
-	except (OSError, UnicodeDecodeError):
-		raise
+	text = Path(path).read_text(encoding="utf-8")
 	for item in parse_profiles(text):
 		if item["name"] == name:
 			return item

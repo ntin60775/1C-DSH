@@ -353,5 +353,34 @@
         }
       }
     ]
+  },
+  {
+    "id": "mcp-desktop-profile-not-found",
+    "describe": "имя профиля не найдено — deny visible-desktop",
+    "gate": "mcp",
+    "fixture": {
+      "write": {
+        "tree/.dsh/1c/testpilot/profiles.yaml": "profiles:\n  other:\n    base: db\n    desktop: isolated\n"
+      }
+    },
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-testpilot__tc_session",
+          "args": {
+            "action": "launch_client",
+            "profile": "main"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "visible-desktop",
+          "reasonIncludes": [
+            "не найден"
+          ]
+        }
+      }
+    ]
   }
 ]

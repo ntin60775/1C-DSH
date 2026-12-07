@@ -559,6 +559,7 @@ def main() -> int:
 				      rep["result"].returncode == 0 and mcp["status"] != "fail",
 				      json.dumps(mcp, ensure_ascii=False)[:500])
 
+		# spec: agent-display-sandbox T2 — критерий 2 (doctor desktop)
 		# ── 1b2. T2: desktop профиля с файловой базой ──
 		desktop_cases = (
 			("нет ключа", "    base: ../../../build/ib\n", "fail"),
@@ -581,6 +582,7 @@ def main() -> int:
 				check(f"T2 desktop — {label}: FAIL mcp.testpilot-desktop",
 				      rep["result"].returncode == 1
 				      and ("mcp", "mcp.testpilot-desktop") in failing(rep["data"])
+				      and "«main»" in (rep["data"]["mcp"]["message"] or "")
 				      and "desktop: isolated" in (rep["data"]["mcp"]["message"] or ""),
 				      rep["result"].stdout[-500:])
 			else:
@@ -589,6 +591,7 @@ def main() -> int:
 				      and ("mcp", "mcp.testpilot-desktop") not in failing(rep["data"]),
 				      json.dumps(rep["data"]["mcp"], ensure_ascii=False)[:500])
 
+		# spec: agent-display-sandbox T2 — критерий 4 (живость адреса)
 		# ── 1b3. T2: живость 1c.display.visible ──
 		fx_vis = Fixture(Path(tmp) / "visible-dead")
 		make_testpilot(fx_vis)
@@ -600,7 +603,8 @@ def main() -> int:
 		check("T2 display — мёртвый адрес: FAIL mcp.display-visible с адресом",
 		      vis["result"].returncode == 1
 		      and ("mcp", "mcp.display-visible") in failing(vis["data"])
-		      and ":999" in (vis["data"]["mcp"]["message"] or ""),
+		      and ":999" in (vis["data"]["mcp"]["message"] or "")
+		      and isinstance(vis["data"]["mcp"].get("live"), list),
 		      vis["result"].stdout[-600:])
 
 		fx_none = Fixture(Path(tmp) / "visible-absent")
@@ -613,6 +617,47 @@ def main() -> int:
 		      and any("1c.display.visible не задан" in item
 		              for item in (none["data"]["mcp"]["messages"] or [])),
 		      json.dumps(none["data"]["mcp"], ensure_ascii=False)[:500])
+
+		# ── 1b4. T2: legacy/битый/нечитаемый видимый адрес ──
+		fx_legacy = Fixture(Path(tmp) / "visible-legacy")
+		make_testpilot(fx_legacy)
+		write_install(fx_legacy, make_package(Path(tmp) / "visible-legacy" / "pkgsrc"))
+		write_project(fx_legacy)
+		(fx_legacy.project / ".dsh/1c/contour.json").write_text(
+			'{"1c": {"display": {"visible": ":999"}}}', encoding="utf-8")
+		legacy = fx_legacy.report()
+		check("T2 display — ключ в contour.json: WARN о переносе и FAIL мёртвого",
+		      legacy["result"].returncode == 1
+		      and ("mcp", "mcp.display-visible") in failing(legacy["data"])
+		      and any("перенеси в contour.local.json" in item
+		              for item in (legacy["data"]["mcp"]["messages"] or [])),
+		      legacy["result"].stdout[-600:])
+
+		fx_unread = Fixture(Path(tmp) / "visible-unreadable")
+		make_testpilot(fx_unread)
+		write_install(fx_unread, make_package(Path(tmp) / "visible-unreadable" / "pkgsrc"))
+		write_project(fx_unread)
+		(fx_unread.project / ".dsh/1c/contour.local.json").write_text(
+			"{not json", encoding="utf-8")
+		unread = fx_unread.report()
+		check("T2 display — нечитаемый local: fail-closed mcp.records, не трейсбек",
+		      unread["result"].returncode == 1
+		      and ("mcp", "mcp.records") in failing(unread["data"])
+		      and "не разобран" in (unread["data"]["mcp"]["message"] or ""),
+		      json.dumps(unread["data"]["mcp"], ensure_ascii=False)[:800])
+
+		fx_bad = Fixture(Path(tmp) / "visible-bad")
+		make_testpilot(fx_bad)
+		write_install(fx_bad, make_package(Path(tmp) / "visible-bad" / "pkgsrc"))
+		write_project(fx_bad)
+		(fx_bad.project / ".dsh/1c/contour.local.json").write_text(
+			'{"1c": {"display": {"visible": ":x"}}}', encoding="utf-8")
+		bad = fx_bad.report()
+		check("T2 display — адрес не :N: FAIL mcp.display-visible",
+		      bad["result"].returncode == 1
+		      and ("mcp", "mcp.display-visible") in failing(bad["data"])
+		      and "адрес вида" in (bad["data"]["mcp"]["message"] or ""),
+		      bad["result"].stdout[-500:])
 
 		# spec: T12 — критерий 1: нечитаемый профиль не роняет doctor
 		fx_raw = Fixture(Path(tmp) / "profile-base-raw")

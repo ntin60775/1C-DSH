@@ -186,6 +186,64 @@ function fileConnection(root: string, base: string): string {
   return base.startsWith('/') ? `File=${resolvedPath(base)}` : `File=${resolvedPath(join(root, base))}`
 }
 
+/** Поля профиля testpilot, нужные гейту. */
+interface ProfileRead {
+  readonly base: string
+  readonly server: boolean
+  readonly desktop: string
+  readonly found: boolean
+  readonly unreadable: boolean
+}
+
+/**
+ * Разбор одного профиля `profiles.yaml` (общий для base и desktop).
+ *
+ * Формат — `profiles:` → имя (отступ 2) → поля (отступ 4). Inline-комментарий
+ * снимается только после пробела, `#` в значении остаётся; нечитаемый файл
+ * и неизвестное имя различаются флагами — вызывающий решает fail-closed.
+ * @param project - проект контура.
+ * @param profile - имя профиля.
+ * @returns поля профиля либо флаги отсутствия/нечитаемости.
+ */
+function readProfile(project: ContourProject, profile: string): ProfileRead {
+  const found = readLayoutFile(project.root, 'testpilot/profiles.yaml')
+  if (found === null || found.text === null) {
+    return { base: '', server: false, desktop: '', found: false, unreadable: true }
+  }
+  let inProfiles = false
+  let current = ''
+  let matched = false
+  let base = ''
+  let server = false
+  let desktop = ''
+  for (const line of found.text.split('\n')) {
+    const stripped = line.replace(/\s+#.*$/, '').trimEnd()
+    if (stripped.trim() === '') continue
+    const first = line.slice(0, 1)
+    if (first !== ' ' && first !== '\t') {
+      inProfiles = stripped === 'profiles:'
+      current = ''
+      continue
+    }
+    if (!inProfiles) continue
+    const indent = line.length - line.trimStart().length
+    if (indent === 2 && stripped.endsWith(':') && !stripped.slice(0, -1).includes(':')) {
+      current = stripped.slice(0, -1).trim().replace(/^['"]|['"]$/g, '')
+      if (current === profile) matched = true
+      continue
+    }
+    if (indent !== 4 || current !== profile) continue
+    const separator = stripped.indexOf(':')
+    const key = (separator < 0 ? stripped : stripped.slice(0, separator)).trim()
+    const value = (separator < 0 ? '' : stripped.slice(separator + 1)).trim()
+      .replace(/^['"]|['"]$/g, '')
+    if (key === 'base') base = value
+    else if (key === 'server') server = ['true', 'yes', '1'].includes(value.toLowerCase())
+    else if (key === 'desktop') desktop = value
+  }
+  return { base, server, desktop, found: matched, unreadable: false }
+}
+
 /**
  * Строка `File=` профиля из `profiles.yaml`.
  *
@@ -197,91 +255,14 @@ function fileConnection(root: string, base: string): string {
  */
 export function profileConnection(project: ContourProject | null, profile: string): string | null {
   if (profile === '' || project === null) return null
-  const found = readLayoutFile(project.root, 'testpilot/profiles.yaml')
-  if (found?.text === null || found === null) return null
-  let inProfiles = false
-  let current: string | null = null
-  let base: string | null = null
-  let server = false
-  for (const line of found.text.split('\n')) {
-    const stripped = (line.split('#', 1)[0] ?? '').trimEnd()
-    if (stripped.trim() === '') continue
-    const first = line.slice(0, 1)
-    if (first !== ' ' && first !== '\t') {
-      inProfiles = stripped === 'profiles:'
-      current = null
-      continue
-    }
-    if (!inProfiles) continue
-    const indent = line.length - line.trimStart().length
-    if (indent >= 2 && stripped.endsWith(':') && !stripped.slice(0, -1).includes(':')) {
-      current = stripped.slice(0, -1).trim().replace(/^['"]|['"]$/g, '')
-      continue
-    }
-    if (current !== profile) continue
-    const separator = stripped.indexOf(':')
-    const key = separator < 0 ? stripped : stripped.slice(0, separator)
-    const value = (separator < 0 ? '' : stripped.slice(separator + 1)).trim().replace(/^['"]|['"]$/g, '')
-    if (key.trim() === 'base' && value !== '') base = value
-    else if (key.trim() === 'server') server = ['true', 'yes', '1'].includes(value.toLowerCase())
-  }
-  if (base === null || server) return null
+  const read = readProfile(project, profile)
+  if (!read.found || read.unreadable || read.base === '' || read.server) return null
   // Относительный `base` считается от каталога фактического файла профилей, а
   // не от жёсткой раскладки: иначе разъедется ключ замка.
-  const absolute = base.startsWith('/') ? base : join(dirname(found.path), base)
-  return `File=${resolvedPath(absolute)}`
-}
-
-/** Чтение `desktop` профиля: есть профиль, ключ или причина отказа. */
-interface ProfileDesktop {
-  readonly desktop?: string
-  readonly found: boolean
-  readonly unreadable: boolean
-}
-
-/**
- * `desktop` профиля testpilot: ключ или дефолт `default`.
- *
- * Отсутствующий/нечитаемый файл и неизвестное имя — отказ (fail-closed):
- * иначе гейт пропустил бы клиента по умолчанию на видимом экране.
- * @param project - проект контура.
- * @param profile - имя профиля.
- * @returns чтение профиля.
- */
-function profileDesktop(project: ContourProject, profile: string): ProfileDesktop {
   const found = readLayoutFile(project.root, 'testpilot/profiles.yaml')
-  if (found === null || found.text === null) {
-    return { found: false, unreadable: true }
-  }
-  let inProfiles = false
-  let current = ''
-  let desktop = ''
-  let matched = false
-  for (const line of found.text.split('\n')) {
-    const stripped = (line.split('#', 1)[0] ?? '').trimEnd()
-    if (stripped.trim() === '') continue
-    const first = line.slice(0, 1)
-    if (first !== ' ' && first !== '\t') {
-      inProfiles = stripped === 'profiles:'
-      current = ''
-      continue
-    }
-    if (!inProfiles) continue
-    const indent = line.length - line.trimStart().length
-    if (indent >= 2 && stripped.endsWith(':') && !stripped.slice(0, -1).includes(':')) {
-      current = stripped.slice(0, -1).trim().replace(/^['"]|['"]$/g, '')
-      if (current === profile) matched = true
-      continue
-    }
-    if (current !== profile) continue
-    const separator = stripped.indexOf(':')
-    const key = (separator < 0 ? stripped : stripped.slice(0, separator)).trim()
-    if (key !== 'desktop') continue
-    desktop = (separator < 0 ? '' : stripped.slice(separator + 1)).trim()
-      .replace(/^['"]|['"]$/g, '')
-  }
-  if (!matched) return { found: false, unreadable: false }
-  return { desktop: desktop || 'default', found: true, unreadable: false }
+  if (found === null) return null
+  const absolute = read.base.startsWith('/') ? read.base : join(dirname(found.path), read.base)
+  return `File=${resolvedPath(absolute)}`
 }
 
 /** Эффективный desktop: явный аргумент > профиль > `default`. */
@@ -294,14 +275,14 @@ function effectiveDesktop(
   if (explicit !== '') return { desktop: explicit }
   const profile = String(args['profile'] ?? '').trim()
   if (profile === '') return { desktop: 'default' }
-  const read = profileDesktop(project, profile)
+  const read = readProfile(project, profile)
   if (read.unreadable) {
     return { error: `profiles.yaml не читается в ${project.root}: эффективный desktop неизвестен` }
   }
   if (!read.found) {
     return { error: `профиль «${profile}» не найден в testpilot/profiles.yaml` }
   }
-  return { desktop: read.desktop ?? 'default' }
+  return { desktop: read.desktop || 'default' }
 }
 
 /** Причина отказа видимого тест-клиента. */
@@ -312,7 +293,6 @@ function visibleDesktopMessage(
 ): string {
   const args = call.args as Record<string, unknown>
   const profile = String(args['profile'] ?? '').trim()
-  const where = profile ? `профиль «${profile}»` : 'явный аргумент'
   if (error !== undefined) {
     return [
       'Тест-клиент запрещён на видимом экране (visible-desktop):',
@@ -320,6 +300,9 @@ function visibleDesktopMessage(
       '  Профиль e2e обязан нести desktop: isolated; нечитаемый профиль — отказ.',
     ].join('\n')
   }
+  const where = profile !== ''
+    ? `профиль «${profile}»`
+    : 'вызов без профиля и явного desktop'
   return [
     'Тест-клиент запрещён на видимом экране (visible-desktop):',
     `  ${where} даёт desktop=${desktop ?? 'default'}, а нужен isolated.`,

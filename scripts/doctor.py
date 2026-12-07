@@ -716,7 +716,7 @@ def _check_profile_bases(report: Report, path: Path) -> None:
 			"mcp",
 			f"профили testpilot: desktop не isolated — {message}; "
 			f"добавь `desktop: isolated` в {path} (иначе тест-клиент "
-			"поднимается на видимом экране, T2)",
+			"поднимается на видимом экране)",
 			code="mcp.testpilot-desktop", profiles=bad_desktop)
 
 

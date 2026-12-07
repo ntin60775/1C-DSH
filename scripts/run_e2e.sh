@@ -83,7 +83,8 @@ except (OSError, UnicodeDecodeError) as error:
 if item is None:
     print(f"профиль {name}: нет в {profiles}")
     raise SystemExit(2)
-if item["base"] and not item["server"] and item["desktop"] != "isolated":
+if (item["base"] and not item["server"] and "\\" not in item["base"]
+        and item["desktop"] != "isolated"):
     print(f"профиль {name}: desktop={item['desktop'] or 'нет ключа'} — "
           f"добавь `desktop: isolated` в {profiles}")
     raise SystemExit(2)

@@ -114,6 +114,7 @@ def main() -> int:
 		check("моно: свип без --url", swept(proj) == "", swept(proj))
 		check("моно: сводка печатается", "E2E_SUMMARY_JSON" in r.stdout, r.stdout[-200:])
 
+		# spec: agent-display-sandbox T2 — критерий 1 (run_e2e exit 2)
 		# T2: профиль без desktop: isolated останавливает прогон до pytest
 		proj = base / "visible-profile"
 		py = make_proj(proj)
@@ -122,7 +123,9 @@ def main() -> int:
 			encoding="utf-8")
 		r = run(proj, py, "main", "tests/e2e")
 		check("T2: профиль без desktop — exit 2 до pytest",
-		      r.returncode == 2 and "desktop" in (r.stdout + r.stderr),
+		      r.returncode == 2
+		      and all(part in (r.stdout + r.stderr)
+		              for part in ("desktop", "main", "profiles.yaml")),
 		      (r.stdout + r.stderr)[:400])
 		check("T2: прогон не стартовал (нет сводки)",
 		      "E2E_SUMMARY_JSON" not in r.stdout, r.stdout[-200:])
