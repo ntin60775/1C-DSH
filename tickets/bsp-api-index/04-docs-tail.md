@@ -53,9 +53,10 @@
   парка — шаг деплоя).
 - `docs/ops/park-adaptation-report.md`: помечен снимком до вывода пака,
   `updated` поднят.
-- `AGENTS.md` (раздел «Донор и соседи»), `README.md`,
-  `docs/reference/contour-components.md`: зеркало помечено архивом с тегом
-  `v0.18.1` и путём `~/home/dev/personal/1c-ssl-skills`.
+- `AGENTS.md` (раздел «Донор и соседи») и `docs/reference/contour-components.md`:
+  зеркало помечено архивом с тегом `v0.18.1` и путём
+  `~/home/dev/personal/1c-ssl-skills`. `README.md` получил архивную запись
+  в Т2, в этом проходе не менялся.
 - `docs/reference/contour-components.md`: строка `1c-bsp-api` ссылается на
   карту потерь `skills/1c-bsp-api/references/loss-map.md`.
 - `docs/ops/unica-watch.md`: слежение за зеркалом снято — пина, синка и

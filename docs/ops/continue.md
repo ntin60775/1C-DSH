@@ -524,9 +524,9 @@ tickets/org-regulations-delivery/evidence/); юнит завершён.
   снят юнитом `bsp-api-index`: пак выведен из контура, проекты чистит шаг
   деплоя по разделу «Снятие выведенного пака БСП». Остальные хвосты:
   перезапуск хоста и живая проба скиллов в 1c-сессии; фронматтер style-пака
-  (`1c-bsl-code-style`, отдельный репо) ещё на ZCode-ключе `when_to_use`;
-  в erp-main `.dsh/1c` целиком untracked — коммит за владельцем
-  (followup `commit-dsh-inputs` в реестре проекта).
+  (`1c-bsl-code-style`, отдельный репо) ещё на ZCode-ключе `when_to_use`.
+  В erp-main `.dsh/1c` переведён под git (коммит 2026-12-02, 44 файла),
+  followup `commit-dsh-inputs` закрыт.
 
 **Unica 0.17 и upstream-плагин (issue #18, 30.11).** Юнику ставит бандл
 `@ingvarconsulting/unica` в профиль DSH: он держит MCP-инструменты,
