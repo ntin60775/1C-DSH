@@ -377,6 +377,14 @@ stand-замка) и границу `--stop --base` на общей базе; `e
 
 ## Порядок тикетов
 
+Юнит `tree-base-isolation` (изоляция баз по деревьям): спека
+[tree-base-isolation.md](../plans/tree-base-isolation.md), тикеты
+[tickets/tree-base-isolation/](../../tickets/tree-base-isolation/).
+План-гейт и гейт проекций 07.12 (19 находок, все подтверждены), нарезка
+Т1–Т7 принята 07.12. Следующий — **Т1**
+(`01-fact-identity.md`): `root` факта и реестр владельцев порта; затем
+Т2 → Т3 → Т4 → Т5 → Т6, живая приёмка Т7 после `pnpm build` и рестарта
+хоста.
 Юнит `agent-display-sandbox` (невидимый экран, аренда дисплеев 90–189,
 запрет видимого запуска): спека
 [agent-display-sandbox.md](../plans/agent-display-sandbox.md), тикеты
