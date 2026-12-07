@@ -59,10 +59,12 @@ def parse_frontmatter(text: str):
 def field_text(fields: dict, key: str) -> str:
 	"""Значение поля в том виде, в каком его видит DSH.
 
-	Double-quoted YAML-скаляр декодируется (`\\u`-эскейпы и управляющие
-	последовательности), иначе остаётся как есть. DSH читает фронтматтер
-	парсером `yaml`, поэтому лимит длины и триггерные слова считаются по
-	декодированному значению, а не по сырым эскейпам.
+	Кавычечный YAML-скаляр берётся без кавычек: double-quoted декодируется
+	(`\\u`-эскейпы и управляющие последовательности), в single-quoted
+	удвоенная кавычка `''` даёт одну. Иначе значение остаётся как есть.
+	DSH читает фронтматтер парсером `yaml`, поэтому лимит длины и
+	триггерные слова считаются по декодированному значению, а не по сырым
+	кавычкам и эскейпам.
 	"""
 	raw = fields.get(key, "")
 	if len(raw) >= 2 and raw.startswith('"') and raw.endswith('"'):
@@ -72,6 +74,8 @@ def field_text(fields: dict, key: str) -> str:
 			return raw
 		if isinstance(value, str):
 			return value
+	if len(raw) >= 2 and raw.startswith("'") and raw.endswith("'"):
+		return raw[1:-1].replace("''", "'")
 	return raw
 
 

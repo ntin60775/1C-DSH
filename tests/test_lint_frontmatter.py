@@ -7,7 +7,8 @@
         значению double-quoted YAML-скаляра.
   invariant: escaped-запись из апстрима (сырой скаляр 1098, декодированный
         736) проходит; раскодированное значение длиннее лимита — падает;
-        пустой `whenToUse` равен отсутствию.
+        пустой `whenToUse` равен отсутствию; single-quoted скаляр (форма
+        апстрима v0.18) меряется без кавычек, `''` даёт одну кавычку.
 
 Оракул — семантика парсера DSH: `parse` пакета `yaml` декодирует `\\u`-эскейпы
 double-quoted скаляра (packages/skill/skill-filesystem/src/index.ts,
@@ -79,6 +80,19 @@ def main() -> int:
 	      escaped_text)
 	check("field_text не трогает не-кавычечные значения",
 	      field_text({"description": "MIT"}, "description") == "MIT")
+
+	single = "'" + short + "'"
+	check("single-quoted скаляр меряется без кавычек",
+	      len(field_text({"description": single}, "description")) == len(short),
+	      str(len(field_text({"description": single}, "description"))))
+	single_fields = fields(short)
+	single_fields["description"] = single
+	check("single-quoted plain описание в лимите проходит",
+	      lint_fields("bsp", single_fields, "bsp", False) == [],
+	      str(lint_fields("bsp", single_fields, "bsp", False)))
+	check("field_text декодирует удвоенную кавычку single-quoted",
+	      field_text({"description": "'a''b'"}, "description") == "a'b")
+
 	broken = '"\\q"'
 	check("field_text возвращает сырьё на битом скаляре",
 	      field_text({"description": broken}, "description") == broken, broken)
