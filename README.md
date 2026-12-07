@@ -59,7 +59,7 @@
 
 ## Гейты
 
-Одиннадцать гейтов живут на событиях DSH `agent/created`,
+Тринадцать гейтов живут на событиях DSH `agent/created`,
 `tools/pre-execute`, `tools/post-execute`, `tools/result`; решение — чистая
 функция над вызовом инструмента, регрессия — машиночитаемые векторы
 `tests/vectors/`. Состав, решения и входы — [docs/dsh-gates.md](docs/dsh-gates.md).

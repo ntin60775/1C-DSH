@@ -2,7 +2,7 @@
  * `visible-launch` гейт: агенту запрещён прямой запуск клиента 1С на
  * видимом экране.
  *
- * Невидимый стенд поднимается `start_1c_db.sh` (аренда Xvfb, T1); видимый
+ * Невидимый стенд поднимается `start_1c_db.sh` (аренда Xvfb); видимый
  * экран владельца — только явный `--visible` того же стартера (ритуал
  * первой базы/показ). Прямой `1cv8`/`1cv8c` (включая `.exe`, путь к
  * платформе, обёртки env/timeout/distrobox и `bash -c`), `v8-runner launch`
@@ -14,19 +14,14 @@
  */
 
 import type { ContourProject, GateCall, GateState, PreDecision } from '../contract.js'
-import { stripWrappers, tokensOf } from '../command.js'
+import { DESIGNER_CLIENTS, RUNNER_BIN_RE, segmentsOf, shellPayload, stripWrappers, tokensOf } from '../command.js'
+import { designerHit } from './no-designer.js'
 
 /** Имя правила в журнале решений. */
 export const RULE = 'visible-launch'
 
 /** Клиентские бинарники 1С: толстый и тонкий. */
 const CLIENT_BIN_RE = /^1cv8c?(\.exe)?$/i
-
-/** Бинарник раннера. */
-const RUNNER_BIN_RE = /^v8-runner(\.exe)?$/i
-
-/** Клиенты раннера, открывающие Конфигуратор (их закрывает no-designer). */
-const DESIGNER_CLIENTS = new Set(['designer', 'configurator'])
 
 /**
  * Запуск клиента в одном сегменте команды.
@@ -36,9 +31,8 @@ const DESIGNER_CLIENTS = new Set(['designer', 'configurator'])
 function segmentHit(segment: string): 'visible-launch' | null {
   const tokens = stripWrappers(tokensOf(segment))
   const exe = tokens[0] ?? ''
-  if ((exe === 'bash' || exe === 'sh') && tokens[1] === '-c' && tokens[2] !== undefined) {
-    return visibleHit(tokens[2])
-  }
+  const payload = shellPayload(tokens)
+  if (payload !== null) return visibleHit(payload)
   const base = exe.split('/').pop() ?? ''
   if (CLIENT_BIN_RE.test(base)) return 'visible-launch'
   if (RUNNER_BIN_RE.test(base)) {
@@ -59,7 +53,7 @@ function segmentHit(segment: string): 'visible-launch' | null {
  * @returns класс причины либо `null`.
  */
 export function visibleHit(command: string): 'visible-launch' | null {
-  for (const segment of command.split(/&&|\|\||[;|\n]/)) {
+  for (const segment of segmentsOf(command)) {
     const hit = segmentHit(segment)
     if (hit !== null) return hit
   }
@@ -80,7 +74,7 @@ function blockMessage(project: ContourProject): string {
     `Проект: ${project.root}`,
     '',
     'Что делать:',
-    '  • невидимый стенд — scripts/start_1c_db.sh <корень> (аренда Xvfb, T1);',
+    '  • невидимый стенд — scripts/start_1c_db.sh <корень> (аренда Xvfb);',
     '  • видимый экран владельца — только start_1c_db.sh <корень> --visible',
     '    (ритуал первой базы/показ; адрес — contour.local.json →',
     '    1c.display.visible);',
@@ -104,7 +98,10 @@ export function evaluatePre(
   const args = typeof call.args === 'object' && call.args !== null
     ? call.args as Record<string, unknown>
     : {}
-  const hit = visibleHit(String(args['command'] ?? ''))
+  const command = String(args['command'] ?? '')
+  // DESIGNER-запуск закрывает no-designer (он идёт первым); здесь — молчание,
+  // чтобы не писать второй blocked-аудит и не подменять класс причины.
+  const hit = designerHit(command) !== null ? null : visibleHit(command)
   if (hit === null) return { kind: 'allow', code: 'none' }
   state.audit(RULE, `bash (${project.root})`, 'прямой запуск клиента 1С на видимом экране')
   return { kind: 'deny', code: 'visible-launch', reason: blockMessage(project) }

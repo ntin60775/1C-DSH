@@ -3,7 +3,7 @@ node_type: runbook
 title: Продолжение работы над проектом
 service: _platform
 status: active
-updated: 2026-12-05
+updated: 2026-12-07
 links:
   part_of: [README.md]
 ---

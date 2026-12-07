@@ -17,7 +17,7 @@
 
 import type { ContourProject, GateCall, GateState, PreDecision } from '../contract.js'
 import { unicaVerb } from '../contour.js'
-import { stripWrappers, tokensOf } from '../command.js'
+import { DESIGNER_CLIENTS, RUNNER_BIN_RE, segmentsOf, shellPayload, stripWrappers, tokensOf } from '../command.js'
 
 /** Имя правила в журнале решений. */
 export const RULE = 'no-designer'
@@ -28,12 +28,6 @@ export type DesignerHit = 'designer-launch' | 'designer-make'
 /** Бинарник Конфигуратора. */
 const DESIGNER_BIN_RE = /^1cv8(\.exe)?$/i
 
-/** Бинарник раннера. */
-const RUNNER_BIN_RE = /^v8-runner(\.exe)?$/i
-
-/** Клиенты раннера, открывающие Конфигуратор. */
-const DESIGNER_CLIENTS = new Set(['designer', 'configurator'])
-
 /**
  * Запуск Конфигуратора в одном сегменте команды.
  * @param segment - сегмент командной строки.
@@ -42,9 +36,8 @@ const DESIGNER_CLIENTS = new Set(['designer', 'configurator'])
 function segmentHit(segment: string): DesignerHit | null {
   const tokens = stripWrappers(tokensOf(segment))
   const exe = tokens[0] ?? ''
-  if ((exe === 'bash' || exe === 'sh') && tokens[1] === '-c' && tokens[2] !== undefined) {
-    return designerHit(tokens[2])
-  }
+  const payload = shellPayload(tokens)
+  if (payload !== null) return designerHit(payload)
   const base = exe.split('/').pop() ?? ''
   if (DESIGNER_BIN_RE.test(base)) {
     return tokens.slice(1).some((token) => token.toUpperCase() === 'DESIGNER') ? 'designer-launch' : null
@@ -70,7 +63,7 @@ function segmentHit(segment: string): DesignerHit | null {
  * @returns класс причины либо `null`.
  */
 export function designerHit(command: string): DesignerHit | null {
-  for (const segment of command.split(/&&|\|\||[;|\n]/)) {
+  for (const segment of segmentsOf(command)) {
     const hit = segmentHit(segment)
     if (hit !== null) return hit
   }

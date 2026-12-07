@@ -16,8 +16,8 @@
           "decision": "deny",
           "code": "visible-launch",
           "reasonIncludes": [
-            "visible-launch",
-            "visible-launch"
+            "Прямой запуск клиента 1С на видимом экране запрещён",
+            "start_1c_db.sh"
           ]
         }
       }
@@ -40,8 +40,8 @@
           "decision": "deny",
           "code": "visible-launch",
           "reasonIncludes": [
-            "visible-launch",
-            "visible-launch"
+            "Прямой запуск клиента 1С на видимом экране запрещён",
+            "start_1c_db.sh"
           ]
         }
       }
@@ -64,8 +64,8 @@
           "decision": "deny",
           "code": "visible-launch",
           "reasonIncludes": [
-            "visible-launch",
-            "visible-launch"
+            "Прямой запуск клиента 1С на видимом экране запрещён",
+            "start_1c_db.sh"
           ]
         }
       }
@@ -88,8 +88,8 @@
           "decision": "deny",
           "code": "visible-launch",
           "reasonIncludes": [
-            "visible-launch",
-            "visible-launch"
+            "Прямой запуск клиента 1С на видимом экране запрещён",
+            "start_1c_db.sh"
           ]
         }
       }
@@ -112,8 +112,8 @@
           "decision": "deny",
           "code": "visible-launch",
           "reasonIncludes": [
-            "visible-launch",
-            "visible-launch"
+            "Прямой запуск клиента 1С на видимом экране запрещён",
+            "start_1c_db.sh"
           ]
         }
       }
@@ -136,8 +136,8 @@
           "decision": "deny",
           "code": "visible-launch",
           "reasonIncludes": [
-            "visible-launch",
-            "visible-launch"
+            "Прямой запуск клиента 1С на видимом экране запрещён",
+            "start_1c_db.sh"
           ]
         }
       }
@@ -160,8 +160,8 @@
           "decision": "deny",
           "code": "visible-launch",
           "reasonIncludes": [
-            "visible-launch",
-            "visible-launch"
+            "Прямой запуск клиента 1С на видимом экране запрещён",
+            "start_1c_db.sh"
           ]
         }
       }
@@ -184,8 +184,8 @@
           "decision": "deny",
           "code": "visible-launch",
           "reasonIncludes": [
-            "visible-launch",
-            "visible-launch"
+            "Прямой запуск клиента 1С на видимом экране запрещён",
+            "start_1c_db.sh"
           ]
         }
       }
@@ -259,6 +259,92 @@
           "tool": "bash",
           "args": {
             "command": "v8-runner launch designer /F /tmp/ib"
+          }
+        },
+        "expect": {
+          "decision": "allow"
+        }
+      }
+    ]
+  },
+  {
+    "id": "vl-exe",
+    "describe": "1cv8c.exe блокируется",
+    "gate": "visible-launch",
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "bash",
+          "args": {
+            "command": "1cv8c.exe ENTERPRISE /F /tmp/ib"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "visible-launch",
+          "reasonIncludes": [
+            "Прямой запуск клиента 1С на видимом экране запрещён",
+            "start_1c_db.sh"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "vl-bash-c",
+    "describe": "bash -c не скрывает клиент",
+    "gate": "visible-launch",
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "bash",
+          "args": {
+            "command": "bash -c '1cv8c ENTERPRISE /F /tmp/ib'"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "visible-launch",
+          "reasonIncludes": [
+            "Прямой запуск клиента 1С на видимом экране запрещён",
+            "start_1c_db.sh"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "vl-starter-headless",
+    "describe": "стартер с --headless разрешён",
+    "gate": "visible-launch",
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "bash",
+          "args": {
+            "command": "bash scripts/start_1c_db.sh . --headless"
+          }
+        },
+        "expect": {
+          "decision": "allow"
+        }
+      }
+    ]
+  },
+  {
+    "id": "vl-designer-skip",
+    "describe": "DESIGNER закрывает no-designer, visible молчит",
+    "gate": "visible-launch",
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "bash",
+          "args": {
+            "command": "1cv8 DESIGNER /F /tmp/ib /DumpConfigToFiles /tmp/out"
           }
         },
         "expect": {

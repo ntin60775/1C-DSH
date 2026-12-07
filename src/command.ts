@@ -7,8 +7,42 @@
  * @module dsh-1c-contour/gates/command
  */
 
+/** Присваивание env перед командой: `DISPLAY=:1 1cv8c`. */
+const ASSIGNMENT_RE = /^[A-Za-z_][A-Za-z0-9_]*=/
+
+/** Бинарник раннера. */
+export const RUNNER_BIN_RE = /^v8-runner(\.exe)?$/i
+
+/** Клиенты раннера, открывающие Конфигуратор. */
+export const DESIGNER_CLIENTS = new Set(['designer', 'configurator'])
+
 /** Обёртки запуска, не меняющие исполнителя. */
 const WRAPPERS = new Set(['nohup', 'nice', 'ionice', 'stdbuf', 'sudo', 'doas', 'pkexec', 'exec'])
+
+/**
+ * Сегменты командной строки: `;`, `&&`, `||`, `|`, `&`, перевод строки.
+ * @param command - командная строка.
+ * @returns сегменты.
+ */
+export function segmentsOf(command: string): string[] {
+  return command.split(/&&|\|\||[;|&\n]/)
+}
+
+/**
+ * Команда внутри `bash -c`/`sh -lc`: флаги с `c`, полезная нагрузка — следом.
+ * @param tokens - токены сегмента.
+ * @returns строка для повторного разбора либо `null`.
+ */
+export function shellPayload(tokens: readonly string[]): string | null {
+  const head = (tokens[0] ?? '').split('/').pop()?.toLowerCase() ?? ''
+  if (head !== 'bash' && head !== 'sh') return null
+  for (let i = 1; i < tokens.length; i += 1) {
+    const token = tokens[i] ?? ''
+    if (token === '--') return null
+    if (/^-[A-Za-z]+$/.test(token) && token.includes('c')) return tokens[i + 1] ?? null
+  }
+  return null
+}
 
 /**
  * Токены сегмента команды: кавычки снимаются, содержимое сохраняется.
@@ -36,6 +70,10 @@ export function stripWrappers(tokens: readonly string[]): string[] {
   for (;;) {
     const first = rest[0] ?? ''
     const head = first.toLowerCase()
+    if (ASSIGNMENT_RE.test(first)) {
+      rest = rest.slice(1)
+      continue
+    }
     if (head === 'env') {
       rest = rest.slice(1)
       while (rest.length > 0 && ((rest[0] ?? '').startsWith('-') || (rest[0] ?? '').includes('='))) {
