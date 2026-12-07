@@ -135,7 +135,7 @@ def make_proj(root: Path, *, solo: bool = True):
 	(root / ".dsh" / "1c" / "testpilot").mkdir(parents=True, exist_ok=True)
 	(root / "v8project.yaml").write_text("infobases:\n  origin:\n", encoding="utf-8")
 	(root / ".dsh" / "1c" / "testpilot" / "profiles.yaml").write_text(
-		"profiles:\n  main:\n    base: build/ib\n    password: p\n", encoding="utf-8")
+		"profiles:\n  main:\n    base: build/ib\n    password: p\n    desktop: isolated\n", encoding="utf-8")
 	(root / "conftest.py").write_text(CONFTEST, encoding="utf-8")
 	e2e = root / "tests" / "e2e"
 	e2e.mkdir(parents=True, exist_ok=True)

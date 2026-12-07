@@ -60,3 +60,21 @@ desktop и отказывает, возврат стенда после GUI-те
 
 Аренда дисплеев (T1), гейт видимого запуска и канон запрета (T3), приёмка 8
 (T4), обмен (T5).
+## Запись отгрузки (ship 07.12)
+
+- Ветка `t2-e2e-invisible`, коммиты `27465af` (реализация) и `151b651`
+  (правки ревью-панели).
+- Проверки: `pnpm test` 414/414, `pnpm typecheck`, весь python-набор,
+  `lint_skill_frontmatter` 18/18, KB-линт чист.
+- Ревью-панель: 4/4 роли, P1 нет, P2/P3 закрыты; отчёт —
+  [00-review-panel-t2.md](00-review-panel-t2.md).
+- Краснота на базе `d753011`: doctor 4 FAIL (`mcp.testpilot-desktop`,
+  `mcp.display-visible`), `run_e2e` 2 FAIL (exit 2 до pytest), vitest 3
+  deny-ожидания; логи `/tmp/t2-red-verify/`.
+- Живая проба `erp-demo`: doctor принимает `desktop: isolated` профиля
+  `main`; `1c.display.visible` в старом `contour.json` — WARN о переносе,
+  `:0` жив; `mcp.db-down` — прокси не поднят.
+- Пробел: внешний `1c-onec-db` — argv `_solo_base_restore` и пин 0.1.7 не
+  менялись; T2 не блокирует (T1 делает возврат невидимым). GUI-модуль
+  `solo_base` на полигоне не прогонялся: стенд `erp-demo` в T1 не дошёл до
+  подключения.

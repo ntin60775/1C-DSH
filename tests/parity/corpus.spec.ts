@@ -63,7 +63,7 @@ describe('покрытие корпуса векторами', () => {
     // none/escalation-granted — классы пропуска, не блока.
     const blockClasses = [
       'source-edit', 'source-bash', 'worktree-uninit', 'ib-lock',
-      'docs-unverified', 'mcp-unsafe', 'stand-lock', 'bsl-style',
+      'docs-unverified', 'mcp-unsafe', 'stand-lock', 'visible-desktop', 'bsl-style',
       'bsl-module', 'anon-raw', 'retry-discipline',
       'designer-launch', 'designer-make',
     ]

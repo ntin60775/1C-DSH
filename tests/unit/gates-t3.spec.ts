@@ -39,6 +39,69 @@ function stateOf(fixture: { stateDir: string }) {
   })
 }
 
+// spec: agent-display-sandbox T2 — критерий 3 (эффективный desktop)
+describe('mcp: видимый desktop (T2)', () => {
+  const launch = (args: Record<string, unknown>): GateCall => ({
+    tool: 'mcp__1c-testpilot__tc_session',
+    args,
+    cwd: '',
+  })
+
+  it('профиль без desktop: isolated — deny visible-desktop', () => {
+    const fixture = createFixture({
+      write: { 'tree/.dsh/1c/testpilot/profiles.yaml': 'profiles:\n  main:\n    base: db\n' },
+    })
+    const call = launch({ action: 'launch_client', profile: 'main' })
+    const decision = mcpPre(call, resolveProject(fixture.tree), stateOf(fixture))
+    expect(decision).toMatchObject({ kind: 'deny', code: 'visible-desktop' })
+    rmSync(fixture.root, { recursive: true, force: true })
+  })
+
+  it('явный desktop=default перекрывает isolated профиля', () => {
+    const fixture = createFixture({
+      write: {
+        'tree/.dsh/1c/testpilot/profiles.yaml':
+          'profiles:\n  main:\n    base: db\n    desktop: isolated\n',
+      },
+    })
+    const call = launch({ action: 'launch_client', profile: 'main', desktop: 'default' })
+    const decision = mcpPre(call, resolveProject(fixture.tree), stateOf(fixture))
+    expect(decision).toMatchObject({ kind: 'deny', code: 'visible-desktop' })
+    rmSync(fixture.root, { recursive: true, force: true })
+  })
+
+  it('имя профиля не найдено — deny', () => {
+    const fixture = createFixture({
+      write: { 'tree/.dsh/1c/testpilot/profiles.yaml': 'profiles:\n  main:\n    base: db\n' },
+    })
+    const call = launch({ action: 'launch_client', profile: 'other' })
+    const decision = mcpPre(call, resolveProject(fixture.tree), stateOf(fixture))
+    expect(decision).toMatchObject({ kind: 'deny', code: 'visible-desktop' })
+    rmSync(fixture.root, { recursive: true, force: true })
+  })
+
+  it('профиль isolated — allow', () => {
+    const fixture = createFixture({
+      write: {
+        'tree/.dsh/1c/testpilot/profiles.yaml':
+          'profiles:\n  main:\n    base: db\n    desktop: isolated\n',
+      },
+    })
+    const call = launch({ action: 'launch_client', profile: 'main' })
+    const decision = mcpPre(call, resolveProject(fixture.tree), stateOf(fixture))
+    expect(decision).toMatchObject({ kind: 'allow' })
+    rmSync(fixture.root, { recursive: true, force: true })
+  })
+
+  it('connect не проверяет desktop', () => {
+    const fixture = createFixture()
+    const call = launch({ action: 'connect', port: 48010 })
+    const decision = mcpPre(call, resolveProject(fixture.tree), stateOf(fixture))
+    expect(decision).toMatchObject({ kind: 'allow' })
+    rmSync(fixture.root, { recursive: true, force: true })
+  })
+})
+
 describe('mcp: раскладка и поверхность', () => {
   it('признак контура читается из .dsh/contour', () => {
     const fixture = createFixture({ write: { 'tree/.dsh/contour': 'test\n' } })

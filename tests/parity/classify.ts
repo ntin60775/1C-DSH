@@ -25,6 +25,7 @@ export const MARKERS: readonly { readonly marker: string; readonly code: Exclude
   { marker: 'без сверки с документацией платформы', code: 'docs-unverified' },
   { marker: 'меняет данные/состояние базы', code: 'mcp-unsafe' },
   { marker: 'не поднимает второй клиент', code: 'stand-lock' },
+  { marker: 'Тест-клиент запрещён на видимом экране', code: 'visible-desktop' },
   { marker: 'нарушает стиль BSL', code: 'bsl-style' },
   { marker: 'нарушает контракт носителя', code: 'bsl-module' },
   { marker: 'отключение анонимизации', code: 'anon-raw' },
