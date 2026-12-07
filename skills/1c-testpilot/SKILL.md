@@ -27,14 +27,13 @@ metadata:
   `launch_client`): раннер сам выбирает exe платформы, для isolated
   поднимает приватный Xvfb и ждёт готовности порта. Голый ручной
   `1cv8c ENTERPRISE … /TESTCLIENT …` умирает мгновенно и тихо —
-  не трать на него время. Ручной запуск имеет смысл только
-  как редко нужный attach-цель: на видимый дисплей владельца (адрес из
-  `contour.local.json → 1c.display.visible` (номер машины; типовой
-  `:1` — не догма); нет ключа —
-  спроси), с фиксированным портом:
-  `env -u WAYLAND_DISPLAY DISPLAY=<видимый> 1cv8c ENTERPRISE
-  /IBConnectionString … /TESTCLIENT -TPort48010
-  /DisableStartupMessages`, затем `connect(port=48010)`.
+  не трать на него время. Прямой `1cv8`/`1cv8c` из bash теперь ещё и
+  запрещён гейтом `visible-launch`: видимый экран — только человек.
+- **Attach** к уже открытому клиенту владельца: агент делает лишь
+  `connect(port=N)` и не поднимает клиент. Если клиенту нужны ключи
+  `/TESTCLIENT -TPort<N>`, его на видимом дисплее владельца поднимает
+  человек (адрес — `contour.local.json → 1c.display.visible`); ритуал
+  первой базы/показ — `start_1c_db.sh <корень> --visible`.
 - Порт тест-клиента раннер подбирает свободный сам (`free_port()`) —
   параллельные тест-клиенты на разных базах не конфликтуют.
   Фиксированный `-TPort<N>` — только для attach-цели.
@@ -211,8 +210,7 @@ testpilot.execute_command(command="e1cib/list/Документ.Реализац�
 
 - Пароль светится в cmdline клиента (`/IBConnectionString`) — известное
   ограничение; не публиковать, ротация — задача владельца `v8project.local.yaml`.
-- Тест-клиент на видимый дисплей: `env -u WAYLAND_DISPLAY
-  DISPLAY=<1c.display.visible из contour.local.json> …` — адрес
-  видимого дисплея машина-специфичен, не хардкодь (софтверный рендер
-  `GDK_BACKEND=x11 LIBGL_ALWAYS_SOFTWARE=1` по ситуации);
-  в Xvfb — `desktop: isolated` профиля.
+- Видимый экран — только `start_1c_db.sh <корень> --visible` (ритуал
+  первой базы/показ); адрес машина-специфичен, из
+  `contour.local.json → 1c.display.visible`, не хардкодь. Тест-клиент —
+  `desktop: isolated` профиля (свой Xvfb).

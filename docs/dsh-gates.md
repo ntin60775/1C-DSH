@@ -15,7 +15,7 @@ links:
 функция над вызовом инструмента (`src/contract.ts`): решение и класс
 причины, без знания о Cordis и событиях. Адаптер `src/index.ts` переводит
 событие хоста в вызов гейта и решение обратно. Регрессия — машиночитаемые
-векторы `tests/vectors/` (12 гейтов, оракул без python); покрытие охраняет
+векторы `tests/vectors/` (13 гейтов, оракул без python); покрытие охраняет
 `tests/parity/corpus.spec.ts`.
 
 ## События
@@ -38,6 +38,7 @@ MCP-имена нормализованы под контракт function-name
 | `unica_source_gate` | `unica-source-gate` | pre + post | правка исходников 1С (`src/{cf,cfe}`, `tests/epf`) только через Unica; внешние `src/epf`/`src/erf` вне гейта (каркас — файлами по `epf-init`/`erf-init`, спека `external-epf-loop`): прямая запись — deny `source-edit`, bash-запись — deny `source-bash`; ворктри без инициализации — deny `worktree-uninit`; правило пересборки из `contour.json` — deny `rebuild-rule`; инфобаза занята другим деревом — deny `ib-lock`; путь-разрешение строкой allowlist'а эскалаций (действует, пока строка не убрана) — allow `escalation-granted` |
 | `doc_gate` | `docs-before-design` | pre + post | авторская мутация метаданных/кода (операции `verify_ops`) без сверки с документацией платформы — deny `docs-unverified`; сверка (`unica.docs`) ведёт флаг сессии, структурная мутация флаг сбрасывает. Критерий списка — решение агента о платформенной семантике; opaque-данные (`infobase.restore/dump/create`) вне doc-гейта: их риск — потеря данных, его несут замок ИБ и подтверждение человека |
 | `mcp_gate` | `mcp-unsafe-gate`, `stand-lock`, `visible-desktop` | pre | изменяющий вызов тест-контура в прод-контуре — deny `mcp-unsafe` (fail-closed: нечитаемый маркер контура = прод); тест-контур — allow; stand-замок базы — deny `stand-lock`; `launch_client` с эффективным `desktop != isolated` (явный аргумент > профиль > `default`, нечитаемый профиль) — deny `visible-desktop`; REST-вызовы через bash распознаются |
+| `visible_launch` | `visible-launch` | pre | прямой `1cv8`/`1cv8c` (включая `.exe`, путь, обёртки env/timeout/distrobox, `bash -c`) и `v8-runner launch` не-designer — deny `visible-launch`; `start_1c_db.sh --visible`, `ibcmd`, чтение — allow; `1cv8 DESIGNER` закрывает `no_designer` (гейт идёт после) |
 | `no_designer` | `no-designer` | pre | Конфигуратор агенту запрещён: прямой `1cv8 DESIGNER` (включая обёртки env/timeout/distrobox и `bash -c`), `v8-runner make`/`artifacts`, `unica.run {op: make}`, `launch designer` — deny `designer-launch`/`designer-make`; именованные исключения — batch-проверка `unica.check` внутри раннера и внутренние проверки станции КД; эскалаций нет |
 | `bsl_style_gate` | `bsl-style-gate` | post | чекер пака `1c-bsl-code-style`: нарушения в изменённых строках — block `bsl-style` («исправь и повтори»); фоновые нарушения вне правки — заметка (не блокируют); пред-чек плана `unica.apply` до записи — advisory; приоритет пака над стандартами и стат-анализом |
 | `bsl_module_gate` | `bsl-module-gate` | post | контракт носителя 1С-кода — block `bsl-module`; строка эскалации в allowlist'е снимает блок, пока не убрана |

@@ -44,6 +44,8 @@ export type ReasonCode =
   | 'designer-launch'
   /** make: единственный исполнитель раннера — Конфигуратор. */
   | 'designer-make'
+  /** Прямой запуск клиента 1С на видимом экране. */
+  | 'visible-launch'
 
 /** Один вызов инструмента так, как его видит гейт. */
 export interface GateCall {

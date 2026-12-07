@@ -1,0 +1,270 @@
+[
+  {
+    "id": "vl-thin-enterprise",
+    "describe": "тонкий клиент ENTERPRISE",
+    "gate": "visible-launch",
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "bash",
+          "args": {
+            "command": "1cv8c ENTERPRISE /F /tmp/ib"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "visible-launch",
+          "reasonIncludes": [
+            "visible-launch",
+            "visible-launch"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "vl-thick-no-mode",
+    "describe": "1cv8 без токена режима",
+    "gate": "visible-launch",
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "bash",
+          "args": {
+            "command": "1cv8 /F /tmp/ib"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "visible-launch",
+          "reasonIncludes": [
+            "visible-launch",
+            "visible-launch"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "vl-debug",
+    "describe": "DEBUG-клиент",
+    "gate": "visible-launch",
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "bash",
+          "args": {
+            "command": "1cv8 DEBUG /F /tmp/ib"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "visible-launch",
+          "reasonIncludes": [
+            "visible-launch",
+            "visible-launch"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "vl-abs-path",
+    "describe": "абсолютный путь к тонкому клиенту",
+    "gate": "visible-launch",
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "bash",
+          "args": {
+            "command": "/opt/1cv8/x86_64/8.3.27.1859/1cv8c ENTERPRISE /F /tmp/ib"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "visible-launch",
+          "reasonIncludes": [
+            "visible-launch",
+            "visible-launch"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "vl-env-wrapper",
+    "describe": "env-обёртка",
+    "gate": "visible-launch",
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "bash",
+          "args": {
+            "command": "env -u WAYLAND_DISPLAY GDK_BACKEND=x11 1cv8c ENTERPRISE /F /tmp/ib"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "visible-launch",
+          "reasonIncludes": [
+            "visible-launch",
+            "visible-launch"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "vl-timeout-wrapper",
+    "describe": "timeout-обёртка",
+    "gate": "visible-launch",
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "bash",
+          "args": {
+            "command": "timeout 30 1cv8 /F /tmp/ib"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "visible-launch",
+          "reasonIncludes": [
+            "visible-launch",
+            "visible-launch"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "vl-distrobox",
+    "describe": "distrobox enter",
+    "gate": "visible-launch",
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "bash",
+          "args": {
+            "command": "distrobox enter box -- 1cv8c ENTERPRISE /F /tmp/ib"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "visible-launch",
+          "reasonIncludes": [
+            "visible-launch",
+            "visible-launch"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "vl-runner-launch",
+    "describe": "v8-runner launch не-designer",
+    "gate": "visible-launch",
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "bash",
+          "args": {
+            "command": "v8-runner launch enterprise /F /tmp/ib"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "visible-launch",
+          "reasonIncludes": [
+            "visible-launch",
+            "visible-launch"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "vl-starter-visible",
+    "describe": "стартер с --visible разрешён",
+    "gate": "visible-launch",
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "bash",
+          "args": {
+            "command": "bash scripts/start_1c_db.sh . --visible"
+          }
+        },
+        "expect": {
+          "decision": "allow"
+        }
+      }
+    ]
+  },
+  {
+    "id": "vl-ibcmd",
+    "describe": "ibcmd — пакетная команда",
+    "gate": "visible-launch",
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "bash",
+          "args": {
+            "command": "ibcmd infobase --help"
+          }
+        },
+        "expect": {
+          "decision": "allow"
+        }
+      }
+    ]
+  },
+  {
+    "id": "vl-strings",
+    "describe": "чтение бинарника не запускает клиент",
+    "gate": "visible-launch",
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "bash",
+          "args": {
+            "command": "strings /opt/1cv8/1cv8 | grep 1cv8"
+          }
+        },
+        "expect": {
+          "decision": "allow"
+        }
+      }
+    ]
+  },
+  {
+    "id": "vl-runner-designer",
+    "describe": "launch designer закрывает no-designer",
+    "gate": "visible-launch",
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "bash",
+          "args": {
+            "command": "v8-runner launch designer /F /tmp/ib"
+          }
+        },
+        "expect": {
+          "decision": "allow"
+        }
+      }
+    ]
+  }
+]

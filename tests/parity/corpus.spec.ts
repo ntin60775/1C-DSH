@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url'
 
 import { describe, expect, it } from 'vitest'
 
-/** Двенадцать гейтов контура — состав спеки (решение 11) + no-designer. */
+/** Тринадцать гейтов контура — состав спеки (решение 11) + no-designer + visible-launch. */
 const GATES: readonly string[] = [
   'unica-source',
   'doc',
@@ -29,13 +29,14 @@ const GATES: readonly string[] = [
   'session-context',
   'kd-session-start',
   'no-designer',
+  'visible-launch',
 ]
 
 const VECTORS_DIR = new URL('../vectors/', import.meta.url)
 const GATES_DIR = new URL('../../src/gates/', import.meta.url)
 
 describe('покрытие корпуса векторами', () => {
-  it('каждый из 12 гейтов имеет непустой корпус', () => {
+  it('каждый из 13 гейтов имеет непустой корпус', () => {
     for (const gate of GATES) {
       const url = new URL(`${gate}.json`, VECTORS_DIR)
       const corpus = JSON.parse(readFileSync(url, 'utf8')) as unknown[]
@@ -65,7 +66,7 @@ describe('покрытие корпуса векторами', () => {
       'source-edit', 'source-bash', 'worktree-uninit', 'ib-lock',
       'docs-unverified', 'mcp-unsafe', 'stand-lock', 'visible-desktop', 'bsl-style',
       'bsl-module', 'anon-raw', 'retry-discipline',
-      'designer-launch', 'designer-make',
+      'designer-launch', 'designer-make', 'visible-launch',
     ]
     const marked = new Set(MARKERS.map((entry) => entry.code))
     for (const code of blockClasses) {

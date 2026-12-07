@@ -37,7 +37,7 @@
    новым поколением модулей. Сессии, записанные под снятым пресетом `1c`,
    переводит `scripts/migrate_preset_sessions.py` (при остановленном хосте).
 
-После установки в сессии 1С-проекта: 11 гейтов, 15 скиллов контура,
+После установки в сессии 1С-проекта: 13 гейтов, 15 скиллов контура,
 3 команды (`/1c-doctor`, `/1c-test`, `/1c-bootstrap`)
 и MCP `1c-testpilot`, `1c-db` (+ инстансы), `1c-kd`. Инструменты Unica и
 её 50 скиллов поднимает upstream-плагин в профиле DSH (docs/UNICA.md).
@@ -46,12 +46,12 @@
 
 | Путь | Что |
 |---|---|
-| `src/` | нативный плагин на TypeScript: адаптер событий (`index.ts`), контракт гейта (`contract.ts`), 11 гейтов (`gates/`), доставка (`delivery/`), раскладка (`paths.ts`), замки (`lock.ts`), состояние (`state.ts`, `session.ts`); сборка `tsc` → `lib/` |
+| `src/` | нативный плагин на TypeScript: адаптер событий (`index.ts`), контракт гейта (`contract.ts`), 13 гейтов (`gates/`), доставка (`delivery/`), раскладка (`paths.ts`), замки (`lock.ts`), состояние (`state.ts`, `session.ts`); сборка `tsc` → `lib/` |
 | `skills/` | 15 скиллов контура: `1c-contour` (карта контура, приоритеты качества), `1c-bsl-review-standards`, `1c-test-contour`, `1c-testpilot`, `1c-db-data`, `1c-ibsrv-publish`, `1c-ibcmd-delivery`, `1c-kd-rules` + `kd2-rules-build` / `kd2-exchange-pitfalls` / `kd3-rules` (правила обмена КД — [docs/KD-RULES.md](docs/KD-RULES.md)), `1c-unica-worktree` / `1c-unica-artifacts`, `1c-project-bootstrap`, `1c-project-layout` |
 | `commands/` | `/1c-doctor`, `/1c-test`, `/1c-bootstrap` |
 | `workflows/` | `1c-e2e-author` (агент пишет e2e-тест), `1c-e2e-run` (прогон pytest без модели + ЖР-сверка и приёмка-кодом) |
 | `scripts/` | `doctor.py` (проверка установки и проекта), `unica_bundle.py` (раскладка бандла Unica), `contour_paths.py` (таблица раскладок, разбор инстансов, реестр), `ib_lock.py` (замки python/bash-скриптов), `db_status.py` (сборка состояния стенда 1c-db: процессы с базой, владелец порта, лок `1Cv8.1CL`, stand-замок — зовут `start_1c_db.sh --status` и плагин `onec_db` при таймауте канала), `lint_skill_frontmatter.py`, стартеры стенда и публикация (`start_1c_db.sh`, `publish_ib.sh`, `run_e2e.sh`, `e2e_sweep.py`), `bsl_review_join.py`, `install_kd_rules.sh` + `start_kd_rules.sh` (станция `1c-kd`), `kd_register_project.py`, `unica_ping.py` |
-| `tests/` | vitest: юниты (`unit/`), паритет по векторам (`parity/`, `vectors/` — 11 гейтов, оракул без python); python-набор скриптов (`test_*.py`) |
+| `tests/` | vitest: юниты (`unit/`), паритет по векторам (`parity/`, `vectors/` — 13 гейтов, оракул без python); python-набор скриптов (`test_*.py`) |
 | `vendor/` | `kd-rules-mcp` — вендор-копия апстрима (MIT), источник станции `1c-kd`; правки запрещены, синк по [UPSTREAM.md](vendor/kd-rules-mcp/UPSTREAM.md) |
 | `templates/` | contour.json, profiles.example.yaml, db-instances.example.yaml, agents-section.md (секция AGENTS.md проекта) |
 | `docs/` | KB контура: [индекс](docs/README.md), установка, гейты, каноны текстов |

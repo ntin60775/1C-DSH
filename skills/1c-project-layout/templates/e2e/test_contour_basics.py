@@ -115,7 +115,7 @@ def _raise_channel() -> None:
     env = dict(os.environ, CONTOUR_ANON="on")
     subprocess.run(["bash", str(script), str(ROOT), "--stop"],
                    env=env, timeout=120, capture_output=True)
-    done = subprocess.run(["bash", str(script), str(ROOT), "--headless"],
+    done = subprocess.run(["bash", str(script), str(ROOT)],
                           env=env, timeout=560, capture_output=True, text=True)
     if done.returncode != 0:
         pytest.fail(f"подъём стенда не удался (exit {done.returncode}): "
