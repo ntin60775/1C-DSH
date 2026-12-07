@@ -3,7 +3,7 @@ node_type: index
 title: Спеки юнитов контура
 service: _platform
 status: active
-updated: 2026-12-05
+updated: 2026-12-07
 ---
 
 # Спеки юнитов
@@ -16,6 +16,9 @@ updated: 2026-12-05
 
 ## Открытые
 
+- [bsp-api-index.md](bsp-api-index.md) — замена зеркала ssl-skills:
+  индекс API БСП из выгрузки проекта и тонкий скилл `1c-bsp-api`;
+  пак `bsp` и мониторинг зеркала выводятся. План-гейт 07.12.
 - [tree-base-isolation.md](tree-base-isolation.md) — изоляция баз по
   деревьям: факт url с идентичностью дерева, отказ монтировать чужой прокси,
   явный `db-share`, контур `test` для локальных файловых баз. План-гейт 07.12.
