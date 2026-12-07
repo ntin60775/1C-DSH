@@ -3,7 +3,7 @@ node_type: reference
 title: Инвентаризация компонентов контура 1С на DSH
 service: _platform
 status: active
-updated: 2026-11-30
+updated: 2026-12-07
 tags: [inventory, components, dsh, preset, gates, skills, delivery]
 links:
   part_of: [README.md]

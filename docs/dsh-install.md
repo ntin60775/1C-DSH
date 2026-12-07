@@ -3,7 +3,7 @@ node_type: guide
 title: Установка контура 1С на DSH
 service: _platform
 status: active
-updated: 2026-12-04
+updated: 2026-12-07
 links:
   relates_to: [dsh-gates.md, UNICA.md, README.md]
   implemented_by: [../package.json, ../cordis.patch.yml, ../scripts/doctor.py]

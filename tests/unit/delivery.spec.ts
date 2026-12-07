@@ -2,9 +2,9 @@
  * Доставка контура: проектные входы → каталоги скиллов и MCP-записи.
  *
  * spec: issue #18 — Unica вне доставки: её MCP-инструменты и 50 скиллов
- * поднимает upstream-плагин в профиле DSH (docs/UNICA.md). Доставка несёт
- * 16 контурных скиллов, 3 команды, паки проекта и MCP
- * 1c-testpilot/1c-db/1c-kd.
+ * поднимает upstream-плагин в профиле DSH (docs/UNICA.md).
+ * spec: bsp-api-index — контурных скиллов 16 (16-й, `1c-bsp-api`);
+ * доставка несёт их, 3 команды, паки проекта и MCP 1c-testpilot/1c-db/1c-kd.
  * invariant: в доставке нет строки `mcp-unica` и корня скиллов с машины.
  * @module tests/unit/delivery.spec
  */

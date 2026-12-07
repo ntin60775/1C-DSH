@@ -13,8 +13,8 @@
         (HOME, DSH_HOME и PATH указывают во временные каталоги, живой MCP не
         поднимается — `--no-ping`); неизвестный флаг не глотается;
   invariant: вендоренный пак стиля учтён в разделе project: наличие ok,
-        отсутствие WARN с лечением, не FAIL; скилл bsp снят — проверки
-        `project.bsp-missing` нет (`check_bsp` удалён, пак выведен);
+        отсутствие WARN с лечением, не FAIL; скилл bsp проектом не
+        вендорится, кода `project.bsp-missing` нет;
   spec: tickets/dsh-contour/T12-testpilot-profile-check.md — сверка `base`
         профилей testpilot: битый — FAIL `mcp.testpilot-base` с резолвом,
         серверные и профили без base — не FAIL, нечитаемый файл — WARN;
@@ -678,8 +678,7 @@ def main() -> int:
 
 		# ── 1c. Скилл bsp выведен: кода project.bsp-missing больше нет ──
 		check("doctor не знает project.bsp-missing (пак выведен)",
-		      "project.bsp-missing" not in guard and "bsp-missing" not in guard,
-		      "остаток выведенной проверки")
+		      "bsp-missing" not in guard, "остаток выведенной проверки")
 
 		# ── 2. Фикстура «пресет-копия в патче»: свой код и своя причина ──
 		fx_preset = Fixture(Path(tmp) / "preset-copy")

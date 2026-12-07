@@ -72,7 +72,8 @@ LEGACY_PRESET = "1c"
 # Скиллов в бандле плагина Unica — 50: неполный корпус означает недопоставку.
 UNICA_SKILLS = 50
 
-# Контурные скиллы пакета: состав — доставка контура (16 скиллов Т5).
+# Контурные скиллы пакета: состав — доставка контура; 16-й, `1c-bsp-api`,
+# добавлен юнитом bsp-api-index (Т5 нёс 15).
 CONTOUR_SKILLS = {
 	"1c-bsl-review-standards", "1c-bsp-api", "1c-contour", "1c-db-data",
 	"1c-ibcmd-delivery", "1c-ibsrv-publish", "1c-kd-rules",

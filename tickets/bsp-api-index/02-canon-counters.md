@@ -86,7 +86,9 @@
 2. `pnpm test` — 24 файла, 450 тестов, все зелёные; `python3
    tests/test_doctor.py` — «все проверки прошли».
 3. `grep -rnE "скилл \`bsp\`|БСП 3\.1\.11|base-common|bsp_api\.py"` по
-   носителям — пусто, кроме строки карты потерь
+   носителям — `skills commands templates src tests docs scripts workflows
+   README.md AGENTS.md locale package.json` (исключения — `docs/plans/`,
+   архивные `ops/`-снимки) — пусто, кроме строки карты потерь
    `skills/1c-bsp-api/references/loss-map.md` (архивный перечень выведенных
    референсов; маршрута нет). Белый список `kd2-rules-build/references/bsp-versions.md`
    не понадобился — совпадений нет.
