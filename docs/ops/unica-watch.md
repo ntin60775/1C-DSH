@@ -35,8 +35,9 @@ links:
 | ntin60775/1c-onec-db | ONEC_DB_PIN | `scripts/install_testpilot.sh` |
 | egordoronchenko/kd-rules-mcp | KD_PIN | `scripts/install_kd_rules.sh` |
 
-Зеркало `1c-ssl-skills` из контура выведено (решение оператора
-07.12): пина, синка и re-vendor нет, мониторить нечего.
+Зеркало `1c-ssl-skills` из контура выведено (решение оператора 07.12) и
+не мониторится: пина в контуре нет, синка и чек-листа в этом регламенте
+тоже. Факты API БСП — индекс Unica и скилл `1c-bsp-api`.
 
 ## Пины и живая версия
 

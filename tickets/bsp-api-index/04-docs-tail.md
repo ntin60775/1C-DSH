@@ -44,3 +44,36 @@
 ## Блокеры
 
 Т1, Т3.
+## Отчёт
+
+### Что сделано
+
+- `docs/ops/continue.md`: хвост поставки пака закрыт — записано новое
+  состояние (пак выведен, факты из `unica.view` через `1c-bsp-api`, чистка
+  парка — шаг деплоя).
+- `docs/ops/park-adaptation-report.md`: помечен снимком до вывода пака,
+  `updated` поднят.
+- `AGENTS.md` (раздел «Донор и соседи»), `README.md`,
+  `docs/reference/contour-components.md`: зеркало помечено архивом с тегом
+  `v0.18.1` и путём `~/home/dev/personal/1c-ssl-skills`.
+- `docs/reference/contour-components.md`: строка `1c-bsp-api` ссылается на
+  карту потерь `skills/1c-bsp-api/references/loss-map.md`.
+- `docs/ops/unica-watch.md`: слежение за зеркалом снято — пина, синка и
+  чек-листа нет; запись объясняет, почему не мониторится.
+
+### Критерии приёмки
+
+1. `grep -n "re-vendor" docs/ops/continue.md` — пусто.
+2. `grep -rn "1c-ssl-skills" README.md AGENTS.md
+   docs/reference/contour-components.md` — только архивные записи с тегом
+   `v0.18.1` и путём.
+3. `python3 .agents/skills/kb-search/gitmark.py lint --strict` — чисто
+   (232 файла).
+4. `docs/ops/unica-watch.md` — строки источника, пина и чек-листа синка
+   зеркала нет; scheduled-задача `Проверять движения апстримов 1С-контура`
+   (`updatedAt 2026-12-07T12:28Z`) в промпте `ssl`/`bsp` не содержит.
+
+### Границы
+
+- История закрытых юнитов не переписана: правки — только в текущем
+  состоянии и пометках снимка.

@@ -129,8 +129,9 @@ python3 .agents/skills/kb-search/gitmark.py lint --strict
   в DSH-контуре не участвует. Vanessa/YAxUnit/MCP_Сервер не переносились:
   им замена — testpilot + mcp-toolkit.
 - `1c-bsl-code-style` — пак стиля, отдельный репо, вендорится в проект.
-- Зеркало `1c-ssl-skills` (БСП) — отдельный репо; минимальный diff над
-  апстримом (процедура синка — UPSTREAM.md там).
+- `1c-ssl-skills` (БСП) — архив: тег `v0.18.1`, путь
+  `~/home/dev/personal/1c-ssl-skills`; из контура выведен, факты API БСП —
+  скилл `1c-bsp-api`.
 - `vendor/kd-rules-mcp` — вендор-копия апстрима egordoronchenko/kd-rules-mcp
   (MIT, канал правил обмена КД, docs/KD-RULES.md): правки вендор-кода
   запрещены, синк и пин — UPSTREAM.md там; в проекты не маппится.
