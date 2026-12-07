@@ -193,16 +193,24 @@ export function applyDelivery(ctx: Context): void {
       customSkillDirs: [...delivery.skills],
       watch: true,
     }, services.loader)
-    for (const row of delivery.mcp) {
-      await mount(ctx, agent, '@deepseek-ai/dsh-mcp-client', { ...row.config, failOnStartupError: false }, services.loader)
-    }
+    // Строки монтируются параллельно: первая попытка каждой ждёт свой
+    // `startupTimeoutMs`, и последовательный монтаж умножал бы ожидание на их
+    // число. Отказ станции доставку не роняет — `failOnStartupError: false`.
+    await Promise.all(delivery.mcp.map(row =>
+      mount(ctx, agent, '@deepseek-ai/dsh-mcp-client', { ...row.config, failOnStartupError: false }, services.loader)))
   }
 
-  // Создание агента не ждёт MCP: ожидание — на первом шаге (pre-step),
-  // иначе недоступная станция держит старт сессии десятки секунд.
+  // Доставка завершается до объявления агента: набор тулов шага резолвится
+  // РАНЬШЕ `agent/pre-step`, поэтому огонь-и-забыть здесь отдавал первый шаг
+  // без MCP — у долгоживущей сессии тулы догоняли следующим шагом, а у
+  // субагента, который на каждое сообщение создаётся заново, не появлялись
+  // никогда (issue #27). Цена — первая попытка подключения к станции
+  // (локальный отказ мгновенный, чёрная дыра TCP — `startupTimeoutMs`).
   ctx.on('agent/created', ({ agent }) => {
-    void ensure(agent).catch(() => undefined)
-    return undefined
+    return ensure(agent).then(() => undefined).catch((error: unknown) => {
+      ctx.logger.warn(`dsh-1c-contour: доставка не завершилась: ${String(error)}`)
+      return undefined
+    })
   }, { global: true })
   // `prepend` ставит доставку раньше публикатора каталога скиллов, иначе
   // первый запрос уйдёт без контурных скиллов и MCP.

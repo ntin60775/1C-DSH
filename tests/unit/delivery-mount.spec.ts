@@ -126,6 +126,32 @@ describe('доставка контура', () => {
     }
   })
 
+  it('agent/created возвращается после монтажа: первый шаг уже с тулами', async () => {
+    // spec: issue #27 — набор тулов резолвится до agent/pre-step, поэтому
+    // доставка обязана завершиться к объявлению агента, иначе субагент
+    // (создаётся на каждое сообщение) не видит MCP никогда.
+    const tree = projectTree()
+    try {
+      const stand = harness({ cwd: tree.root })
+      await stand.emit('agent/created', { agent: stand.agent('s1', 'standard') })
+      expect(stand.mounts).toHaveLength(4)
+    } finally {
+      tree.cleanup()
+    }
+  })
+
+  it('повторное создание агента (resume) доставляет MCP заново', async () => {
+    const tree = projectTree()
+    try {
+      const stand = harness({ cwd: tree.root })
+      await stand.emit('agent/created', { agent: stand.agent('s1', 'standard') })
+      await stand.emit('agent/created', { agent: stand.agent('s1', 'standard') })
+      expect(stand.mounts).toHaveLength(8)
+    } finally {
+      tree.cleanup()
+    }
+  })
+
   it('пресет не важен: standard, ролевой и отсутствие пресета дают доставку', async () => {
     const tree = projectTree()
     try {
