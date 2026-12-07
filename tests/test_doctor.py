@@ -12,8 +12,9 @@
   invariant: `--json` печатает ровно JSON; doctor не зависит от живой машины
         (HOME, DSH_HOME и PATH указывают во временные каталоги, живой MCP не
         поднимается — `--no-ping`); неизвестный флаг не глотается;
-  invariant: вендоренные паки учтены в разделе project: стиль-движок и
-        скилл bsp — наличие ok, отсутствие WARN с лечением, не FAIL;
+  invariant: вендоренный пак стиля учтён в разделе project: наличие ok,
+        отсутствие WARN с лечением, не FAIL; скилл bsp снят — проверки
+        `project.bsp-missing` нет (`check_bsp` удалён, пак выведен);
   spec: tickets/dsh-contour/T12-testpilot-profile-check.md — сверка `base`
         профилей testpilot: битый — FAIL `mcp.testpilot-base` с резолвом,
         серверные и профили без base — не FAIL, нечитаемый файл — WARN;
@@ -286,14 +287,11 @@ def write_project(fx: Fixture, *, contour=None,
 	data = root / ".dsh/1c"
 	(data / "testpilot").mkdir(parents=True, exist_ok=True)
 	(data / "contour").write_text("test\n", encoding="utf-8")
-	# Стиль-движок, скилл bsp и платформа — заглушки: раздел project чист
-	# до проверки реестра, иначе ранние WARN перехватывают код раздела.
+	# Стиль-движок и платформа — заглушки: раздел project чист до проверки
+	# реестра, иначе ранние WARN перехватывают код раздела.
 	style = data / "skills" / "1c-bsl-code-style" / "scripts" / "bsl_style_check.py"
 	style.parent.mkdir(parents=True, exist_ok=True)
 	style.write_text("# stub\n", encoding="utf-8")
-	bsp = data / "skills" / "bsp" / "SKILL.md"
-	bsp.parent.mkdir(parents=True, exist_ok=True)
-	bsp.write_text("---\nname: bsp\n---\n", encoding="utf-8")
 	platform = root / "tools" / "1cv8"
 	platform.parent.mkdir(parents=True, exist_ok=True)
 	platform.write_text("", encoding="utf-8")
@@ -452,8 +450,8 @@ def main() -> int:
 		      data["delivery"]["status"] == "ok"
 		      and data["delivery"]["row"] == "1c-contour"
 		      and data["delivery"]["default"] == "standard", json.dumps(data["delivery"]))
-		check("--json: скиллов 15 из 15", data["skills"]["found"] == 15
-		      and data["skills"]["expected"] == 15, json.dumps(data["skills"]))
+		check("--json: скиллов 16 из 16", data["skills"]["found"] == 16
+		      and data["skills"]["expected"] == 16, json.dumps(data["skills"]))
 		check("--json: бандл Unica — манифест по yaml и 50 скиллов",
 		      data["mcp"]["unicaSkills"] == 50
 		      and any("скиллы Unica в бандле: 50" in item
@@ -678,23 +676,10 @@ def main() -> int:
 		      "import deploy_recon" not in guard and "from deploy_recon" not in guard,
 		      "импорт нашёлся")
 
-		# ── 1c. Скилл bsp: вендорен — ok; нет — WARN project.bsp-missing, exit 0 ──
-		fx_bsp = Fixture(Path(tmp) / "bsp-missing")
-		make_testpilot(fx_bsp)
-		write_install(fx_bsp, make_package(Path(tmp) / "bsp-missing" / "pkgsrc"))
-		write_project(fx_bsp)
-		write_registry(fx_bsp)
-		(fx_bsp.project / ".dsh/1c/skills/bsp/SKILL.md").unlink()
-		bsp_report = fx_bsp.report()
-		check("bsp не вендорен — WARN project.bsp-missing, exit 0",
-		      bsp_report["result"].returncode == 0
-		      and bsp_report["data"]["project"]["status"] == "warn"
-		      and bsp_report["data"]["project"]["code"] == "project.bsp-missing",
-		      json.dumps(bsp_report["data"]["project"])[:400])
-		check("bsp не вендорен — причина и лечение в человеческом выводе",
-		      "скилл bsp не вендорен" in bsp_report["result"].stdout
-		      and "1c-ssl-skills" in bsp_report["result"].stdout,
-		      bsp_report["result"].stdout[-800:])
+		# ── 1c. Скилл bsp выведен: кода project.bsp-missing больше нет ──
+		check("doctor не знает project.bsp-missing (пак выведен)",
+		      "project.bsp-missing" not in guard and "bsp-missing" not in guard,
+		      "остаток выведенной проверки")
 
 		# ── 2. Фикстура «пресет-копия в патче»: свой код и своя причина ──
 		fx_preset = Fixture(Path(tmp) / "preset-copy")

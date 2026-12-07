@@ -1,7 +1,7 @@
 /**
  * Корпус и доставка: критерии Т5 проверяются на артефактах, не на словах.
  *
- * spec: Т5 — «15 скиллов контура», «`whenToUse` во всех 15 `SKILL.md`»,
+ * spec: Т5 — «16 скиллов контура», «`whenToUse` во всех 16 `SKILL.md`»,
  * «поставка скиллов хост-плагином»; Т10 — команд три (/1c-migrate снят
  * вместе с мигратором после перевода парка). Наследие ZCode в поставляемом
  * слое охраняет отдельный инвариант-гард (tests/unit/no-legacy.spec.ts).
@@ -50,8 +50,8 @@ const SKILLS = readdirSync(join(ROOT, 'skills'), { withFileTypes: true })
   .sort()
 
 describe('скиллы контура', () => {
-  it('ровно 15 SKILL.md, name совпадает с каталогом, whenToUse есть', () => {
-    expect(SKILLS).toHaveLength(15)
+  it('ровно 16 SKILL.md, name совпадает с каталогом, whenToUse есть', () => {
+    expect(SKILLS).toHaveLength(16)
     for (const skill of SKILLS) {
       const text = readFileSync(join(ROOT, 'skills', skill, 'SKILL.md'), 'utf8')
       const fields = frontmatter(text)

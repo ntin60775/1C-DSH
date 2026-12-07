@@ -6,13 +6,13 @@
             (хост-плагин гейтов и доставки) применена, сборка `lib/` на месте;
   delivery — доставка хост-плагином поверх любого пресета: пресета-копии
             `preset-1c` в патче нет; умолчание `1c` — миграционный хвост (WARN);
-  skills  — 15 контурных скиллов и 3 команды в пакете, пользовательских
+  skills  — 16 контурных скиллов и 3 команды в пакете, пользовательских
             копий-затенений нет;
   mcp     — плагин Unica в профиле, `1c-testpilot`, `1c-db` (+ инстансы),
             `1c-kd` из проектных входов и их живость;
   layout  — раскладка проекта: канон `.dsh/1c` и промежуточная `.dsh`;
   project — `v8project.yaml`, платформа, обязательный минимум топологии,
-            `build/out`, движок стиля, скилл bsp, запись в реестре проектов;
+            `build/out`, движок стиля, запись в реестре проектов;
   state   — корень состояния контура, замки инфобаз, журнал гейтов.
 
 С `--fix` после проверок применяется механическая конвергенция проекта к
@@ -72,11 +72,12 @@ LEGACY_PRESET = "1c"
 # Скиллов в бандле плагина Unica — 50: неполный корпус означает недопоставку.
 UNICA_SKILLS = 50
 
-# Контурные скиллы пакета: состав — доставка контура (15 скиллов Т5).
+# Контурные скиллы пакета: состав — доставка контура (16 скиллов Т5).
 CONTOUR_SKILLS = {
-	"1c-bsl-review-standards", "1c-contour", "1c-db-data", "1c-ibcmd-delivery",
-	"1c-ibsrv-publish", "1c-kd-rules", "1c-project-bootstrap", "1c-project-layout",
-	"1c-test-contour", "1c-testpilot", "1c-unica-artifacts", "1c-unica-worktree",
+	"1c-bsl-review-standards", "1c-bsp-api", "1c-contour", "1c-db-data",
+	"1c-ibcmd-delivery", "1c-ibsrv-publish", "1c-kd-rules",
+	"1c-project-bootstrap", "1c-project-layout", "1c-test-contour",
+	"1c-testpilot", "1c-unica-artifacts", "1c-unica-worktree",
 	"kd2-exchange-pitfalls", "kd2-rules-build", "kd3-rules",
 }
 CONTOUR_COMMANDS = {"1c-bootstrap", "1c-doctor", "1c-test"}
@@ -411,7 +412,7 @@ def check_delivery(report: Report, dsh_home: Path, bundle: dict):
 # ── 3. skills ───────────────────────────────────────────────────────────────
 
 def check_skills(report: Report, dsh_home: Path, bundle: dict, root: Path):
-	"""15 контурных скиллов, 3 команды и затенения в пользовательских корнях."""
+	"""16 контурных скиллов, 3 команды и затенения в пользовательских корнях."""
 	if not bundle:
 		report.fail("skills", "скиллы не проверены: пакет bundle не найден",
 		            code="skills.unchecked")
@@ -1355,18 +1356,6 @@ def check_style(report: Report, root: Path) -> None:
 	            code="project.style-missing")
 
 
-def check_bsp(report: Report, root: Path) -> None:
-	"""Скилл bsp: вендоренный пак 1c-ssl-skills в раскладке проекта."""
-	hit = find_input(root, "skills/bsp/SKILL.md")
-	if hit is not None:
-		report.ok("project", f"скилл bsp: вендоренный пак 1c-ssl-skills ({hit[1]})")
-		return
-	report.warn("project", "скилл bsp не вендорен — вызовы БСП без сверки "
-	            "сигнатур (вендорь пак 1c-ssl-skills в раскладку проекта: "
-	            "install.sh --skill bsp --target .dsh/1c/skills)",
-	            code="project.bsp-missing")
-
-
 def registry_path() -> Path:
 	"""Реестр проектов: `projects.json` в корне состояния."""
 	return state_root()[0] / REGISTRY
@@ -1467,7 +1456,6 @@ def check_project(report: Report, root: Path, project: dict) -> None:
 	check_topology(report, root)
 	check_build_out(report, root)
 	check_style(report, root)
-	check_bsp(report, root)
 	check_registry(report, root)
 
 

@@ -35,7 +35,7 @@ links:
 | Гейты — события Cordis, не хуки | `src/index.ts` (адаптер), `src/contract.ts` (чистые функции) | векторы `tests/parity/`, юнит-тесты |
 | Доставка — аддитив к любому пресету, отдельного пресета нет | `src/delivery/` (`planDelivery`, `mount`), `cordis.patch.yml` | `tests/unit/delivery*.spec.ts`, doctor (раздел bundle) |
 | Скиллы — слоты DSH (`name`, `description`, `whenToUse`, `license`, `metadata`, invocation) | frontmatter `skills/`, `commands/` | `scripts/lint_skill_frontmatter.py` |
-| Проектные паки — вендоринг в `.dsh/1c/skills`, подъём доставкой | `src/delivery/config.ts` (`skillDirs`), канон `1c-project-bootstrap` | `tests/unit/delivery.spec.ts`, doctor (`project.style-missing`, `project.bsp-missing`) |
+| Проектные паки — вендоринг в `.dsh/1c/skills`, подъём доставкой | `src/delivery/config.ts` (`skillDirs`), канон `1c-project-bootstrap` | `tests/unit/delivery.spec.ts`, doctor (`project.style-missing`) |
 | Раскладка проекта — `.dsh/1c` → `.dsh`, fail-closed | `src/paths.ts` (`LAYOUT_DIRS`), `scripts/contour_paths.py` | `tests/unit/layout-t6.spec.ts`, `tests/test_contour_paths.py` |
 | Состояние — `DSH_1C_STATE_DIR` | `src/state.ts`, `src/lock.ts`, `scripts/ib_lock.py` | `tests/test_ib_lock.py`, формат замка — литералы в обоих наборах |
 | MCP — записи поднимает доставка на уровне проекта | `src/delivery/config.ts`, `src/delivery/index.ts` | `tests/unit/delivery-mount.spec.ts`, doctor (раздел mcp) |
@@ -75,14 +75,15 @@ links:
 | `preset/config.ts` | чтение проектных входов, `skillDirs`, `mcpRows`, набор `presetIds` |
 | `preset/index.ts` | доставка: резолв проекта от каталога сессии, подъём скиллов и MCP в области агента |
 
-### Скиллы (15) и команды (3)
+### Скиллы (16) и команды (3)
 
 | Скилл | Роль |
 |---|---|
 | `1c-contour` | карта контура: поверхность Unica, маршрутизация операций |
-| `1c-project-bootstrap` | подключение проекта к контуру, вендоринг паков, перевод с legacy-каналов |
+| `1c-project-bootstrap` | подключение проекта к контуру, вендоринг пака стиля, перевод с legacy-каналов |
 | `1c-project-layout` | топология каталогов проекта, шаблоны реестра и конфигов |
 | `1c-bsl-review-standards` | формальный review BSL-правки: стайл-пак и стандарты, джойн замечаний |
+| `1c-bsp-api` | API БСП по версии проекта: сигнатура, регион и `area` — из индекса Unica, версия — из выгрузки |
 | `1c-db-data` | данные базы через MCP 1c-db: запросы, метаданные, ЖР |
 | `1c-ibcmd-delivery` | поставка и сборка исходников через ibcmd |
 | `1c-ibsrv-publish` | публикация базы на Linux без Apache (ibsrv) |
@@ -142,7 +143,7 @@ Python — stdlib без зависимостей; bash — стартеры и 
 | Компонент | Куда ставится | Интерфейс контура |
 |---|---|---|
 | `1c-bsl-code-style` (пак стиля) | вендор в `.dsh/1c/skills/1c-bsl-code-style` | подъём доставкой контура; чекер гейта `bsl-style-gate` резолвится из `contour.json → style.pack`; приоритет пака над стандартами и стат-анализом; doctor `project.style-missing` |
-| `1c-ssl-skills` (скилл `bsp`, зеркало, MIT) | вендор `install.sh --skill bsp` в `.dsh/1c/skills/bsp` | подъём доставкой контура; doctor `project.bsp-missing`; канон вендоринга — `1c-project-bootstrap`; синк зеркала — его `UPSTREAM.md` |
+| `1c-ssl-skills` (архивный скилл bsp, зеркало, MIT) | выведен из контура: снимок `v0.18.1`, путь `~/home/dev/personal/1c-ssl-skills` | не вендорится и не доставляется; API БСП — индекс Unica и скилл `1c-bsp-api` |
 | Unica (внешний плагин) | бандл `@ingvarconsulting/unica` в профиле DSH: инструменты, 50 скиллов, рантайм | пин — `unica.yaml`; doctor и `unica_ping.py` сверяют манифест бандла; [UNICA.md](../UNICA.md) |
 | `1c-testpilot` (AGPL, тексты не заимствуются) | команда глобально на машину, venv | MCP-запись `1c-testpilot` доставки: абсолютный путь установки, подмена `DSH_1C_TESTPILOT`; `install_testpilot.sh`; профили — `.dsh/1c/testpilot/profiles.yaml` |
 | `1c-mcp-toolkit` (GPL, тексты не заимствуются) | станция: venv прокси на машину | MCP-запись `1c-db` (+ инстансы из `db-instances.yaml`); на Linux сервер живёт в python-прокси, клиент 1С ходит long-poll'ом; `install_1c_mcp_proxy.sh`, `start_1c_db.sh` |
@@ -229,6 +230,6 @@ Python — stdlib без зависимостей; bash — стартеры и 
 ## Проверка состава
 
 Живая сверка установки и состава — doctor: разделы `bundle`, `preset`,
-`skills` (15 контурных, 3 команды, скиллы Юники, затенения), `mcp`, `layout`,
+`skills` (16 контурных, 3 команды, скиллы Юники, затенения), `mcp`, `layout`,
 `project` (включая вендоренные паки), `state`. Процедура и контроли —
 [dsh-install.md](../dsh-install.md).

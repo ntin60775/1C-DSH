@@ -54,3 +54,54 @@
 ## Блокеры
 
 Т1.
+## Отчёт
+
+### Что сделано
+
+- Маршруты БСП переведены на `1c-bsp-api`: `1c-contour`,
+  `1c-bsl-review-standards`, `templates/agents-section.md`.
+- `1c-project-bootstrap`: раздел «Вендоренные паки (стиль и БСП)» →
+  «Вендоренный пак стиля»; вендоринг пака БСП и `bsp_api.py` убраны, doctor
+  проверяет канал Юники.
+- `src/delivery/config.ts`: комментарий про паки — только стиль.
+- `scripts/doctor.py`: `CONTOUR_SKILLS` + `1c-bsp-api` (16), `check_bsp` и
+  код `project.bsp-missing` удалены, докстринги 15 → 16.
+- `tests/unit/delivery-corpus.spec.ts` — 16; `tests/unit/delivery.spec.ts` и
+  `no-agents-packs.spec.ts` — комментарии; `tests/test_doctor.py` — счёт 16,
+  заглушка скилла bsp убрана, вместо проверки `project.bsp-missing` —
+  инвариант «кода нет».
+- Счётчики и упоминания: `docs/dsh-install.md`, `docs/UNICA.md`,
+  `commands/1c-doctor.md`, `README.md`, `docs/reference/contour-components.md`
+  (таблица скиллов, строка пака — архивная).
+
+### Критерии приёмки
+
+1. `scripts/doctor.py --json` в проекте (фикстура `tests/test_doctor.py`,
+   пакет — этот репозиторий): `skills.found == 16`,
+   `skills.expected == 16`; кода `project.bsp-missing` нет —
+   `OK  --json: скиллов 16 из 16`, `OK  doctor не знает project.bsp-missing`.
+   На живой установке профиля счёт станет 16 после мержа и обновления
+   бандла: сейчас `~/.dsh/profiles/web/node_modules/dsh-1c-contour` —
+   ссылка на основной чекаут.
+2. `pnpm test` — 24 файла, 450 тестов, все зелёные; `python3
+   tests/test_doctor.py` — «все проверки прошли».
+3. `grep -rnE "скилл \`bsp\`|БСП 3\.1\.11|base-common|bsp_api\.py"` по
+   носителям — пусто, кроме строки карты потерь
+   `skills/1c-bsp-api/references/loss-map.md` (архивный перечень выведенных
+   референсов; маршрута нет). Белый список `kd2-rules-build/references/bsp-versions.md`
+   не понадобился — совпадений нет.
+4. `pnpm typecheck` — зелёный.
+
+### Проверки dev/prod
+
+- dev: `pnpm test`, `pnpm typecheck`, весь python-набор `tests/test_*.py` —
+  зелёные (лог: 34 файла).
+- prod: не применимо — изменение поставляемого слоя, живой контур проверяется
+  доставкой после мержа; проверка `doctor` на проекте — после обновления
+  бандла.
+
+### Отклонения
+
+- Критерий 3 против карты потерь — то же расхождение, что в Т1: карта
+  обязана перечислить выведенные референсы, поэтому единственное совпадение
+  `base-common.md` живёт в `loss-map.md` и помечено как выведенный.
