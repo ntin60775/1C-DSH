@@ -10,7 +10,8 @@
  * @module tests/unit/delivery-corpus.spec
  */
 
-import { readFileSync, readdirSync, statSync } from 'node:fs'
+import { mkdtempSync, readFileSync, readdirSync, rmSync, statSync } from 'node:fs'
+import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 
@@ -122,16 +123,31 @@ describe('доставка в поставке', () => {
     expect(Object.keys(manifest.exports)).not.toContain('./preset')
   })
 
-  it('доставка реального проекта видит 3 MCP-сервера и три корня скиллов', () => {
-    const project: ContourProject = { root: ROOT, layout: 'markers', contour: {} }
-    const delivery = planDelivery(project, { root: ROOT, home: '/home/tester' })
-    expect(delivery.mcp.map((row) => row.config.serverName)).toEqual(['1c-testpilot', '1c-db', '1c-kd'])
-    expect(delivery.skills).toEqual([
-      join(ROOT, 'skills'),
-      join(ROOT, 'commands'),
-      join(ROOT, '.dsh/1c/skills'),
-    ])
-    expect(statSync(join(ROOT, 'skills')).isDirectory()).toBe(true)
-    expect(statSync(join(ROOT, 'commands')).isDirectory()).toBe(true)
+  it('доставка проекта из поставки: 3 MCP-сервера и три корня скиллов', () => {
+    // Корни скиллов — реальные каталоги поставки; проект — фикстура:
+    // чекаут в ворктри сам по себе дерево без стенда (Т3), и ожидание
+    // строк базы зависело бы от места запуска набора.
+    const root = mkdtempSync(join(tmpdir(), 'dsh-1c-corpus-'))
+    const state = mkdtempSync(join(tmpdir(), 'dsh-1c-corpus-state-'))
+    try {
+      const project: ContourProject = { root, layout: 'markers', contour: {} }
+      const delivery = planDelivery(project, {
+        root: ROOT,
+        home: '/home/tester',
+        env: { DSH_1C_STATE_DIR: state },
+      })
+      expect(delivery.db).toEqual({ kind: 'desired', url: 'http://127.0.0.1:6003/mcp' })
+      expect(delivery.mcp.map((row) => row.config.serverName)).toEqual(['1c-testpilot', '1c-db', '1c-kd'])
+      expect(delivery.skills).toEqual([
+        join(ROOT, 'skills'),
+        join(ROOT, 'commands'),
+        join(root, '.dsh/1c/skills'),
+      ])
+      expect(statSync(join(ROOT, 'skills')).isDirectory()).toBe(true)
+      expect(statSync(join(ROOT, 'commands')).isDirectory()).toBe(true)
+    } finally {
+      rmSync(root, { recursive: true, force: true })
+      rmSync(state, { recursive: true, force: true })
+    }
   })
 })

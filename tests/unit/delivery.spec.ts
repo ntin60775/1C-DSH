@@ -7,6 +7,10 @@
  * доставка несёт их, 3 команды, паки проекта и MCP 1c-testpilot/1c-db/1c-kd.
  * spec: docs/plans/tree-base-isolation.md, «Готово» 1 — факт 1c-db
  * принимается только со своим root и несвободным чужим портом (Т1).
+ * spec: docs/plans/tree-base-isolation.md, «Модель» (резолв 1–4) и
+ * «Готово» 4 — доставка монтирует только свою базу: own сильнее шаринга,
+ * share даёт url владельца, основное дерево без факта — желаемый url,
+ * ворктри без стенда/чужой порт/битый share — skip с причиной (Т3).
  * invariant: в доставке нет строки `mcp-unica` и корня скиллов с машины.
  * @module tests/unit/delivery.spec
  */
@@ -27,6 +31,7 @@ import {
   mcpRows,
   parseDbInstances,
   readProject,
+  resolveDb,
   skillDirs,
 } from '../../src/delivery/config.js'
 import { planDelivery } from '../../src/delivery/index.js'
@@ -255,9 +260,17 @@ describe('readProject и mcpRows', () => {
     }))
     const env = { DSH_1C_STATE_DIR: join(tree.root, 'state') }
     try {
-      const reading = readProject(join(tree.root, '.dsh', '1c'), (path) => readFileSync(path, 'utf8'))
+      const reading = readProject(join(tree.root, '.dsh', '1c'), (path) => {
+        try {
+          return readFileSync(path, 'utf8')
+        } catch {
+          return null
+        }
+      })
       expect(reading.problems).toEqual([])
-      const rows = mcpRows(project(tree.root), reading, { packageRoot: '/pkg', home: '/home/tester', env })
+      expect(reading.share).toEqual({ kind: 'absent' })
+      const decision = resolveDb(project(tree.root), reading, env.DSH_1C_STATE_DIR)
+      const rows = mcpRows(project(tree.root), reading, { packageRoot: '/pkg', home: '/home/tester', env }, decision)
       expect(rows.map((row) => row.config.serverName)).toEqual(['1c-testpilot', '1c-db', '1c-kd', '1c-db-base2'])
       expect(rows[0]?.config.env?.['TC1C_PROFILES_FILE']).toBe(join(tree.root, '.dsh', '1c', 'testpilot', 'profiles.yaml'))
       expect(rows[1]?.config.url).toBe('http://127.0.0.1:6101/mcp')
@@ -289,13 +302,14 @@ describe('readProject и mcpRows', () => {
         }
       })
       const env = { DSH_1C_STATE_DIR: join(tree.root, 'state') }
-      const rows = mcpRows(project(tree.root), reading, { packageRoot: '/pkg', home: '/home/tester', env })
+      const decision = resolveDb(project(tree.root), reading, env.DSH_1C_STATE_DIR)
+      const rows = mcpRows(project(tree.root), reading, { packageRoot: '/pkg', home: '/home/tester', env }, decision)
       expect(rows[0]?.config.command).toBe('/home/tester/.local/bin/1c-testpilot')
       const overridden = mcpRows(project(tree.root), reading, {
         packageRoot: '/pkg',
         home: '/home/tester',
         env: { ...env, DSH_1C_TESTPILOT: '/opt/testpilot/bin/1c-testpilot' },
-      })
+      }, decision)
       expect(overridden[0]?.config.command).toBe('/opt/testpilot/bin/1c-testpilot')
     } finally {
       tree.cleanup()
@@ -351,5 +365,421 @@ describe('раскладка и скиллы', () => {
     } finally {
       tree.cleanup()
     }
+  })
+})
+
+/**
+ * Резолв строк базы на агента: own → share → desired → skip.
+ *
+ * spec: docs/plans/tree-base-isolation.md, «Модель» (резолв 1–4),
+ * «Готово» 4: свой верифицированный факт сильнее шаринга; share даёт url
+ * владельца; основное дерево без факта — желаемый url при свободном/своём
+ * порте; ворктри без своего стенда, чужой живой порт и битый `db-share` —
+ * skip с названной причиной.
+ * invariant: битый вход не угадывается; skip называет причину, а не
+ * подставляет желаемый url.
+ * Ожидаемые значения — realpath фикстур, url из их конфигов и записи
+ * реестра, записанные тестом (не вычисленные реализацией).
+ */
+describe('resolveDb: own/share/desired/skip', () => {
+  const desired = 'http://127.0.0.1:6100/mcp'
+  const fact = 'http://127.0.0.1:6101/mcp'
+  const contour = { '1c_db': { url: desired } }
+  const fixtures: Array<{ cleanup: () => void }> = []
+  const states: Array<{ cleanup: () => void }> = []
+
+  /** 1С-проект-фикстура: маркер проекта, опционально .git-файл ворктри. */
+  function fixture(options: {
+    readonly marker?: boolean
+    readonly worktree?: boolean
+    readonly contour?: Readonly<Record<string, unknown>>
+    readonly local?: Readonly<Record<string, unknown>>
+    readonly share?: string
+  } = {}): { root: string; cleanup: () => void } {
+    const files: Record<string, string> = {}
+    if (options.marker !== false) files['v8project.yaml'] = 'workPath: src\n'
+    if (options.contour !== undefined) files['.dsh/1c/contour.json'] = JSON.stringify(options.contour)
+    if (options.local !== undefined) files['.dsh/1c/contour.local.json'] = JSON.stringify(options.local)
+    if (options.share !== undefined) files['.dsh/1c/db-share'] = options.share
+    if (options.worktree === true) files['.git'] = 'gitdir: /nonexistent\n'
+    const created = tempTree(files)
+    fixtures.push(created)
+    return created
+  }
+
+  /** Записать слой факта после создания фикстуры (root известен). */
+  function writeLocal(root: string, layer: Readonly<Record<string, unknown>>): void {
+    const dir = join(root, '.dsh', '1c')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'contour.local.json'), JSON.stringify(layer))
+  }
+
+  /** Каталог состояния с записями реестра портов. */
+  function state(records: Record<string, unknown> = {}): { path: string; cleanup: () => void } {
+    const path = mkdtempSync(join(tmpdir(), 'dsh-1c-delivery-state-'))
+    mkdirSync(join(path, 'proxies'), { recursive: true })
+    for (const [port, record] of Object.entries(records)) {
+      writeFileSync(join(path, 'proxies', `${port}.json`), JSON.stringify(record))
+    }
+    const created = { path, cleanup: () => rmSync(path, { recursive: true, force: true }) }
+    states.push(created)
+    return created
+  }
+
+  /** Запись реестра: treeKey считается тестом по sha1(realpath), не реализацией. */
+  function record(root: string, pid: number, url: string): Record<string, unknown> {
+    const real = realpathSync(root)
+    const treeKey = createHash('sha1').update(real, 'utf8').digest('hex').slice(0, 8)
+    return { root: real, treeKey, pid, url }
+  }
+
+  /** Доставка фикстуры: проект читается с диска, состояние подменено. */
+  function plan(root: string, stateDir: string) {
+    return planDelivery(project(root), {
+      root: '/pkg',
+      home: '/home/tester',
+      env: { DSH_1C_STATE_DIR: stateDir },
+    })
+  }
+
+  /** Решение-пропуск: тест читает причину и владельца без сужения union. */
+  interface SkipView {
+    readonly kind: 'skip'
+    readonly cause: string
+    readonly url: string
+    readonly port: number | null
+    readonly portOwner: string | null
+    readonly owner: string | null
+    readonly reason: string
+  }
+
+  function skipView(delivery: { readonly db: unknown }): SkipView {
+    return delivery.db as SkipView
+  }
+
+  afterEach(() => {
+    for (const item of fixtures.splice(0)) item.cleanup()
+    for (const item of states.splice(0)) item.cleanup()
+  })
+
+  it('own: свой факт и свободный порт — фактический url', () => {
+    const own = fixture({ contour })
+    writeLocal(own.root, { '1c_db': { url: fact, desired_url: desired, root: realpathSync(own.root) } })
+    const registry = state()
+    const delivery = plan(own.root, registry.path)
+    expect(delivery.db).toMatchObject({ kind: 'own', url: fact, desired })
+    expect(delivery.mcp.map((row) => row.config.serverName)).toEqual(['1c-testpilot', '1c-db', '1c-kd'])
+    expect(delivery.mcp[1]?.config.url).toBe(fact)
+  })
+
+  it('own при db-share: свой url побеждает шаринг', () => {
+    const ownerDesired = 'http://127.0.0.1:6200/mcp'
+    const owner = fixture({ contour: { '1c_db': { url: ownerDesired } } })
+    const own = fixture({ worktree: true, contour, share: `${realpathSync(owner.root)}\n` })
+    writeLocal(own.root, { '1c_db': { url: fact, desired_url: desired, root: realpathSync(own.root) } })
+    const registry = state()
+    const delivery = plan(own.root, registry.path)
+    expect(delivery.db).toMatchObject({ kind: 'own', url: fact })
+    expect(delivery.mcp[1]?.config.url).toBe(fact)
+  })
+
+  it('share: url владельца по его верифицированному факту', () => {
+    const ownerDesired = 'http://127.0.0.1:6200/mcp'
+    const ownerFact = 'http://127.0.0.1:6201/mcp'
+    const owner = fixture({ contour: { '1c_db': { url: ownerDesired } } })
+    writeLocal(owner.root, {
+      '1c_db': { url: ownerFact, desired_url: ownerDesired, root: realpathSync(owner.root) },
+    })
+    const share = fixture({ worktree: true, share: `${realpathSync(owner.root)}\n` })
+    const registry = state()
+    const delivery = plan(share.root, registry.path)
+    expect(delivery.db).toMatchObject({ kind: 'share', url: ownerFact, owner: realpathSync(owner.root) })
+    expect(delivery.mcp[1]?.config.url).toBe(ownerFact)
+  })
+
+  it('share: владелец без факта — его желаемый url', () => {
+    const ownerDesired = 'http://127.0.0.1:6200/mcp'
+    const owner = fixture({ contour: { '1c_db': { url: ownerDesired } } })
+    const share = fixture({ worktree: true, share: `${realpathSync(owner.root)}\n` })
+    const registry = state()
+    const delivery = plan(share.root, registry.path)
+    expect(delivery.db).toMatchObject({ kind: 'share', url: ownerDesired, owner: realpathSync(owner.root) })
+    expect(delivery.mcp[1]?.config.url).toBe(ownerDesired)
+  })
+
+  it('share: чужой local ворктри не мешает явному шарингу', () => {
+    const ownerFact = 'http://127.0.0.1:6201/mcp'
+    const owner = fixture({ contour: { '1c_db': { url: 'http://127.0.0.1:6200/mcp' } } })
+    writeLocal(owner.root, {
+      '1c_db': { url: ownerFact, desired_url: 'http://127.0.0.1:6200/mcp', root: realpathSync(owner.root) },
+    })
+    const foreign = fixture({})
+    const share = fixture({ worktree: true, share: `${realpathSync(owner.root)}\n` })
+    writeLocal(share.root, {
+      '1c_db': { url: fact, desired_url: desired, root: realpathSync(foreign.root) },
+    })
+    const registry = state()
+    const delivery = plan(share.root, registry.path)
+    expect(delivery.db).toMatchObject({ kind: 'share', url: ownerFact, owner: realpathSync(owner.root) })
+  })
+
+  it('share раньше port-foreign: занятый свой порт не отменяет валидный шаринг', () => {
+    const foreign = fixture({})
+    const owner = fixture({ contour: { '1c_db': { url: 'http://127.0.0.1:6200/mcp' } } })
+    const share = fixture({ worktree: true, contour, share: `${realpathSync(owner.root)}\n` })
+    const registry = state({ '6100': record(foreign.root, process.pid, desired) })
+    const delivery = plan(share.root, registry.path)
+    expect(delivery.db).toMatchObject({
+      kind: 'share',
+      url: 'http://127.0.0.1:6200/mcp',
+      owner: realpathSync(owner.root),
+    })
+    expect(delivery.mcp.map((row) => row.config.serverName)).toEqual(['1c-testpilot', '1c-db', '1c-kd'])
+  })
+
+  it('desired: основное дерево без факта и свободный порт', () => {
+    const main = fixture({ contour })
+    const registry = state()
+    const delivery = plan(main.root, registry.path)
+    expect(delivery.db).toEqual({ kind: 'desired', url: desired })
+    expect(delivery.mcp.map((row) => row.config.serverName)).toEqual(['1c-testpilot', '1c-db', '1c-kd'])
+  })
+
+  it('desired: чужой local в основном дереве не становится фактом', () => {
+    const foreign = fixture({})
+    const main = fixture({ contour })
+    writeLocal(main.root, {
+      '1c_db': { url: fact, desired_url: desired, root: realpathSync(foreign.root) },
+    })
+    const registry = state()
+    const delivery = plan(main.root, registry.path)
+    expect(delivery.db).toEqual({ kind: 'desired', url: desired })
+  })
+
+  it('desired: реестр называет это же дерево — свой порт, монтаж идёт', () => {
+    const main = fixture({ contour })
+    const registry = state({ '6100': record(main.root, process.pid, desired) })
+    const delivery = plan(main.root, registry.path)
+    expect(delivery.db).toEqual({ kind: 'desired', url: desired })
+    expect(delivery.mcp.map((row) => row.config.serverName)).toEqual(['1c-testpilot', '1c-db', '1c-kd'])
+  })
+
+  it('own: свой факт и свой порт в реестре', () => {
+    const own = fixture({ worktree: true, contour })
+    writeLocal(own.root, { '1c_db': { url: fact, desired_url: desired, root: realpathSync(own.root) } })
+    const registry = state({ '6101': record(own.root, process.pid, fact) })
+    const delivery = plan(own.root, registry.path)
+    expect(delivery.db).toMatchObject({ kind: 'own', url: fact, desired })
+  })
+
+  it('skip: ворктри без своего факта и без share', () => {
+    const own = fixture({ worktree: true, contour })
+    const registry = state()
+    const delivery = plan(own.root, registry.path)
+    const db = skipView(delivery)
+    expect(db).toMatchObject({
+      kind: 'skip',
+      cause: 'no-stand',
+      url: desired,
+      port: 6100,
+      portOwner: null,
+      owner: null,
+    })
+    expect(db.reason).toMatch(/ворктри/)
+    expect(delivery.mcp.map((row) => row.config.serverName)).toEqual(['1c-kd'])
+  })
+
+  it('skip: порт занят живым чужим деревом — строк базы нет', () => {
+    const foreign = fixture({})
+    const own = fixture({ worktree: true, contour })
+    const registry = state({ '6100': record(foreign.root, process.pid, desired) })
+    const delivery = plan(own.root, registry.path)
+    const db = skipView(delivery)
+    expect(db).toMatchObject({
+      kind: 'skip',
+      cause: 'port-foreign',
+      url: desired,
+      port: 6100,
+      portOwner: realpathSync(foreign.root),
+      owner: realpathSync(foreign.root),
+    })
+    expect(db.reason).toContain(realpathSync(foreign.root))
+    expect(delivery.mcp.map((row) => row.config.serverName)).toEqual(['1c-kd'])
+  })
+
+  it('skip: основное дерево не монтирует желаемый url чужого порта', () => {
+    const foreign = fixture({})
+    const main = fixture({ contour })
+    const registry = state({ '6100': record(foreign.root, process.pid, desired) })
+    const delivery = plan(main.root, registry.path)
+    expect(skipView(delivery)).toMatchObject({
+      kind: 'skip',
+      cause: 'port-foreign',
+      url: desired,
+      port: 6100,
+      owner: realpathSync(foreign.root),
+    })
+  })
+
+  it('skip: свой факт на порту, занятом живым чужим деревом', () => {
+    const foreign = fixture({})
+    const own = fixture({ worktree: true, contour })
+    writeLocal(own.root, { '1c_db': { url: fact, desired_url: desired, root: realpathSync(own.root) } })
+    const registry = state({ '6101': record(foreign.root, process.pid, fact) })
+    const delivery = plan(own.root, registry.path)
+    expect(skipView(delivery)).toMatchObject({
+      kind: 'skip',
+      cause: 'port-foreign',
+      url: fact,
+      port: 6101,
+      portOwner: realpathSync(foreign.root),
+      owner: realpathSync(foreign.root),
+    })
+  })
+
+  it('skip: db-share из нескольких строк', () => {
+    const owner = fixture({})
+    const other = fixture({})
+    const share = fixture({
+      worktree: true,
+      share: `${realpathSync(owner.root)}\n${realpathSync(other.root)}\n`,
+    })
+    const registry = state()
+    const delivery = plan(share.root, registry.path)
+    const db = skipView(delivery)
+    expect(db).toMatchObject({ kind: 'skip', cause: 'share-broken' })
+    expect(db.reason).toMatch(/одна строка/)
+  })
+
+  it('skip: db-share относительным путём', () => {
+    const share = fixture({ worktree: true, share: '../owner\n' })
+    const registry = state()
+    const delivery = plan(share.root, registry.path)
+    const db = skipView(delivery)
+    expect(db).toMatchObject({ kind: 'skip', cause: 'share-broken' })
+    expect(db.reason).toMatch(/абсолютная/)
+  })
+
+  it('skip: local владельца шаринга принадлежит чужому дереву', () => {
+    const foreign = fixture({})
+    const owner = fixture({ contour: { '1c_db': { url: 'http://127.0.0.1:6200/mcp' } } })
+    writeLocal(owner.root, {
+      '1c_db': {
+        url: 'http://127.0.0.1:6201/mcp',
+        desired_url: 'http://127.0.0.1:6200/mcp',
+        root: realpathSync(foreign.root),
+      },
+    })
+    const share = fixture({ worktree: true, share: `${realpathSync(owner.root)}\n` })
+    const registry = state()
+    const delivery = plan(share.root, registry.path)
+    const db = skipView(delivery)
+    expect(db).toMatchObject({
+      kind: 'skip',
+      cause: 'share-broken',
+      owner: realpathSync(foreign.root),
+    })
+    expect(db.reason).toContain(realpathSync(foreign.root))
+  })
+
+  it('skip: порт владельца шаринга занят третьим живым деревом', () => {
+    const third = fixture({})
+    const owner = fixture({ contour: { '1c_db': { url: 'http://127.0.0.1:6200/mcp' } } })
+    writeLocal(owner.root, {
+      '1c_db': {
+        url: 'http://127.0.0.1:6201/mcp',
+        desired_url: 'http://127.0.0.1:6200/mcp',
+        root: realpathSync(owner.root),
+      },
+    })
+    const share = fixture({ worktree: true, share: `${realpathSync(owner.root)}\n` })
+    const registry = state({ '6201': record(third.root, process.pid, 'http://127.0.0.1:6201/mcp') })
+    const delivery = plan(share.root, registry.path)
+    const db = skipView(delivery)
+    expect(db).toMatchObject({
+      kind: 'skip',
+      cause: 'share-broken',
+      url: 'http://127.0.0.1:6201/mcp',
+      port: 6201,
+      portOwner: realpathSync(third.root),
+      owner: realpathSync(third.root),
+    })
+    expect(db.reason).toContain('порт владельца')
+  })
+
+  it('skip: db-share на несуществующего владельца', () => {
+    const parent = fixture({})
+    const missing = join(realpathSync(parent.root), 'missing-owner')
+    const share = fixture({ worktree: true, share: `${missing}\n` })
+    const registry = state()
+    const delivery = plan(share.root, registry.path)
+    const db = skipView(delivery)
+    expect(db).toMatchObject({ kind: 'skip', cause: 'share-broken', owner: missing })
+    expect(db.reason).toMatch(/не существует/)
+    expect(delivery.mcp.map((row) => row.config.serverName)).toEqual(['1c-kd'])
+  })
+
+  it('skip: db-share на каталог, который не проект 1С', () => {
+    const owner = fixture({ marker: false })
+    const share = fixture({ worktree: true, share: `${realpathSync(owner.root)}\n` })
+    const registry = state()
+    const delivery = plan(share.root, registry.path)
+    const db = skipView(delivery)
+    expect(db).toMatchObject({ kind: 'skip', cause: 'share-broken', owner: realpathSync(owner.root) })
+    expect(db.reason).toMatch(/не проект/)
+  })
+
+  it('skip: пустой db-share', () => {
+    const share = fixture({ worktree: true, share: '' })
+    const registry = state()
+    const delivery = plan(share.root, registry.path)
+    const db = skipView(delivery)
+    expect(db).toMatchObject({ kind: 'skip', cause: 'share-broken' })
+    expect(db.reason).toMatch(/пустой/)
+  })
+
+  it('skip: db-share — каталог вместо файла (нечитаемый вход)', () => {
+    const share = fixture({ worktree: true, contour })
+    mkdirSync(join(share.root, '.dsh', '1c', 'db-share'), { recursive: true })
+    const registry = state()
+    const delivery = plan(share.root, registry.path)
+    const db = skipView(delivery)
+    expect(db).toMatchObject({ kind: 'skip', cause: 'share-broken' })
+    expect(db.reason).toMatch(/не читается/)
+  })
+
+  it('skip: db-share указывает на само дерево', () => {
+    const share = fixture({ worktree: true, contour })
+    const dir = join(share.root, '.dsh', '1c')
+    mkdirSync(dir, { recursive: true })
+    writeFileSync(join(dir, 'db-share'), `${realpathSync(share.root)}\n`)
+    const registry = state()
+    const delivery = plan(share.root, registry.path)
+    const db = skipView(delivery)
+    expect(db).toMatchObject({
+      kind: 'skip',
+      cause: 'share-broken',
+      owner: realpathSync(share.root),
+    })
+    expect(db.reason).toMatch(/само дерево/)
+  })
+
+  it('skip: foreign-факт у ворктри без share', () => {
+    const foreign = fixture({})
+    const own = fixture({ worktree: true, contour })
+    writeLocal(own.root, {
+      '1c_db': { url: fact, desired_url: desired, root: realpathSync(foreign.root) },
+    })
+    const registry = state()
+    const delivery = plan(own.root, registry.path)
+    expect(skipView(delivery)).toMatchObject({
+      kind: 'skip',
+      cause: 'foreign-local',
+      url: desired,
+      port: 6100,
+      portOwner: null,
+      owner: realpathSync(foreign.root),
+    })
+    expect(delivery.mcp.map((row) => row.config.serverName)).toEqual(['1c-kd'])
   })
 })

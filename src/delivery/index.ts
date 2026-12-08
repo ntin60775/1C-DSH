@@ -23,7 +23,6 @@
  * @module dsh-1c-contour/delivery
  */
 
-import { readFileSync } from 'node:fs'
 import { homedir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -32,12 +31,18 @@ import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
 
 import type { ContourProject } from '../contract.js'
+import { contextMessage } from '../messages.js'
 import { resolveProject } from '../paths.js'
+import { defaultStateDir } from '../state.js'
 import {
   dataDirOf,
   mcpRows,
   readProject,
+  readTextFile,
+  resolveDb,
   skillDirs,
+  standNote,
+  type DbDecision,
   type DeliveryEnv,
   type McpRow,
 } from './config.js'
@@ -65,15 +70,6 @@ export function packageRoot(): string {
   return fileURLToPath(new URL('../../', import.meta.url))
 }
 
-/** Чтение файла как текста; отсутствующий файл — `null`. */
-function readText(path: string): string | null {
-  try {
-    return readFileSync(path, 'utf8')
-  } catch {
-    return null
-  }
-}
-
 /** Доставка одному агенту: провайдер скиллов и MCP-серверы проекта. */
 export interface Delivery {
   /** Проект 1С, к которому привязана доставка. */
@@ -82,6 +78,8 @@ export interface Delivery {
   readonly skills: readonly string[]
   /** MCP-записи проекта. */
   readonly mcp: readonly McpRow[]
+  /** Решение по строкам базы: own/share/desired/skip. */
+  readonly db: DbDecision
   /** Проблемы чтения проектных входов. */
   readonly problems: readonly string[]
 }
@@ -97,14 +95,16 @@ export function planDelivery(
   options: { readonly root: string; readonly home: string; readonly env?: NodeJS.ProcessEnv },
 ): Delivery {
   const dataDir = dataDirOf(project)
-  const reading = readProject(dataDir, readText)
+  const reading = readProject(dataDir, readTextFile)
   const deliveryEnv: DeliveryEnv = options.env === undefined
     ? { packageRoot: options.root, home: options.home }
     : { packageRoot: options.root, home: options.home, env: options.env }
+  const db = resolveDb(project, reading, defaultStateDir(deliveryEnv.env), readTextFile)
   return {
     project,
     skills: skillDirs(options.root, join(dataDir, 'skills')),
-    mcp: mcpRows(project, reading, deliveryEnv),
+    mcp: mcpRows(project, reading, deliveryEnv, db),
+    db,
     problems: reading.problems,
   }
 }
@@ -187,6 +187,10 @@ export function applyDelivery(ctx: Context): void {
     delivered.add(agent)
     const delivery = planDelivery(project, { root, home: homedir(), env: process.env })
     for (const problem of delivery.problems) ctx.logger.warn(`dsh-1c-contour: ${problem}`)
+    // Одна заметка на создание агента: какой стенд пропущен или чей шарится.
+    // Доставка станции не поднимает — это делает оператор или агент вручную.
+    const note = standNote(delivery.db, project.root)
+    if (note !== null) agent.inject(contextMessage(note))
     await mount(ctx, agent, '@deepseek-ai/dsh-skill-filesystem', {
       providerName: '1c-contour',
       includeDefaultRoots: false,

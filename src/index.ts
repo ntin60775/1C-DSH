@@ -24,7 +24,6 @@
 
 import type { Context } from '@deepseek-ai/cordis'
 import type { Agent } from '@deepseek-ai/dsh-agent'
-import type { UserMessage } from '@deepseek-ai/dsh-session'
 import type { PostToolDecision, PreToolDecision, ToolExecution, ToolExecutionResult } from '@deepseek-ai/dsh-tools'
 import type {} from '@deepseek-ai/dsh-working-directory'
 
@@ -43,6 +42,7 @@ import { cleanSessionState } from './gates/session-clean.js'
 import { sessionContext } from './gates/session-context.js'
 import { evaluatePost as evaluateSourcePost, evaluatePre as evaluateSourcePre } from './gates/unica-source.js'
 import { evaluatePost as evaluateWorktreePost } from './gates/worktree-hint.js'
+import { contextMessage } from './messages.js'
 import { resolveProject } from './paths.js'
 import { observeResult, sessionStateOf } from './session.js'
 import { createGateState, defaultStateDir } from './state.js'
@@ -229,21 +229,4 @@ export function apply(ctx: Context): void {
   // Доставка контура — тем же хост-плагином: аддитив к любому пресету,
   // cwd-гейт проекта 1С (src/delivery).
   applyDelivery(ctx)
-}
-
-/**
- * Сообщение модели из заметки гейта.
- *
- * Хост ждёт `UserMessage`; идентификатор и роль добавляются здесь, потому что
- * пакет сессии не входит в поставку бандла.
- * @param text - текст заметки.
- * @returns сообщение для приклеивания к результату.
- */
-function contextMessage(text: string): UserMessage {
-  return {
-    id: `contour-${Math.random().toString(36).slice(2)}-${Date.now().toString(36)}`,
-    role: 'user',
-    content: [{ type: 'text', text }],
-    source: { kind: 'dsh-1c-contour' },
-  } as unknown as UserMessage
 }

@@ -7,14 +7,20 @@
  * upstream-плагин в профиле DSH (docs/UNICA.md).
  * Отдельного пресета контура нет; выбор пресета доставку не включает и не
  * выключает.
+ * spec: docs/plans/tree-base-isolation.md, «Готово» 4 — при skip не
+ * монтируются `1c-db*` и `1c-testpilot`, `1c-kd` и скиллы остаются; заметка
+ * через `agent.inject` называет порт/владельца и команду подъёма; при
+ * own/desired заметки нет, при share — назван владелец.
+ * invariant: заметка о стенде уходит один раз на создание агента.
  * @module tests/unit/delivery-mount.spec
  */
 
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 
 import { applyDelivery } from '../../src/delivery/index.js'
 
@@ -27,6 +33,7 @@ interface Mount {
 /** Стенд: фальшивые ctx/agent/services, настоящий applyDelivery. */
 function harness(options: { cwd: string; services?: Record<string, unknown> }) {
   const mounts: Mount[] = []
+  const injected: unknown[] = []
   const registered: unknown[] = []
   const listeners = new Map<string, ((...args: never[]) => unknown)[]>()
   const services: Record<string, unknown> = {
@@ -59,13 +66,14 @@ function harness(options: { cwd: string; services?: Record<string, unknown> }) {
   const agent = (id: string, agentPreset?: string) => ({
     id,
     session: { header: agentPreset === undefined ? {} : { agentPreset } },
+    inject: (message: unknown) => { injected.push(message) },
     ctx: {
       plugin: async (plugin: unknown, config: unknown) => {
         mounts.push({ spec: (plugin as { spec: string }).spec, config: config as Record<string, unknown> })
       },
     },
   })
-  return { mounts, registered, emit, agent, services, fireInjections }
+  return { mounts, injected, registered, emit, agent, services, fireInjections }
 }
 
 /** Дождаться асинхронной доставки, запущенной без await (событие создания). */
@@ -89,6 +97,62 @@ function bareTree(): { root: string; cleanup: () => void } {
   const root = mkdtempSync(join(tmpdir(), 'dsh-1c-bare-'))
   return { root, cleanup: () => rmSync(root, { recursive: true, force: true }) }
 }
+
+/** Тот же 1С-проект, но дерево помечено как git-ворктри: `.git` — файл. */
+function worktreeTree(): { root: string; cleanup: () => void } {
+  const tree = projectTree()
+  writeFileSync(join(tree.root, '.git'), 'gitdir: /nonexistent\n')
+  return tree
+}
+
+/** Слой факта urls: пишется после создания дерева, когда известен realpath. */
+function writeLocal(root: string, layer: Readonly<Record<string, unknown>>): void {
+  const dir = join(root, '.dsh', '1c')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'contour.local.json'), JSON.stringify(layer))
+}
+
+/** Запись реестра портов: pid — живой процесс теста, treeKey считает тест. */
+function writeProxy(port: number, root: string): void {
+  const real = realpathSync(root)
+  const treeKey = createHash('sha1').update(real, 'utf8').digest('hex').slice(0, 8)
+  mkdirSync(join(stateDir, 'proxies'), { recursive: true })
+  writeFileSync(join(stateDir, 'proxies', `${port}.json`), JSON.stringify({
+    root: real,
+    treeKey,
+    pid: process.pid,
+    url: `http://127.0.0.1:${port}/mcp`,
+  }))
+}
+
+/** Имена реально смонтированных MCP-серверов. */
+function mountNames(stand: { mounts: Mount[] }): string[] {
+  return stand.mounts
+    .filter((mount) => mount.spec === '@deepseek-ai/dsh-mcp-client')
+    .map((mount) => String(mount.config['serverName']))
+}
+
+/** Текст заметки, ушедшей в контекст сессии. */
+function messageText(message: unknown): string {
+  const content = (message as { content?: Array<{ type: string; text?: string }> }).content ?? []
+  return content.map((block) => block.text ?? '').join('\n')
+}
+
+/** Корень состояния на тест: реестр портов не зависит от машины. */
+let stateDir = ''
+let previousState: string | undefined
+
+beforeEach(() => {
+  stateDir = mkdtempSync(join(tmpdir(), 'dsh-1c-mount-state-'))
+  previousState = process.env['DSH_1C_STATE_DIR']
+  process.env['DSH_1C_STATE_DIR'] = stateDir
+})
+
+afterEach(() => {
+  if (previousState === undefined) delete process.env['DSH_1C_STATE_DIR']
+  else process.env['DSH_1C_STATE_DIR'] = previousState
+  rmSync(stateDir, { recursive: true, force: true })
+})
 
 /** Состав монтирования: провайдер скиллов и три MCP-сервера (без Unica). */
 const DELIVERY_SPECS = [
@@ -225,6 +289,128 @@ describe('доставка контура', () => {
       expect(stand.mounts).toEqual([])
     } finally {
       tree.cleanup()
+    }
+  })
+
+  it('skip: ворктри без стенда — только 1c-kd и скиллы, заметка один раз', async () => {
+    const tree = worktreeTree()
+    try {
+      const dir = join(tree.root, '.dsh', '1c')
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, 'db-instances.yaml'), 'instances:\n  base2:\n    channel: second\n')
+      const stand = harness({ cwd: tree.root })
+      const agent = stand.agent('s1', 'standard')
+      await stand.emit('agent/created', { agent })
+      await stand.emit('agent/pre-step', { agent })
+      expect(stand.mounts.map((mount) => mount.spec)).toEqual([
+        '@deepseek-ai/dsh-skill-filesystem',
+        '@deepseek-ai/dsh-mcp-client',
+      ])
+      expect(mountNames(stand)).toEqual(['1c-kd'])
+      expect(stand.injected).toHaveLength(1)
+      const note = messageText(stand.injected[0])
+      expect(note).toContain('свободен')
+      expect(note).toContain(`start_1c_db.sh ${realpathSync(tree.root)}`)
+      expect(note).toContain('оператор')
+      expect(note).toContain('доставка станции не поднимает')
+    } finally {
+      tree.cleanup()
+    }
+  })
+
+  it('skip: resume нового агента с тем же id даёт заметку снова', async () => {
+    const tree = worktreeTree()
+    try {
+      const stand = harness({ cwd: tree.root })
+      await stand.emit('agent/created', { agent: stand.agent('s1', 'standard') })
+      await stand.emit('agent/created', { agent: stand.agent('s1', 'standard') })
+      expect(stand.injected).toHaveLength(2)
+      expect(mountNames(stand)).toEqual(['1c-kd', '1c-kd'])
+    } finally {
+      tree.cleanup()
+    }
+  })
+
+  it('skip: чужой порт — заметка называет владельца и команду своего дерева', async () => {
+    const foreign = projectTree()
+    const tree = worktreeTree()
+    try {
+      writeProxy(6003, foreign.root)
+      const stand = harness({ cwd: tree.root })
+      await stand.emit('agent/created', { agent: stand.agent('s1', 'standard') })
+      expect(mountNames(stand)).toEqual(['1c-kd'])
+      expect(stand.injected).toHaveLength(1)
+      const note = messageText(stand.injected[0])
+      expect(note).toContain(realpathSync(foreign.root))
+      expect(note).toContain('занят')
+      expect(note).toContain(`start_1c_db.sh ${realpathSync(tree.root)}`)
+    } finally {
+      tree.cleanup()
+      foreign.cleanup()
+    }
+  })
+
+  it('own: заметки о стенде нет', async () => {
+    const tree = projectTree()
+    try {
+      writeLocal(tree.root, {
+        '1c_db': {
+          url: 'http://127.0.0.1:6101/mcp',
+          desired_url: 'http://127.0.0.1:6003/mcp',
+          root: realpathSync(tree.root),
+        },
+      })
+      const stand = harness({ cwd: tree.root })
+      await stand.emit('agent/created', { agent: stand.agent('s1', 'standard') })
+      expect(mountNames(stand)).toEqual(['1c-testpilot', '1c-db', '1c-kd'])
+      expect(stand.injected).toEqual([])
+    } finally {
+      tree.cleanup()
+    }
+  })
+
+  it('desired: заметки о стенде нет', async () => {
+    const tree = projectTree()
+    try {
+      const stand = harness({ cwd: tree.root })
+      await stand.emit('agent/created', { agent: stand.agent('s1', 'standard') })
+      expect(mountNames(stand)).toEqual(['1c-testpilot', '1c-db', '1c-kd'])
+      expect(stand.injected).toEqual([])
+    } finally {
+      tree.cleanup()
+    }
+  })
+
+  it('share: монтирует url владельца, заметка называет его', async () => {
+    const owner = projectTree()
+    const tree = worktreeTree()
+    try {
+      writeLocal(owner.root, {
+        '1c_db': {
+          url: 'http://127.0.0.1:6201/mcp',
+          desired_url: 'http://127.0.0.1:6003/mcp',
+          root: realpathSync(owner.root),
+        },
+      })
+      const dir = join(tree.root, '.dsh', '1c')
+      mkdirSync(dir, { recursive: true })
+      writeFileSync(join(dir, 'db-share'), `${realpathSync(owner.root)}\n`)
+      const stand = harness({ cwd: tree.root })
+      await stand.emit('agent/created', { agent: stand.agent('s1', 'standard') })
+      expect(mountNames(stand)).toEqual(['1c-testpilot', '1c-db', '1c-kd'])
+      const db = stand.mounts.find((mount) => mount.config['serverName'] === '1c-db')
+      expect(db?.config['url']).toBe('http://127.0.0.1:6201/mcp')
+      expect(stand.injected).toHaveLength(1)
+      const note = messageText(stand.injected[0])
+      expect(note).toContain(realpathSync(owner.root))
+      expect(note).toMatch(/шаринг/)
+      // spec: docs/plans/tree-base-isolation.md, «Модель» п. 2 — свой
+      // поднятый стенд выводит дерево из шаринга со следующей сессии.
+      expect(note).toContain('из шаринга со следующей сессии')
+      expect(note).toContain(`start_1c_db.sh ${realpathSync(tree.root)}`)
+    } finally {
+      tree.cleanup()
+      owner.cleanup()
     }
   })
 })
