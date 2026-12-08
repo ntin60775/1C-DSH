@@ -6,25 +6,38 @@
 # Использование:
 #   init_worktree.sh /path/to/worktree
 #   init_worktree.sh /path/to/worktree --empty-ib     # файловая база: не копировать, создать пустую
-#   init_worktree.sh /path/to/worktree --test-contour # пометить дерево тестовым (.dsh/1c/contour):
-#                                                     # изменяющие инструменты тест-контура не блокируются
+#   init_worktree.sh /path/to/worktree --share-base <корень>
+#                                                     # .dsh/1c/db-share: общая база владельца (realpath)
+#   --test-contour принимается и игнорируется: маркер ставится автоматически
+#   по типу базы (флаг упразднён).
 #
 # Что делает:
-#   1. Копирует v8project.local.yaml (креды ИБ, путь к платформе)
+#   1. Копирует v8project.local.yaml (креды ИБ, путь к платформе), нормализуя
+#      абсолютный File= под основным деревом в относительный (база ворктри —
+#      своя копия); путь вне основного дерева — отказ
+#   1б. Копирует машино-локальные входы (профили testpilot, инстансы) с той же
+#      нормализацией base профилей; contour.local.json не копируется — факт
+#      url у каждого дерева свой
 #   2. Копирует build/tools/ (артефакты инструментов v8-runner)
 #   3. Разбирается с базой (см. «База» ниже)
 #   4. Копирует build/hash-storages/ — только если состояние базы совпадает
 #      с основным деревом (иначе инкрементальное состояние невалидно)
 #   5. Legacy Vanessa-артефакты (tools/VAParams.*) — копирует, если есть,
 #      с предупреждением: старый тест-стек выведен из контура
-#   6. Проверяет результат
+#   6. Маркер контура: test — только для локальной файловой базы внутри
+#      дерева; Srvr=/внешняя файловая база остаются prod без маркера
+#   7. --share-base: пишет .dsh/1c/db-share строкой realpath(корень) и
+#      предупреждает, если файл не покрыт git-ignore
+#   8. Проверяет результат
 #
 # НЕ делает (в отличие от канона omp): не ставит плагины — контур живёт в
 # пакете DSH на машине ($DSH_1C_ROOT), проектные данные попадают в ворктри
-# checkout'ом; машино-локальные входы копируются шагом 1б, проверка — шаг 6.
+# checkout'ом; машино-локальные входы копируются шагом 1б, проверка — шаг 8.
 #
 # База:
 #   File=<относительный путь> — у каждого дерева своя файловая база.
+#   File=<абсолютный под основным деревом> — при init переписывается в
+#       относительный: база ворктри — своя копия.
 #       Нет базы: без флага — копия из основного дерева (долго и много места),
 #       с --empty-ib — пустая база (годится для сборки из исходников).
 #   Srvr=<сервер>;Ref=<база> — база ОДНА на все деревья: изоляции нет и быть
@@ -37,24 +50,35 @@ set -euo pipefail
 
 EMPTY_IB=0
 TEST_CONTOUR=0
+SHARE_BASE=""
+SHARE_GIVEN=0
 ARGS=()
-for arg in "$@"; do
-	case "$arg" in
-	--empty-ib) EMPTY_IB=1 ;;
-	--test-contour) TEST_CONTOUR=1 ;;
-	*) ARGS+=("$arg") ;;
+while [[ $# -gt 0 ]]; do
+	case "$1" in
+	--empty-ib) EMPTY_IB=1; shift ;;
+	--test-contour) TEST_CONTOUR=1; shift ;;
+	--share-base)
+		if [[ $# -lt 2 ]]; then
+			echo "✗ --share-base: нужен путь к корню дерева-владельца" >&2
+			exit 2
+		fi
+		SHARE_GIVEN=1
+		SHARE_BASE="$2"; shift 2 ;;
+	--share-base=*) SHARE_GIVEN=1; SHARE_BASE="${1#*=}"; shift ;;
+	*) ARGS+=("$1"); shift ;;
 	esac
 done
+if [[ $SHARE_GIVEN -eq 1 && -z "$SHARE_BASE" ]]; then
+	echo "✗ --share-base: нужен непустой путь к корню дерева-владельца" >&2
+	exit 2
+fi
 WORKTREE="${ARGS[0]:-.}"
 WORKTREE="$(cd "$WORKTREE" && pwd)"
+SELF_DIR="$(cd "$(dirname "$(readlink -f "${BASH_SOURCE[0]}")")" && pwd)"
 
-# Признак контура для гейта mcp: в тестовом дереве изменяющие инструменты
-# 1c-testpilot/1c-db не блокируются, в проде — да. Без признака дерево
-# считается прод-контуром (fail-closed).
+# Флаг упразднён: маркер контура выводится из типа базы (решение оператора 1).
 if [[ $TEST_CONTOUR -eq 1 ]]; then
-	mkdir -p "$WORKTREE/.dsh/1c"
-	printf 'test\n' >"$WORKTREE/.dsh/1c/contour"
-	echo "• контур помечен тестовым: .dsh/1c/contour (изменяющие вызовы тест-контура свободны)"
+	echo "• --test-contour упразднён: маркер ставится автоматически по типу базы"
 fi
 
 GIT_COMMON_DIR="$(git -C "$WORKTREE" rev-parse --git-common-dir 2>/dev/null || true)"
@@ -70,24 +94,149 @@ if [[ "$MAIN_TREE" == "$WORKTREE" ]]; then
 	exit 2
 fi
 
+# Владелец шаринга — проект 1С: маркеры те же, что у остальных скриптов
+# контура (publish_ib/run_e2e): v8project.yaml либо каталог .dsh/1c.
+SHARE_REAL=""
+if [[ -n "$SHARE_BASE" ]]; then
+	SHARE_REAL="$(python3 -c 'import os, sys; print(os.path.realpath(sys.argv[1]))' "$SHARE_BASE")"
+	if [[ ! -d "$SHARE_REAL" || ( ! -f "$SHARE_REAL/v8project.yaml" \
+			&& ! -d "$SHARE_REAL/.dsh/1c" ) ]]; then
+		echo "✗ --share-base: $SHARE_REAL — не проект 1С (нет v8project.yaml и .dsh/1c/)" >&2
+		exit 2
+	fi
+fi
+
 echo "Основное дерево: $MAIN_TREE"
 echo "Ворктри:         $WORKTREE"
 echo ""
 
 ERRORS=0
 
+# Нормализация абсолютного пути базы в скопированном машино-локальном входе:
+# путь под основным деревом переписывается в путь копии ворктри (база —
+# своя), путь вне основного дерева нормализовать некуда — отказ rc 2.
+normalize_copy() { # $1 — вид (v8project|profiles), $2 — файл
+	python3 - "$SELF_DIR" "$1" "$2" "$MAIN_TREE" "$WORKTREE" <<'PY'
+import os, re, sys, tempfile
+
+module_dir, kind, path, main_tree, worktree = sys.argv[1:6]
+sys.path.insert(0, module_dir)
+import contour_paths as cp
+
+main_root = os.path.realpath(main_tree)
+tree_root = os.path.realpath(worktree)
+
+
+def under(target, root):
+    return target == root or target.startswith(root + os.sep)
+
+
+def rebase(absolute, key):
+    """Абсолютный путь базы → путь в копии ворктри (от корня)."""
+    resolved = os.path.realpath(absolute)
+    if under(resolved, tree_root):
+        return os.path.relpath(resolved, tree_root)
+    if under(resolved, main_root):
+        return os.path.relpath(resolved, main_root)
+    print(f"✗ {path}: {key}: абсолютный путь вне основного дерева: {resolved} — "
+          "нормализовать нельзя (база ворктри — своя копия)", file=sys.stderr)
+    raise SystemExit(2)
+
+
+text = open(path, encoding="utf-8").read()
+lines = text.splitlines(keepends=True)
+changed = False
+if kind == "v8project":
+    top, in_origin = None, False
+    for index, line in enumerate(lines):
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
+        if line[:1] not in (" ", "\t"):
+            top = line.split(":", 1)[0].strip()
+            in_origin = False
+            continue
+        stripped = line.strip()
+        if top == "infobases" and stripped.rstrip(":").strip() == "origin":
+            in_origin = True
+            continue
+        match = re.match(r"^connection\s*:\s*(.+?)\s*$", stripped)
+        if not match or not (top == "infobase"
+                             or (top == "infobases" and in_origin)):
+            continue
+        value = cp._yaml_scalar(match.group(1))
+        if not value.lower().startswith("file="):
+            continue
+        rest = value[len("file="):]
+        path_quote = ""
+        if rest[:1] in ("'", '"'):
+            path_quote = rest[0]
+            end = rest.find(path_quote, 1)
+            absolute = rest[1:end] if end >= 0 else rest[1:]
+            tail = rest[end + 1:] if end >= 0 else ""
+        else:
+            absolute, _, tail = rest.partition(";")
+        if not os.path.isabs(absolute):
+            continue
+        key = "infobase.connection" if top == "infobase" \
+            else "infobases.origin.connection"
+        relative = rebase(absolute, key)
+        new_value = "File=" + path_quote + relative + path_quote + tail
+        lines[index] = line.replace(value, new_value, 1)
+        changed = True
+        print(f"• {os.path.basename(path)}: {key}: {absolute} → {relative}")
+elif kind == "profiles":
+    for entry in cp.parse_profiles(text):
+        if entry["server"] or entry["_base_line"] is None \
+                or not os.path.isabs(entry["base"]):
+            continue
+        key = f"profiles.{entry['name']}.base"
+        relative = rebase(entry["base"], key)
+        target = os.path.join(tree_root, relative)
+        base_dir = os.path.dirname(os.path.abspath(path))
+        new_base = os.path.relpath(target, base_dir)
+        index = entry["_base_line"] - 1
+        line = lines[index]
+        if entry["base"] not in line:
+            print(f"✗ {path}: {key}: значения нет в строке "
+                  f"{entry['_base_line']}", file=sys.stderr)
+            raise SystemExit(2)
+        lines[index] = line.replace(entry["base"], new_base, 1)
+        changed = True
+        print(f"• {os.path.basename(path)}: {key}: {entry['base']} → {new_base}")
+if changed:
+    directory = os.path.dirname(os.path.abspath(path))
+    descriptor, temporary = tempfile.mkstemp(
+        dir=directory, prefix=os.path.basename(path) + ".", suffix=".tmp")
+    try:
+        with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+            handle.write("".join(lines))
+        os.chmod(temporary, os.stat(path).st_mode)
+        os.replace(temporary, path)
+    except BaseException:
+        try:
+            os.unlink(temporary)
+        except OSError:
+            pass
+        raise
+PY
+}
+
 # ── строка подключения к базе: локальный оверлей перекрывает основной файл.
 # Формы: 0.12 `infobase.connection` и 0.13 `infobases.origin.connection`.
 resolve_connection() {
-	python3 - "$1" <<'PY'
-import re, sys, pathlib
-tree = pathlib.Path(sys.argv[1])
+	python3 - "$SELF_DIR" "$1" <<'PY'
+import pathlib, re, sys
+sys.path.insert(0, sys.argv[1])
+import contour_paths
+tree = pathlib.Path(sys.argv[2])
 def read(name):
     f = tree / name
     if not f.exists():
         return None
     top, in_origin = None, False
     for line in f.read_text(encoding="utf-8").splitlines():
+        if not line.strip() or line.lstrip().startswith("#"):
+            continue
         if re.match(r"^\S", line):
             top = line.split(":", 1)[0].strip()
             in_origin = False
@@ -98,7 +247,7 @@ def read(name):
             continue
         m = re.match(r"^connection\s*:\s*(.+?)\s*$", stripped)
         if m and (top == "infobase" or (top == "infobases" and in_origin)):
-            return m.group(1).strip().strip("'\"")
+            return contour_paths._yaml_scalar(m.group(1))
     return None
 print(read("v8project.local.yaml") or read("v8project.yaml") or "")
 PY
@@ -107,18 +256,23 @@ PY
 # 1. v8project.local.yaml
 if [[ -f "$MAIN_TREE/v8project.local.yaml" ]]; then
 	cp -p "$MAIN_TREE/v8project.local.yaml" "$WORKTREE/v8project.local.yaml"
+	normalize_copy v8project "$WORKTREE/v8project.local.yaml"
 	echo "✓ v8project.local.yaml"
 else
 	echo "✗ нет $MAIN_TREE/v8project.local.yaml — креды и платформа не перенесены" >&2
 	ERRORS=$((ERRORS + 1))
 fi
 
-# 1б. Машино-локальные входы контура: креды профилей, drift порта, инстансы.
-# В git они не живут (gitignore), checkout'ом в ворктри не попадают.
-for f in .dsh/1c/contour.local.json .dsh/1c/testpilot/profiles.yaml .dsh/1c/db-instances.yaml; do
+# 1б. Машино-локальные входы контура: креды профилей, инстансы. В git они
+# не живут (gitignore), checkout'ом в ворктри не попадают. contour.local.json
+# не копируется: это чужой факт url, у дерева он появляется своим стендом.
+for f in .dsh/1c/testpilot/profiles.yaml .dsh/1c/db-instances.yaml; do
 	if [[ -f "$MAIN_TREE/$f" && ! -f "$WORKTREE/$f" ]]; then
 		mkdir -p "$(dirname "$WORKTREE/$f")"
 		cp -p "$MAIN_TREE/$f" "$WORKTREE/$f"
+		if [[ "$f" == .dsh/1c/testpilot/profiles.yaml ]]; then
+			normalize_copy profiles "$WORKTREE/$f"
+		fi
 		echo "✓ $f (машино-локальный)"
 	fi
 done
@@ -163,13 +317,38 @@ fi
 
 # 4. База
 CONNECTION="$(resolve_connection "$WORKTREE")"
+CONNECTION_LC="${CONNECTION,,}"
 COPY_HASHES=1
+
+# Локальность базы решает одна функция contour_paths (её же использует
+# правило контура в Т4); в bash второй копии правила нет.
+CONTOUR_LOCAL=0
+if [[ -n "$CONNECTION" ]] && python3 - "$SELF_DIR" "$CONNECTION" "$WORKTREE" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import contour_paths
+raise SystemExit(0 if contour_paths.connection_is_local_file(
+    sys.argv[2], sys.argv[3]) else 1)
+PY
+then
+	CONTOUR_LOCAL=1
+fi
 echo ""
+if [[ $CONTOUR_LOCAL -eq 1 ]]; then
+	echo "• контур: test (локальная файловая база внутри дерева)"
+elif [[ -z "$CONNECTION" ]]; then
+	echo "• контур: prod (база не объявлена)"
+elif [[ "$CONNECTION_LC" == srvr=* ]]; then
+	echo "• контур: prod (серверная база)"
+else
+	echo "• контур: prod (внешняя файловая база)"
+fi
+
 if [[ -z "$CONNECTION" ]]; then
 	echo "⚠ база не объявлена ни в v8project.yaml, ни в оверлее"
 	COPY_HASHES=0
-elif [[ "$CONNECTION" == File=* ]]; then
-	REL="${CONNECTION#File=}"
+elif [[ "$CONNECTION_LC" == file=* ]]; then
+	REL="${CONNECTION:5}"
 	IB="$WORKTREE/$REL"
 	MAIN_IB="$MAIN_TREE/$REL"
 	if [[ -d "$IB" ]]; then
@@ -255,10 +434,40 @@ if [[ $MISSING -gt 0 || $ERRORS -gt 0 ]]; then
 	exit 1
 fi
 
+# Маркер ставится после успешной проверки: test — только своя файловая база
+# внутри дерева, иначе контур остаётся prod (fail-closed).
+if [[ $CONTOUR_LOCAL -eq 1 ]]; then
+	mkdir -p "$WORKTREE/.dsh/1c"
+	MARKER="$WORKTREE/.dsh/1c/contour"
+	if [[ -f "$MARKER" ]]; then
+		MARKER_VALUE="$(head -n 1 "$MARKER")"
+		echo "• маркер уже стоит: ${MARKER_VALUE:-<пусто>}, не трогаю"
+	else
+		printf 'test\n' >"$MARKER"
+		echo "✓ .dsh/1c/contour = test"
+	fi
+fi
+
+# Шаринг базы: одна строка realpath(корень владельца), запись атомарна.
+if [[ -n "$SHARE_REAL" ]]; then
+	mkdir -p "$WORKTREE/.dsh/1c"
+	SHARE_TMP="$WORKTREE/.dsh/1c/db-share.tmp.$$"
+	printf '%s\n' "$SHARE_REAL" >"$SHARE_TMP"
+	mv -f "$SHARE_TMP" "$WORKTREE/.dsh/1c/db-share"
+	echo "✓ .dsh/1c/db-share: $SHARE_REAL"
+	IGNORE_RC=0
+	git -C "$WORKTREE" check-ignore -q .dsh/1c/db-share || IGNORE_RC=$?
+	if [[ $IGNORE_RC -eq 1 ]]; then
+		echo "⚠ .dsh/1c/db-share не покрыт git-ignore — добавь строку в .gitignore: .dsh/1c/db-share" >&2
+	elif [[ $IGNORE_RC -ne 0 ]]; then
+		echo "⚠ git check-ignore .dsh/1c/db-share: rc $IGNORE_RC — игнор не проверен" >&2
+	fi
+fi
+
 echo ""
 echo "Воркспейс готов. Проверь: unica.project.status { \"cwd\": \"$WORKTREE\" }"
 echo "Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов"
 echo "проекта. Проверь установку: python3 \"\$DSH_1C_ROOT/scripts/doctor.py\" \"$WORKTREE\""
-if [[ "$CONNECTION" == Srvr=* ]]; then
+if [[ "$CONNECTION_LC" == srvr=* ]]; then
 	echo "База общая: перед операциями убедись, что в основном дереве никто не грузит."
 fi

@@ -233,6 +233,38 @@ def _url_port(url):
 	return {"http": 80, "https": 443}.get(split.scheme)
 
 
+def connection_is_local_file(connection, root) -> bool:
+	"""Файловая база внутри дерева: `File=` под корнем.
+
+	Единственное правило локальности базы: относительный `File=` от корня
+	или абсолютный под корнем — своя база дерева (`test`); `Srvr=` и
+	файловая вне дерева — не локальные (`prod`, fail-closed). На нём стоит
+	автомаркер `init_worktree.sh` и полное правило контура (Т4).
+	"""
+	text = (connection or "").strip()
+	if not text.lower().startswith("file="):
+		return False
+	rest = text[len("file="):]
+	if rest[:1] in ("'", '"'):
+		quote = rest[:1]
+		end = rest.find(quote, 1)
+		path = rest[1:end] if end >= 0 else rest[1:]
+	else:
+		path = rest.split(";", 1)[0]
+	path = path.strip()
+	if not path:
+		return False
+	base = Path(root).resolve()
+	target = Path(path).expanduser()
+	if not target.is_absolute():
+		target = base / target
+	try:
+		target.resolve().relative_to(base)
+	except (OSError, RuntimeError, ValueError):
+		return False
+	return True
+
+
 def actual_db_url(contour, local, root, state_dir=None):
 	"""Верифицированный адрес 1c-db: типизированный исход (Т1).
 
@@ -371,13 +403,16 @@ def parse_profiles(text: str) -> list:
 	"""Профили testpilot из profiles.yaml (минимальный YAML, stdlib).
 
 	Формат: `profiles:` → имя профиля → `base`/`server`/`desktop`.
-	Возвращает {name, base, server, desktop} в порядке объявления; значение
-	desktop пустое, когда ключа нет (дефолт testpilot — `default`).
+	Возвращает {name, base, server, desktop, _base_line} в порядке
+	объявления; desktop пустое, когда ключа нет (дефолт testpilot —
+	`default`), `_base_line` — номер строки base (1-based) для правки
+	файла на месте (None — ключа нет). Скаляр читается `_yaml_scalar`:
+	кавычки и inline-комментарий вне кавычек снимаются.
 	"""
 	entries, in_profiles, current = [], False, None
-	for raw in text.splitlines():
-		line = re.split(r"\s+#", raw, maxsplit=1)[0].rstrip()
-		if not line.strip():
+	for number, raw in enumerate(text.splitlines(), 1):
+		line = raw.rstrip()
+		if not line.strip() or line.lstrip().startswith("#"):
 			continue
 		indent = len(line) - len(line.lstrip(" "))
 		key, sep, value = line.strip().partition(":")
@@ -392,12 +427,13 @@ def parse_profiles(text: str) -> list:
 			continue
 		if indent == 2:
 			current = {"name": _yaml_scalar(key), "base": "",
-			           "server": False, "desktop": ""}
+			           "server": False, "desktop": "", "_base_line": None}
 			entries.append(current)
 		elif indent == 4 and current is not None:
 			field = key.strip()
 			if field == "base":
 				current["base"] = value
+				current["_base_line"] = number
 			elif field == "server":
 				current["server"] = value.lower() in ("true", "yes", "on", "1")
 			elif field == "desktop":
