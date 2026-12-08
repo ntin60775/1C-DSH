@@ -9,8 +9,10 @@ spec: docs/plans/dsh-contour.md, «Готово» 9 (Т10) — раскладк�
 
 Запуск: python3 tests/test_contour_paths.py
 """
+import hashlib
 import json
 import os
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -124,19 +126,82 @@ def main() -> int:
 		check("channel_url: & к url с query",
 		      cp.channel_url("http://h/mcp?x=1", "ch") == "http://h/mcp?x=1&channel=ch", "")
 
-		# ── actual_db_url: drift локального слоя ──
-		contour = {"1c_db": {"url": "http://127.0.0.1:6003/mcp"}}
-		check("actual_db_url: умолчание без contour",
-		      cp.actual_db_url({}, {}) == cp.DEFAULT_DB_URL, "")
-		check("actual_db_url: url из contour",
-		      cp.actual_db_url(contour, {}) == "http://127.0.0.1:6003/mcp", "")
-		local = {"1c_db": {"url": "http://127.0.0.1:6004/mcp",
-		                   "desired_url": "http://127.0.0.1:6003/mcp"}}
-		check("actual_db_url: drift применён, пока desired совпадает",
-		      cp.actual_db_url(contour, local) == "http://127.0.0.1:6004/mcp", "")
-		local["1c_db"]["desired_url"] = "http://other/mcp"
-		check("actual_db_url: смена желаемого снимает drift",
-		      cp.actual_db_url(contour, local) == "http://127.0.0.1:6003/mcp", "")
+		# ── идентичность дерева и верификация факта (Т1) ──
+		# spec: docs/plans/tree-base-isolation.md, «Готово» 1 — own/foreign/
+		# no-fact/port-foreign; treeKey = sha1(realpath корня) первые 8.
+		tree = root / "tree"
+		tree.mkdir()
+		other = root / "other"
+		other.mkdir()
+		key = hashlib.sha1(str(tree.resolve()).encode("utf-8")).hexdigest()[:8]
+		check("tree_key: sha1(realpath корня), первые 8",
+		      cp.tree_key(tree) == key, f"{cp.tree_key(tree)!r} != {key!r}")
+
+		desired = "http://127.0.0.1:6100/mcp"
+		fact = "http://127.0.0.1:6101/mcp"
+		contour = {"1c_db": {"url": desired}}
+		state = root / "state"
+		own_local = {"1c_db": {"url": fact, "desired_url": desired,
+		                       "root": str(tree.resolve())}}
+		check("actual_db_url: own — свой root, фактический url",
+		      cp.actual_db_url(contour, own_local, tree, state_dir=state)
+		      == {"kind": "own", "url": fact, "desired": desired},
+		      str(cp.actual_db_url(contour, own_local, tree, state_dir=state)))
+		foreign_local = {"1c_db": {"url": fact, "desired_url": desired,
+		                           "root": str(other.resolve())}}
+		check("actual_db_url: foreign — чужой root недействителен",
+		      cp.actual_db_url(contour, foreign_local, tree, state_dir=state)
+		      == {"kind": "foreign", "owner": str(other.resolve()),
+		          "desired": desired},
+		      str(cp.actual_db_url(contour, foreign_local, tree, state_dir=state)))
+		check("actual_db_url: no-fact — local нет",
+		      cp.actual_db_url(contour, None, tree, state_dir=state)
+		      == {"kind": "no-fact", "desired": desired}, "")
+		check("actual_db_url: no-fact — local без root",
+		      cp.actual_db_url(contour, {"1c_db": {"url": fact,
+		                                           "desired_url": desired}},
+		                       tree, state_dir=state)
+		      == {"kind": "no-fact", "desired": desired}, "")
+		stale = {"1c_db": {"url": fact, "desired_url": "http://127.0.0.1:6200/mcp",
+		                   "root": str(tree.resolve())}}
+		check("actual_db_url: смена желаемого снимает факт (no-fact)",
+		      cp.actual_db_url(contour, stale, tree, state_dir=state)
+		      == {"kind": "no-fact", "desired": desired}, "")
+
+		proxies = state / "proxies"
+		proxies.mkdir(parents=True)
+
+		def write_owner(port, owner_root, pid):
+			record = {"root": str(owner_root.resolve()),
+			          "treeKey": hashlib.sha1(
+			              str(owner_root.resolve()).encode("utf-8")).hexdigest()[:8],
+			          "pid": pid, "url": fact}
+			(proxies / f"{port}.json").write_text(json.dumps(record),
+			                                      encoding="utf-8")
+
+		write_owner(6101, other, os.getpid())
+		check("actual_db_url: port-foreign — порт факта держит живое чужое дерево",
+		      cp.actual_db_url(contour, own_local, tree, state_dir=state)
+		      == {"kind": "port-foreign", "owner": str(other.resolve()),
+		          "desired": desired},
+		      str(cp.actual_db_url(contour, own_local, tree, state_dir=state)))
+		write_owner(6100, other, os.getpid())
+		check("actual_db_url: port-foreign — желаемый порт занят чужим деревом",
+		      cp.actual_db_url(contour, None, tree, state_dir=state)
+		      == {"kind": "port-foreign", "owner": str(other.resolve()),
+		          "desired": desired}, "")
+		write_owner(80, other, os.getpid())
+		check("actual_db_url: неявный порт url — эффективный 80",
+		      cp.actual_db_url({"1c_db": {"url": "http://127.0.0.1/mcp"}},
+		                       None, tree, state_dir=state)
+		      == {"kind": "port-foreign", "owner": str(other.resolve()),
+		          "desired": "http://127.0.0.1/mcp"}, "")
+		dead = int(subprocess.run(["sh", "-c", "echo $$"], capture_output=True,
+		                          text=True).stdout)
+		write_owner(6101, other, dead)
+		check("actual_db_url: запись с мёртвым pid владельцем не считается",
+		      cp.actual_db_url(contour, own_local, tree, state_dir=state)
+		      == {"kind": "own", "url": fact, "desired": desired}, "")
 
 		# ── update_registry: атомарная запись под flock ──
 		state = root / "state"

@@ -5,15 +5,19 @@
  * поднимает upstream-плагин в профиле DSH (docs/UNICA.md).
  * spec: bsp-api-index — контурных скиллов 16 (16-й, `1c-bsp-api`);
  * доставка несёт их, 3 команды, паки проекта и MCP 1c-testpilot/1c-db/1c-kd.
+ * spec: docs/plans/tree-base-isolation.md, «Готово» 1 — факт 1c-db
+ * принимается только со своим root и несвободным чужим портом (Т1).
  * invariant: в доставке нет строки `mcp-unica` и корня скиллов с машины.
  * @module tests/unit/delivery.spec
  */
 
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
+import { spawnSync } from 'node:child_process'
+import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it } from 'vitest'
 
 import type { ContourProject } from '../../src/contract.js'
 import {
@@ -74,18 +78,161 @@ describe('parseDbInstances', () => {
   })
 })
 
-describe('actualDbUrl и kdUrl', () => {
-  it('умолчания совпадают с прокси тулкита и станцией КД', () => {
-    expect(actualDbUrl({}, null)).toBe('http://127.0.0.1:6003/mcp')
-    expect(kdUrl({})).toBe('http://127.0.0.1:8060/mcp')
+describe('actualDbUrl: четыре исхода верификации факта', () => {
+  const desired = 'http://127.0.0.1:6100/mcp'
+  const fact = 'http://127.0.0.1:6101/mcp'
+  const contour = { '1c_db': { url: desired } }
+  const trees: Array<{ root: string; cleanup: () => void }> = []
+
+  /** Дерево-фикстура; уборка после каждого теста. */
+  function tree(): { root: string; cleanup: () => void } {
+    const created = tempTree({})
+    trees.push(created)
+    return created
+  }
+
+  /** Реестр владельцев порта: файлы `<port>.json` в каталоге состояния. */
+  function stateDir(records: Record<string, unknown> = {}): { state: string; cleanup: () => void } {
+    const state = mkdtempSync(join(tmpdir(), 'dsh-1c-state-'))
+    mkdirSync(join(state, 'proxies'), { recursive: true })
+    for (const [port, record] of Object.entries(records)) {
+      writeFileSync(join(state, 'proxies', `${port}.json`), JSON.stringify(record))
+    }
+    return { state, cleanup: () => rmSync(state, { recursive: true, force: true }) }
+  }
+
+  /** Запись реестра: treeKey считается тестом по sha1(realpath), не реализацией. */
+  function ownerRecord(root: string, pid: number): Record<string, unknown> {
+    const real = realpathSync(root)
+    const treeKey = createHash('sha1').update(real, 'utf8').digest('hex').slice(0, 8)
+    return { root: real, treeKey, pid, url: fact }
+  }
+
+  /** pid завершившегося и собранного процесса — независимый источник «мёртв». */
+  function deadPid(): number {
+    const result = spawnSync('sh', ['-c', 'echo $$'], { encoding: 'utf8' })
+    const pid = Number(result.stdout.trim())
+    expect(Number.isInteger(pid) && pid > 0).toBe(true)
+    return pid
+  }
+
+  afterEach(() => {
+    for (const item of trees.splice(0)) item.cleanup()
   })
 
-  it('локальный оверлей применяется только при совпавшем desired_url', () => {
-    const contour = { '1c_db': { url: 'http://127.0.0.1:6100/mcp' } }
-    expect(actualDbUrl(contour, { '1c_db': { url: 'http://127.0.0.1:6101/mcp', desired_url: 'http://127.0.0.1:6100/mcp' } }))
-      .toBe('http://127.0.0.1:6101/mcp')
-    expect(actualDbUrl(contour, { '1c_db': { url: 'http://127.0.0.1:6101/mcp', desired_url: 'http://127.0.0.1:6200/mcp' } }))
-      .toBe('http://127.0.0.1:6100/mcp')
+  it('умолчание без contour: no-fact, монтаж по желаемому url', () => {
+    const state = stateDir()
+    try {
+      expect(actualDbUrl({}, null, tree().root, state.state))
+        .toMatchObject({ kind: 'no-fact', desired: 'http://127.0.0.1:6003/mcp' })
+      expect(kdUrl({})).toBe('http://127.0.0.1:8060/mcp')
+    } finally {
+      state.cleanup()
+    }
+  })
+
+  it('own: local.root совпал с деревом — фактический url', () => {
+    const state = stateDir()
+    const own = tree()
+    try {
+      const local = { '1c_db': { url: fact, desired_url: desired, root: realpathSync(own.root) } }
+      expect(actualDbUrl(contour, local, own.root, state.state))
+        .toMatchObject({ kind: 'own', url: fact, desired })
+    } finally {
+      state.cleanup()
+    }
+  })
+
+  it('foreign: чужой root — факт недействителен, монтаж по желаемому url', () => {
+    const state = stateDir()
+    const own = tree()
+    const localRoot = tree().root
+    try {
+      const local = { '1c_db': { url: fact, desired_url: desired, root: realpathSync(localRoot) } }
+      expect(actualDbUrl(contour, local, own.root, state.state))
+        .toMatchObject({ kind: 'foreign', owner: realpathSync(localRoot), desired })
+    } finally {
+      state.cleanup()
+    }
+  })
+
+  it('no-fact: local нет или в нём нет root', () => {
+    const state = stateDir()
+    const own = tree()
+    try {
+      expect(actualDbUrl(contour, null, own.root, state.state))
+        .toMatchObject({ kind: 'no-fact', desired })
+      const withoutRoot = { '1c_db': { url: fact, desired_url: desired } }
+      expect(actualDbUrl(contour, withoutRoot, own.root, state.state))
+        .toMatchObject({ kind: 'no-fact', desired })
+    } finally {
+      state.cleanup()
+    }
+  })
+
+  it('port-foreign: порт факта держит живое чужое дерево', () => {
+    const foreign = tree()
+    const own = tree()
+    const state = stateDir({ '6101': ownerRecord(foreign.root, process.pid) })
+    try {
+      const local = { '1c_db': { url: fact, desired_url: desired, root: realpathSync(own.root) } }
+      expect(actualDbUrl(contour, local, own.root, state.state))
+        .toMatchObject({ kind: 'port-foreign', owner: realpathSync(foreign.root), desired })
+    } finally {
+      state.cleanup()
+    }
+  })
+
+  it('port-foreign: желаемый порт занят чужим деревом даже без факта', () => {
+    const foreign = tree()
+    const own = tree()
+    const state = stateDir({ '6100': ownerRecord(foreign.root, process.pid) })
+    try {
+      expect(actualDbUrl(contour, null, own.root, state.state))
+        .toMatchObject({ kind: 'port-foreign', owner: realpathSync(foreign.root), desired })
+    } finally {
+      state.cleanup()
+    }
+  })
+
+  it('port-foreign: неявный порт url — эффективный 80, как в python-зеркале', () => {
+    const foreign = tree()
+    const own = tree()
+    const state = stateDir({ '80': ownerRecord(foreign.root, process.pid) })
+    try {
+      const implicit = { '1c_db': { url: 'http://127.0.0.1/mcp' } }
+      expect(actualDbUrl(implicit, null, own.root, state.state))
+        .toMatchObject({ kind: 'port-foreign', owner: realpathSync(foreign.root), desired: 'http://127.0.0.1/mcp' })
+    } finally {
+      state.cleanup()
+    }
+  })
+
+  it('запись реестра с мёртвым pid владельцем не считается', () => {
+    const foreign = tree()
+    const own = tree()
+    const state = stateDir({ '6101': ownerRecord(foreign.root, deadPid()) })
+    try {
+      const local = { '1c_db': { url: fact, desired_url: desired, root: realpathSync(own.root) } }
+      expect(actualDbUrl(contour, local, own.root, state.state))
+        .toMatchObject({ kind: 'own', url: fact, desired })
+    } finally {
+      state.cleanup()
+    }
+  })
+
+  it('смена желаемого url снимает устаревший факт (no-fact)', () => {
+    const state = stateDir()
+    const own = tree()
+    try {
+      const local = {
+        '1c_db': { url: fact, desired_url: 'http://127.0.0.1:6200/mcp', root: realpathSync(own.root) },
+      }
+      expect(actualDbUrl(contour, local, own.root, state.state))
+        .toMatchObject({ kind: 'no-fact', desired })
+    } finally {
+      state.cleanup()
+    }
   })
 
   it('адрес станции КД берётся из contour.json', () => {
@@ -97,13 +244,20 @@ describe('readProject и mcpRows', () => {
   it('собирает три базовые записи и инстанс мультистенда', () => {
     const tree = tempTree({
       '.dsh/1c/contour.json': JSON.stringify({ '1c_db': { url: 'http://127.0.0.1:6100/mcp' }, '1c_kd': { url: 'http://127.0.0.1:9060/mcp' } }),
-      '.dsh/1c/contour.local.json': JSON.stringify({ '1c_db': { url: 'http://127.0.0.1:6101/mcp', desired_url: 'http://127.0.0.1:6100/mcp' } }),
       '.dsh/1c/db-instances.yaml': 'instances:\n  base2:\n    channel: second\n',
     })
+    writeFileSync(join(tree.root, '.dsh/1c/contour.local.json'), JSON.stringify({
+      '1c_db': {
+        url: 'http://127.0.0.1:6101/mcp',
+        desired_url: 'http://127.0.0.1:6100/mcp',
+        root: realpathSync(tree.root),
+      },
+    }))
+    const env = { DSH_1C_STATE_DIR: join(tree.root, 'state') }
     try {
       const reading = readProject(join(tree.root, '.dsh', '1c'), (path) => readFileSync(path, 'utf8'))
       expect(reading.problems).toEqual([])
-      const rows = mcpRows(project(tree.root), reading, { packageRoot: '/pkg', home: '/home/tester' })
+      const rows = mcpRows(project(tree.root), reading, { packageRoot: '/pkg', home: '/home/tester', env })
       expect(rows.map((row) => row.config.serverName)).toEqual(['1c-testpilot', '1c-db', '1c-kd', '1c-db-base2'])
       expect(rows[0]?.config.env?.['TC1C_PROFILES_FILE']).toBe(join(tree.root, '.dsh', '1c', 'testpilot', 'profiles.yaml'))
       expect(rows[1]?.config.url).toBe('http://127.0.0.1:6101/mcp')
@@ -134,12 +288,13 @@ describe('readProject и mcpRows', () => {
           return null
         }
       })
-      const rows = mcpRows(project(tree.root), reading, { packageRoot: '/pkg', home: '/home/tester' })
+      const env = { DSH_1C_STATE_DIR: join(tree.root, 'state') }
+      const rows = mcpRows(project(tree.root), reading, { packageRoot: '/pkg', home: '/home/tester', env })
       expect(rows[0]?.config.command).toBe('/home/tester/.local/bin/1c-testpilot')
       const overridden = mcpRows(project(tree.root), reading, {
         packageRoot: '/pkg',
         home: '/home/tester',
-        env: { DSH_1C_TESTPILOT: '/opt/testpilot/bin/1c-testpilot' },
+        env: { ...env, DSH_1C_TESTPILOT: '/opt/testpilot/bin/1c-testpilot' },
       })
       expect(overridden[0]?.config.command).toBe('/opt/testpilot/bin/1c-testpilot')
     } finally {
@@ -185,7 +340,11 @@ describe('раскладка и скиллы', () => {
     const tree = tempTree({ '.dsh/1c/contour.json': JSON.stringify({ '1c_db': { url: 'http://127.0.0.1:6100/mcp' } }) })
     try {
       const markers: ContourProject = { root: tree.root, layout: 'markers', contour: {} }
-      const delivery = planDelivery(markers, { root: '/pkg', home: '/home/tester' })
+      const delivery = planDelivery(markers, {
+        root: '/pkg',
+        home: '/home/tester',
+        env: { DSH_1C_STATE_DIR: join(tree.root, 'state') },
+      })
       expect(delivery.mcp[0]?.config.serverName).toBe('1c-testpilot')
       expect(delivery.mcp[1]?.config.url).toBe('http://127.0.0.1:6100/mcp')
       expect(delivery.problems).toEqual([])

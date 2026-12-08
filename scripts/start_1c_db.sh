@@ -78,15 +78,19 @@
 #
 # Порт (мультистенд Т6): желаемый — 1c_db.url из contour.json; фактический
 # — машино-локальный факт в .dsh/1c/contour.local.json (url + желаемый
-# desired_url; local применяется, пока желаемый в contour не изменился —
-# смена url снимает дрейф порта). Арбитраж — атомарная пара «проверил —
-# занял» flock'ом на pid-файле прокси: победитель поднимает прокси на
-# первом свободном порту от желаемого (6003 → 6004 → … до +9; живой на
-# кандидате при свободном замке — чужой), прокси наследует fd pid-файла;
-# проигравший гонку старт ждёт факта победителя (local) и переиспользует
-# — второго процесса прокси у проекта не бывает. HTTP-проба и ss-владелец
-# — только выбор кандидата и диагностика, арбитраж — только замок. Окно
-# 10 портов; исчерпание — exit 2. Смена порта на живой сессии DSH:
+# desired_url + root дерева; local применяется, только пока желаемый в
+# contour не изменился и root — realpath этого дерева: иначе факт
+# унаследован и недействителен — смена url снимает дрейф порта). Арбитраж —
+# атомарная пара «проверил — занял» flock'ом на pid-файле прокси: победитель
+# поднимает прокси на первом свободном порту от желаемого (6003 → 6004 → …
+# до +9; живой на кандидате при свободном замке — чужой), прокси наследует
+# fd pid-файла; проигравший гонку старт ждёт факта победителя (local) и
+# переиспользует — второго процесса прокси у проекта не бывает. HTTP-проба
+# и ss-владелец — только выбор кандидата и диагностика, арбитраж — только
+# замок. Владелец порта гасится и усыновляется только доказанно свой
+# (реестр proxies/<port>.json с root == ROOT и живым pid либо совпадение
+# с живым собственным pidfile); чужой стенд на том же порту не трогается.
+# Окно 10 портов; исчерпание — exit 2. Смена порта на живой сессии DSH:
 # перезапусти сессию — пресет разведёт MCP по фактическому url из
 # contour.local.json (drift применяется, пока желаемый в contour не менялся).
 #
@@ -281,6 +285,20 @@ ROOT="$(cd "$ROOT" 2>/dev/null && pwd -P)" || {
 }
 
 HASH="$(printf '%s' "$ROOT" | sha1sum | cut -c1-8)"
+# ROOT выше — `pwd -P`, то есть realpath: HASH и есть ключ дерева
+# treeKey = sha1(realpath корня) первые 8 знаков (Т1). Тот же ключ пишется
+# в реестр владельцев порта, поэтому pid-файл прокси и запись реестра
+# не могут разойтись.
+# Корень состояния — как у contour_paths.state_root и src/state.ts:
+# DSH_1C_STATE_DIR, затем ~/.dsh/state/1c. Реестр владельцев порта
+# `proxies/<port>.json` — источник истины о том, чьё дерево держит порт:
+# пишется при подъёме прокси, снимается при остановке.
+STATE_DIR="${DSH_1C_STATE_DIR:-$HOME/.dsh/state/1c}"
+case "$STATE_DIR" in
+	"~") STATE_DIR="$HOME" ;;
+	"~/"*) STATE_DIR="$HOME/${STATE_DIR#"~/"}" ;;
+esac
+PROXIES_DIR="$STATE_DIR/proxies"
 # Прокси — один на проект (решение «один прокси, инстанс = канал»): его
 # pid-файл и лог от корня. Клиент/Xvfb/WM — пер-инстансные ключи, назначаются
 # после разбора --instance (IHASH ниже).
@@ -745,13 +763,18 @@ try:
     mode = db.get("mode") or mode
 except Exception:
     pass
-# желаемый оператором url: local применяется, только пока не разошёлся с ним
+# Желаемый оператором url; local применяется только как свой: desired_url
+# совпал с желанием и root — realpath этого дерева (Т1, то же правило, что
+# в contour_paths.actual_db_url). Унаследованный или старый local без root
+# недействителен: порт чужого стенда не переиспользуем.
 wanted_url = url
+root_real = str(root.resolve())
 loc = root / ".dsh" / "1c" / "contour.local.json"
 try:
     raw = json.loads(loc.read_text(encoding="utf-8"))
     l1c = raw.get("1c_db") if isinstance(raw, dict) else {}
-    if isinstance(l1c, dict) and l1c.get("desired_url") == url:
+    if isinstance(l1c, dict) and l1c.get("desired_url") == url \
+            and l1c.get("root") == root_real:
         url = l1c.get("url") or url
 except Exception:
     pass
@@ -874,25 +897,120 @@ proxy_pid_alive() {
 	[[ -f "$PROXY_PIDFILE" ]] && kill -0 "$(cat "$PROXY_PIDFILE")" 2>/dev/null
 }
 
+# pid владельца порта по ss; пусто — владельца не видно.
+port_owner_pid() {
+	ss -tlnp 2>/dev/null | grep ":$PORT " | grep -oP 'pid=\K[0-9]+' | head -1 || true
+}
+
+# Доказательство владения портом (Т1): запись реестра этого дерева с живым
+# pid либо pid владельца совпал с живым pid собственного pidfile. Порт один
+# на все деревья (желаемый url общий), поэтому без доказательства стенд
+# чужой: не гасить и не усыновлять. $1 — pid владельца порта, $2 — pid из
+# своего pidfile (живой на момент проверки). PORT_OWNER_ROOT — дерево из
+# живой записи реестра для сообщения.
+PORT_OWNER_ROOT=""
+port_owned() {
+	if [[ -n "$2" && "$1" == "$2" ]]; then
+		return 0
+	fi
+	local out
+	if out="$(python3 - "$PROXIES_DIR/$PORT.json" "$ROOT" <<'PY'
+import json, os, sys, pathlib
+path, root = pathlib.Path(sys.argv[1]), sys.argv[2]
+try:
+    data = json.loads(path.read_text(encoding="utf-8"))
+except (OSError, ValueError):
+    sys.exit(1)
+if not isinstance(data, dict):
+    sys.exit(1)
+owner = data.get("root") if isinstance(data.get("root"), str) else ""
+try:
+    pid = int(data.get("pid"))
+    alive = pid > 0 and os.kill(pid, 0) is None
+except (OSError, TypeError, ValueError):
+    alive = False
+if not alive:
+    sys.exit(1)  # запись с мёртвым pid владельцем не считается
+print(owner)
+sys.exit(0 if owner == root else 1)
+PY
+)"; then
+		PORT_OWNER_ROOT="$out"
+		return 0
+	fi
+	PORT_OWNER_ROOT="$out"
+	return 1
+}
+
+# Снять запись реестра владельцев порта — только свою: root в записи обязан
+# совпасть с корнем дерева. Запись и снятие сериализуются flock'ом на
+# `<port>.lock` (канон `update_registry` в contour_paths.py); чужая запись
+# не трогается, битая — WARN и остаётся как есть (не чинится молча).
+# Зовётся из stop_proxy: покрывает mono-`--stop` и `--stop-proxy`.
+release_proxy_record() {
+	python3 - "$PROXIES_DIR/$PORT.json" "$ROOT" <<'PY'
+import fcntl, json, os, sys, pathlib
+path, root = pathlib.Path(sys.argv[1]), sys.argv[2]
+if not path.parent.is_dir():
+    sys.exit(0)  # реестра ещё нет — снимать нечего
+lock = path.with_name(path.name + ".lock")
+try:
+    lock_fd = os.open(str(lock), os.O_RDWR | os.O_CREAT, 0o600)
+except OSError as error:
+    print(f"WARN: {lock}: замок реестра не открыт ({error}) — запись не снята",
+          file=sys.stderr)
+    sys.exit(0)
+try:
+    fcntl.flock(lock_fd, fcntl.LOCK_EX)
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        sys.exit(0)
+    except (OSError, ValueError) as error:
+        print(f"WARN: {path}: не прочитан ({error}) — запись не снята",
+              file=sys.stderr)
+        sys.exit(0)
+    if isinstance(data, dict) and data.get("root") == root:
+        try:
+            path.unlink(missing_ok=True)
+        except OSError as error:
+            print(f"WARN: {path}: не удалён ({error})", file=sys.stderr)
+finally:
+    os.close(lock_fd)
+PY
+}
+
 stop_proxy() {
 	local KILLED=0
+	local OWN_PID=""
 	if proxy_pid_alive; then
-		kill "$(cat "$PROXY_PIDFILE")" 2>/dev/null || true
-		KILLED=1
+		OWN_PID="$(cat "$PROXY_PIDFILE" 2>/dev/null || true)"
 	fi
 	# pidfile может указывать на обёртку setsid, а не на python (наблюдение
 	# 2026-10-11: --stop промахивался, прокси переживал остановку и держал
-	# порт) — добиваем по владельцу порта; гасим только процесс тулкита:
-	# посторонний владелец порта усыновлению и гашению не подлежит (Т6).
-	local PP
-	PP=$(ss -tlnp 2>/dev/null | grep ":$PORT " | grep -oP 'pid=\K[0-9]+' | head -1) || true
+	# порт) — добиваем по владельцу порта. Гасим только процесс тулкита и
+	# только доказанно свой (Т1): иначе это стенд соседнего дерева на том же
+	# порту. Посторонний процесс не гасится, как и раньше (Т6).
+	local PP PORT_OURS=0
+	PP=$(port_owner_pid)
 	if [[ -n "$PP" ]]; then
 		if [[ "$(ps -o args= -p "$PP" 2>/dev/null)" == *onec_mcp_toolkit_proxy* ]]; then
-			kill "$PP" 2>/dev/null || true
-			KILLED=1
+			if port_owned "$PP" "$OWN_PID"; then
+				PORT_OURS=1
+			else
+				echo "  порт $PORT держит чужой стенд (дерево ${PORT_OWNER_ROOT:-не названо в реестре}) — не гашу" >&2
+			fi
 		else
 			echo "  порт $PORT держит посторонний процесс (pid $PP) — не гашу" >&2
 		fi
+	fi
+	if [[ -n "$OWN_PID" ]] && kill -0 "$OWN_PID" 2>/dev/null; then
+		kill "$OWN_PID" 2>/dev/null || true
+		KILLED=1
+	fi
+	if [[ $PORT_OURS -eq 1 ]]; then
+		kill "$PP" 2>/dev/null || true
+		KILLED=1
 	fi
 	if [[ $KILLED -eq 1 ]]; then
 		for _ in 1 2 3 4 5; do
@@ -909,6 +1027,7 @@ stop_proxy() {
 			echo "• прокси добит принудительно" >&2
 		fi
 		echo "• прокси остановлен"
+		release_proxy_record
 	fi
 	# pid-файл держит flock арбитража (Т6): стираем только stale — живой
 	# прокси (и его замок) должен пережить чтение файла
@@ -1232,22 +1351,37 @@ if [[ $DBMODE == proxy && $MODE != stop ]]; then
 				echo "• execute молчит; потребитель не проверен (гард stand-замка недоступен) — прокси не тронут"
 			fi
 		fi
-		# pid в pidfile чиним по факту — но только подтверждённым владельцем
-		# тулкита: живой посторонний процесс на порту усыновлять нельзя
-		# (его pid в pidfile означал бы гашение постороннего в --stop)
-		PP=$(ss -tlnp 2>/dev/null | grep ":$PORT " | grep -oP 'pid=\K[0-9]+' | head -1) || true
+		# pid в pidfile чиним по факту — только доказанно своим: реестр этого
+		# дерева с живым pid либо тот же pid уже в живом своём pidfile (Т1).
+		# Чужой стенд не усыновляем: его pid в pidfile означал бы гашение
+		# чужого в --stop, а local/реестр — ложное владение портом.
+		PP=$(port_owner_pid)
+		OWN_PID="$(cat "$PROXY_PIDFILE" 2>/dev/null || true)"
+		if [[ -n "$OWN_PID" ]] && ! kill -0 "$OWN_PID" 2>/dev/null; then
+			OWN_PID=""
+		fi
 		if [[ -n "$PP" && "$(ps -o args= -p "$PP" 2>/dev/null)" == *onec_mcp_toolkit_proxy* ]]; then
-			echo "$PP" > "$PROXY_PIDFILE"
+			if port_owned "$PP" "$OWN_PID"; then
+				echo "$PP" > "$PROXY_PIDFILE"
+			else
+				echo "✗ порт $PORT держит чужой стенд (дерево ${PORT_OWNER_ROOT:-не названо в реестре}) — не переиспользую" >&2
+				exit 1
+			fi
 		fi
 		echo "✓ прокси отвечает: $URL (pid $(cat "$PROXY_PIDFILE" 2>/dev/null))"
 		# фактический порт — в local-слой (единственный носитель факта, Т6;
-		# gitignored по правилу Т4). Читают его doctor и пресет DSH; живая
-		# сессия подключена к прежнему url: перезапусти сессию либо перенеси
-		# фактический url в 1c_db.url contour.json
-		python3 - "$ROOT" "$URL" "${LOCAL_DESIRED_URL:-}" <<'PY'
-import json, os, sys, pathlib
+		# gitignored по правилу Т4), рядом с url/desired_url — root дерева
+		# (realpath): без него факт недействителен (Т1). Там же — запись
+		# реестра владельцев порта: root, treeKey, pid, url. Читают doctor
+		# и пресет DSH; живая сессия подключена к прежнему url: перезапусти
+		# сессию либо перенеси фактический url в 1c_db.url contour.json
+		python3 - "$ROOT" "$URL" "${LOCAL_DESIRED_URL:-}" "$PORT" \
+			"$(cat "$PROXY_PIDFILE" 2>/dev/null || true)" "$HASH" "$PROXIES_DIR" <<'PY'
+import fcntl, json, os, sys, pathlib
 root, url = pathlib.Path(sys.argv[1]), sys.argv[2]
 desired = sys.argv[3] or url
+port, pid, tree_key, proxies = sys.argv[4], sys.argv[5], sys.argv[6], sys.argv[7]
+root_real = str(root.resolve())
 p = root / ".dsh" / "1c" / "contour.local.json"
 data = {}
 try:
@@ -1265,10 +1399,34 @@ if not isinstance(db, dict):
     data["1c_db"] = db
 db["url"] = url
 db["desired_url"] = desired
+db["root"] = root_real
 p.parent.mkdir(parents=True, exist_ok=True)
 tmp = p.with_name(p.name + ".tmp")
 tmp.write_text(json.dumps(data, ensure_ascii=False, indent=2) + "\n", encoding="utf-8")
 os.replace(tmp, p)  # атомарно: читатели (doctor) не видят полуфайл
+# Реестр владельцев порта: запись с мёртвым pid читатели владельцем не
+# считают, поэтому записанный pid живого прокси и есть владение портом.
+if pid.isdigit() and int(pid) > 0:
+    reg_dir = pathlib.Path(proxies)
+    reg_dir.mkdir(parents=True, exist_ok=True)
+    reg = reg_dir / f"{port}.json"
+    # Запись и снятие сериализуются flock'ом на <port>.lock (канон
+    # update_registry в contour_paths.py): старт и --stop одного порта не
+    # теряют запись друг друга.
+    lock_fd = os.open(str(reg_dir / f"{port}.lock"), os.O_RDWR | os.O_CREAT, 0o600)
+    try:
+        fcntl.flock(lock_fd, fcntl.LOCK_EX)
+        tmp = reg.with_name(f"{port}.{os.getpid()}.tmp")
+        tmp.write_text(json.dumps({"root": root_real, "treeKey": tree_key,
+                                   "pid": int(pid), "url": url},
+                                  ensure_ascii=False, indent=2) + "\n",
+                       encoding="utf-8")
+        os.replace(tmp, reg)
+    finally:
+        os.close(lock_fd)
+else:
+    print(f"WARN: pid прокси неизвестен — владелец порта {port} не записан",
+          file=sys.stderr)
 PY
 		echo "• порт $PORT зафиксирован в .dsh/1c/contour.local.json"
 	else

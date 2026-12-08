@@ -49,6 +49,7 @@ from contour_paths import (  # noqa: E402
 	REGISTRY,
 	actual_db_url,
 	channel_url,
+	db_fact_url,
 	find_input,
 	kd_url,
 	load_json,
@@ -503,7 +504,7 @@ def read_project(root: Path) -> dict:
 		"instances": instances,
 		"instancesPath": instances_path,
 		"problems": problems,
-		"dbUrl": actual_db_url(contour, local),
+		"dbUrl": db_fact_url(actual_db_url(contour, local, root)),
 		"kdUrl": kd_url(contour),
 	}
 

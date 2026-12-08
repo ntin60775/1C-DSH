@@ -210,11 +210,25 @@ def read_json(rel):
         print(f"WARN: {err} — адрес 1c-db взят по умолчанию", file=sys.stderr)
     return data or {}
 channel = rec["channel"] or rec["name"]
-base = cp.actual_db_url(read_json("contour.json"), read_json("contour.local.json"))
+fact = cp.actual_db_url(read_json("contour.json"),
+                        read_json("contour.local.json"), root)
+if fact["kind"] in ("foreign", "port-foreign"):
+    reason = ("local-факт принадлежит чужому дереву"
+              if fact["kind"] == "foreign"
+              else "порт 1c-db держит живое чужое дерево")
+    print("E2E_DB_FACT_FAIL=" + shlex.quote(
+        f"{reason} {fact['owner']} — свип не поднимаю: подними стенд "
+        "своего дерева (start_1c_db.sh <корень>)"))
+    sys.exit(0)
+base = cp.db_fact_url(fact)
 print("E2E_CHANNEL=" + shlex.quote(channel))
 print("E2E_DB_URL=" + shlex.quote(cp.channel_url(base, channel)))
 PY
 )"
+	if [ -n "${E2E_DB_FACT_FAIL:-}" ]; then
+		echo "✗ $E2E_DB_FACT_FAIL" >&2
+		exit 2
+	fi
 	if [ -n "${E2E_INSTANCE_FAIL:-}" ]; then
 		echo "✗ инстанс $INSTANCE: $E2E_INSTANCE_FAIL" >&2
 		exit 2

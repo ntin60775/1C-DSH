@@ -11,16 +11,20 @@ ZCode сняты после перевода парка (Т10). Разбор `db
 Корень состояния и реестр проектов — здесь же: их пишут doctor и
 оператор, порядок переменных повторяет `src/state.ts`. Запись реестра
 атомарна и сериализована flock'ом на отдельном lock-файле (сам реестр
-подменяется rename'ом). `ib_lock.py` корень состояния считает сам:
-он живёт рядом со стартером без этого модуля.
+подменяется rename'ом). Рядом — реестр владельцев порта
+`proxies/<port>.json`: его пишет стартер, читают доставка и диагностика.
+`ib_lock.py` корень состояния считает сам: он живёт рядом со стартером
+без этого модуля.
 
 Чтение файлов — явный вызов на входе; побочный эффект — только
 `update_registry`.
 """
 import fcntl
+import hashlib
 import json
 import os
 import re
+import urllib.parse
 from pathlib import Path
 
 # Порядок приоритета совпадает с `LAYOUT_DIRS` в `src/paths.ts`.
@@ -47,6 +51,8 @@ DEFAULT_KD_URL = "http://127.0.0.1:8060/mcp"
 
 REGISTRY = "projects.json"
 REGISTRY_VERSION = 1
+# Реестр владельцев порта: <state>/proxies/<port>.json, пишет стартер.
+PROXIES = "proxies"
 
 
 def state_root():
@@ -157,18 +163,110 @@ def _string(source, key, default=""):
 	return value if isinstance(value, str) and value else default
 
 
-def actual_db_url(contour, local):
-	"""Фактический адрес 1c-db: `contour.json`, поверх — локальный оверлей.
+def tree_key(root) -> str:
+	"""Ключ дерева: sha1(realpath корня), первые 8 знаков.
 
-	Локальный слой применяется, только пока его `desired_url` совпадает с
-	желаемым: смена адреса в `contour.json` снимает дрейф порта (та же
-	семантика, что в `src/delivery/config.ts` и `start_1c_db.sh`).
+	Тот же ключ, что `HASH` в start_1c_db.sh: стартер считает его от
+	`pwd -P` (realpath корня) и зовёт так pid-файл и лог прокси.
 	"""
-	url = _string(_object(contour, "1c_db"), "url", DEFAULT_DB_URL)
-	layer = _object(local, "1c_db") if isinstance(local, dict) else {}
-	if _string(layer, "desired_url") != url:
-		return url
-	return _string(layer, "url", url)
+	return hashlib.sha1(str(Path(root).resolve()).encode("utf-8")).hexdigest()[:8]
+
+
+def _owner_alive(pid) -> bool:
+	"""Живость владельца порта — канон `ib_lock._stand_owner_alive`.
+
+	Нет /proc/<pid>/stat — мёртв; зомби (Z) порт не держит; нечитаемый
+	/proc (не Linux, hidepid) — жив: смерть живого стенда не угадывается.
+	"""
+	try:
+		number = int(pid)
+	except (TypeError, ValueError):
+		return False
+	try:
+		stat = Path(f"/proc/{number}/stat").read_text(encoding="utf-8")
+	except FileNotFoundError:
+		return False
+	except OSError:
+		return True
+	fields = stat.rsplit(")", 1)[-1].split()
+	return bool(fields) and fields[0] != "Z"
+
+
+def proxy_owner(port, state_dir=None):
+	"""Владелец порта по реестру: `{root, treeKey, pid, url}` либо None.
+
+	Запись с мёртвым pid владельцем не считается; битый или неполный файл
+	тоже: порт свободен либо принадлежит другому живому дереву — это решает
+	вызывающий.
+	"""
+	if port is None:
+		return None
+	root = Path(state_dir) if state_dir is not None else state_root()[0]
+	data, _ = load_json(root / PROXIES / f"{port}.json")
+	if not isinstance(data, dict):
+		return None
+	owner_root = _string(data, "root")
+	key = _string(data, "treeKey")
+	url = _string(data, "url")
+	pid = data.get("pid")
+	if not owner_root or not key or not url or not isinstance(pid, int) \
+			or isinstance(pid, bool) or pid <= 0:
+		return None
+	if not _owner_alive(pid):
+		return None
+	return {"root": owner_root, "treeKey": key, "pid": pid, "url": url}
+
+
+def _url_port(url):
+	"""Порт из url: явный либо эффективный по схеме (80/443).
+
+	None — url не разобран или схема без порта по умолчанию. Та же
+	семантика в `urlPort` (`src/delivery/config.ts`): реестр читается по
+	одному и тому же порту с обеих сторон.
+	"""
+	try:
+		split = urllib.parse.urlsplit(url)
+		if split.port is not None:
+			return split.port
+	except ValueError:
+		return None
+	return {"http": 80, "https": 443}.get(split.scheme)
+
+
+def actual_db_url(contour, local, root, state_dir=None):
+	"""Верифицированный адрес 1c-db: типизированный исход (Т1).
+
+	Факт — `contour.local.json` с `desired_url`, совпавшим с желаемым, —
+	живёт в дереве и на порту: `root` обязан совпасть с realpath корня,
+	а реестр `proxies/<port>.json` не должен называть живое чужое дерево.
+	Исходы: `own` (свой факт, `url` — фактический), `foreign` (чужой root),
+	`no-fact` (local нет, в нём нет root либо факт устарел), `port-foreign`
+	(порт занят живым чужим деревом). У не-own `desired` — желаемый url из
+	contour.json; монтаж и пропуск строк — за доставкой (Т3).
+	"""
+	desired = _string(_object(contour, "1c_db"), "url", DEFAULT_DB_URL)
+	layer = _object(local, "1c_db")
+	url = _string(layer, "url")
+	fact = url if url and _string(layer, "desired_url") == desired else ""
+	tree_root = str(Path(root).resolve())
+	fact_root = _string(layer, "root")
+	owner_root = str(Path(fact_root).resolve()) if fact_root else ""
+	if owner_root and owner_root != tree_root:
+		return {"kind": "foreign", "owner": owner_root, "desired": desired}
+	owner = proxy_owner(_url_port(fact or desired), state_dir)
+	if owner is not None:
+		port_root = str(Path(owner["root"]).resolve())
+		if port_root != tree_root:
+			return {"kind": "port-foreign", "owner": port_root,
+			        "desired": desired}
+	if not fact_root or not fact:
+		return {"kind": "no-fact", "desired": desired}
+	return {"kind": "own", "url": fact, "desired": desired}
+
+
+def db_fact_url(fact):
+	"""url для монтажа по исходу: own — фактический, остальные — желаемый."""
+	return fact["url"] if fact.get("kind") == "own" else fact["desired"]
 
 
 def kd_url(contour):

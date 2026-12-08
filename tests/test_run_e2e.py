@@ -16,6 +16,7 @@ url из contour.local.json (drift Т6).
 Запуск: python3 tests/test_run_e2e.py
 """
 import json
+import os
 import shutil
 import subprocess
 import sys
@@ -53,7 +54,8 @@ def make_proj(root: Path, *, instances=None, profile_instance=False, drift=False
 	if drift:
 		(root / ".dsh" / "1c" / "contour.local.json").write_text(json.dumps(
 			{"1c_db": {"url": "http://127.0.0.1:6998/mcp",
-			           "desired_url": "http://127.0.0.1:6999/mcp"}}), encoding="utf-8")
+			           "desired_url": "http://127.0.0.1:6999/mcp",
+			           "root": str(root.resolve())}}), encoding="utf-8")
 	(root / "tests" / "e2e").mkdir(parents=True, exist_ok=True)
 	block = "    base: build/ib\n    password: p\n    desktop: isolated\n"
 	if profile_instance:
@@ -157,6 +159,37 @@ def main() -> int:
 		check("env: инстанс из E2E_INSTANCE",
 		      swept(proj) == "http://127.0.0.1:6998/mcp?channel=second", swept(proj))
 		check("drift: фактический порт из local-слоя", "6998" in swept(proj), swept(proj))
+
+		# Т1: чужой root факта — свип не уходит на url чужого стенда
+		other = base / "other-tree"
+		other.mkdir()
+		proj = base / "foreign"
+		py = make_proj(proj, instances=INSTANCES)
+		(proj / ".dsh" / "1c" / "contour.local.json").write_text(json.dumps({
+			"1c_db": {"url": "http://127.0.0.1:6998/mcp",
+			          "desired_url": "http://127.0.0.1:6999/mcp",
+			          "root": str(other.resolve())}}), encoding="utf-8")
+		r = run(proj, py, "--instance", "second", "main", "tests/e2e")
+		check("Т1: чужой root в local — exit 2, свип не стартовал",
+		      r.returncode == 2 and "чуж" in (r.stdout + r.stderr)
+		      and str(other.resolve()) in (r.stdout + r.stderr)
+		      and swept(proj) == "", (r.stdout + r.stderr)[:400])
+
+		# Т1: порт факта держит живое чужое дерево (реестр) — отказ
+		state = base / "state"
+		(state / "proxies").mkdir(parents=True)
+		proj = base / "portforeign"
+		py = make_proj(proj, instances=INSTANCES, drift=True)
+		(state / "proxies" / "6998.json").write_text(json.dumps({
+			"root": str(other.resolve()), "treeKey": "deadbeef",
+			"pid": os.getpid(), "url": "http://127.0.0.1:6998/mcp"}),
+			encoding="utf-8")
+		r = run(proj, py, "--instance", "second", "main", "tests/e2e",
+		        env_extra={"DSH_1C_STATE_DIR": str(state)})
+		check("Т1: порт факта занят чужим деревом — exit 2, свип не стартовал",
+		      r.returncode == 2 and "чуж" in (r.stdout + r.stderr)
+		      and str(other.resolve()) in (r.stdout + r.stderr)
+		      and swept(proj) == "", (r.stdout + r.stderr)[:400])
 
 		# fail-loud: профиль несёт instance, конфига нет — exit 2 до прогона
 		proj = base / "nofile"

@@ -4,7 +4,9 @@
  * Чистые функции без Cordis: юнит-тесты проверяют их на временных деревьях,
  * а `index.ts` только монтирует результат. Источник адресов — проектный
  * `contour.json` с локальным оверлеем и `db-instances.yaml`; фактический
- * адрес 1c-db живёт в local-слое, пока его `desired_url` совпадает с желаемым.
+ * адрес 1c-db живёт в local-слое и принимается только как свой: совпал
+ * realpath корня дерева и порт не занят живым чужим деревом (реестр
+ * `proxies/<port>.json`).
  *
  * Раскладка одна — DSH (`.dsh/1c`); legacy-чтение ZCode снято после
  * перевода парка (Т10).
@@ -15,6 +17,9 @@ import { homedir } from 'node:os'
 import { join } from 'node:path'
 
 import type { ContourProject } from '../contract.js'
+import { resolvedPath } from '../paths.js'
+import { defaultStateDir } from '../state.js'
+import { readProxyOwner, treeIdentity } from '../tree.js'
 
 /** Адрес 1c-db по умолчанию: локальный прокси тулкита. */
 export const DEFAULT_DB_URL = 'http://127.0.0.1:6003/mcp'
@@ -122,23 +127,76 @@ function stringAt(source: Record<string, unknown>, key: string): string | undefi
 }
 
 /**
- * Фактический адрес 1c-db: `contour.json`, поверх — локальный оверлей.
+ * Исход верификации фактического адреса 1c-db.
  *
- * Локальный слой применяется, только пока его `desired_url` совпадает с
- * желаемым: смена адреса в `contour.json` снимает дрейф порта.
+ * `own` — local принадлежит этому дереву: монтируется фактический url.
+ * Остальные исходы недействительны как факт, и монтаж идёт по желаемому
+ * url из `contour.json`: `foreign` — чужой root, `no-fact` — local нет,
+ * в нём нет root либо его `desired_url` разошёлся с желанием,
+ * `port-foreign` — порт по реестру занят живым чужим деревом.
+ */
+export type DbFact =
+  | { readonly kind: 'own'; readonly url: string; readonly desired: string }
+  | { readonly kind: 'foreign'; readonly desired: string; readonly owner: string }
+  | { readonly kind: 'no-fact'; readonly desired: string }
+  | { readonly kind: 'port-foreign'; readonly desired: string; readonly owner: string }
+
+/**
+ * Порт из url: явный либо эффективный по протоколу (80/443). Та же
+ * семантика в `_url_port` python-зеркала: реестр читается по одному порту.
+ * `null` — порт не определить.
+ */
+function urlPort(url: string): number | null {
+  try {
+    const parsed = new URL(url)
+    if (parsed.port !== '') return Number(parsed.port)
+    if (parsed.protocol === 'http:') return 80
+    if (parsed.protocol === 'https:') return 443
+    return null
+  } catch {
+    return null
+  }
+}
+
+/**
+ * Фактический адрес 1c-db с верификацией по дереву и реестру порта.
+ *
+ * Факт — `contour.local.json` с `desired_url`, совпавшим с желаемым, — живёт
+ * в дереве и на порту: `root` обязан совпасть с realpath корня, а запись
+ * реестра `proxies/<port>.json` не должна называть живое чужое дерево.
+ * Порядок исходов: чужой root факта — `foreign` (адрес чужого дерева не
+ * трогаем); порт факта либо желаемый порт занят живым чужим деревом —
+ * `port-foreign`; свой root без применимого факта — `no-fact`; иначе `own`.
+ * Решение «монтировать/пропустить» принимает доставка (Т3).
  * @param contour - содержимое `contour.json`.
  * @param local - содержимое `contour.local.json` (или `null`).
- * @returns адрес прокси тулкита.
+ * @param root - корень дерева проекта.
+ * @param stateDir - корень состояния контура: реестр владельцев порта.
+ * @returns типизированный исход; `url` есть только у `own`.
  */
 export function actualDbUrl(
   contour: Readonly<Record<string, unknown>>,
   local: Readonly<Record<string, unknown>> | null,
-): string {
-  const url = stringAt(objectAt(contour, '1c_db'), 'url') ?? DEFAULT_DB_URL
-  if (local === null) return url
-  const layer = objectAt(local, '1c_db')
-  if (stringAt(layer, 'desired_url') !== url) return url
-  return stringAt(layer, 'url') ?? url
+  root: string,
+  stateDir: string,
+): DbFact {
+  const desired = stringAt(objectAt(contour, '1c_db'), 'url') ?? DEFAULT_DB_URL
+  const layer = local === null ? {} : objectAt(local, '1c_db')
+  const url = stringAt(layer, 'url')
+  const fact = url !== undefined && stringAt(layer, 'desired_url') === desired ? url : null
+  const tree = treeIdentity(root)
+  const factRoot = stringAt(layer, 'root')
+  if (factRoot !== undefined) {
+    const owner = resolvedPath(factRoot)
+    if (owner !== tree.root) return { kind: 'foreign', desired, owner }
+  }
+  const portOwner = readProxyOwner(stateDir, urlPort(fact ?? desired))
+  if (portOwner !== null) {
+    const owner = resolvedPath(portOwner.root)
+    if (owner !== tree.root) return { kind: 'port-foreign', desired, owner }
+  }
+  if (factRoot === undefined || fact === null) return { kind: 'no-fact', desired }
+  return { kind: 'own', url: fact, desired }
 }
 
 /** Адрес станции правил обмена из `contour.json`. */
@@ -296,7 +354,10 @@ export function mcpRows(
   // ~/.local/bin (systemd user service), команда по имени не стартует.
   // Подмена команды — DSH_1C_TESTPILOT.
   const testpilot = processEnv['DSH_1C_TESTPILOT'] ?? join(home, '.local', 'bin', '1c-testpilot')
-  const db = actualDbUrl(reading.contour, reading.local)
+  const fact = actualDbUrl(reading.contour, reading.local, project.root, defaultStateDir(processEnv))
+  // Монтаж как до Т3: свой факт — фактический url, прочие исходы —
+  // желаемый. Пропуск строк и заметка в сессию — следующий тикет.
+  const db = fact.kind === 'own' ? fact.url : fact.desired
   const kd = kdUrl(reading.contour)
   const profiles = join(reading.dataDir, 'testpilot', 'profiles.yaml')
 

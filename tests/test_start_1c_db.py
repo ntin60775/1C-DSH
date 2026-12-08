@@ -12,7 +12,13 @@
 - Инстансы (мультистенд Т4): --instance X без файла/инстанса, с битым
   YAML или неполными полями — exit 2 с перечнем и путём к образцу;
   годная запись останавливается громко (рантайм — Т5); пароль из конфига
-  не печатается; моно-режим без --instance живёт как раньше."""
+  не печатается; моно-режим без --instance живёт как раньше.
+
+spec: docs/plans/tree-base-isolation.md, «Готово» 1 — root факта и реестр
+владельцев порта: старт пишет `root`/`{root, treeKey, pid, url}` и снимает
+запись при остановке; `--stop`/усыновление pid — только доказанно своё
+дерево (реестр либо собственный pidfile)."""
+import json
 import os
 import shlex
 import subprocess
@@ -24,6 +30,9 @@ from pathlib import Path
 REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import _lib
+
+sys.path.insert(0, str(REPO / "scripts"))
+import contour_paths as cp  # noqa: E402
 
 SCRIPT = REPO / "scripts" / "start_1c_db.sh"
 
@@ -869,10 +878,10 @@ echo "rc=$rc"
     env6["HOME"] = str(fhome)
     env6["ONEC_MCP_TOOLKIT_DIR"] = str(toolkit)
 
-    def run6(root, *args, timeout=120):
+    def run6(root, *args, timeout=120, env=None):
         return subprocess.run(
             ["bash", str(SCRIPT), str(root), *args],
-            capture_output=True, text=True, env=env6, timeout=timeout)
+            capture_output=True, text=True, env=env or env6, timeout=timeout)
 
     def root_hash(root):
         import hashlib
@@ -929,6 +938,7 @@ echo "rc=$rc"
 
     cleanup_pids = []
     holders = []
+    lockers = []
     try:
         # ── критерий 1: чужой на желаемом → первый свободный + local;
         # PROBE_URL пересчитан: без пересчёта «уже отвечает» поймал бы
@@ -956,7 +966,21 @@ echo "rc=$rc"
                    and json_loads(rt / ".dsh" / "1c" / "contour.local.json")
                    ["1c_db"].get("desired_url") == f"http://127.0.0.1:{WP}/mcp",
                    f"local={local_url(rt)!r}")
-        _lib.check("Т6: замок держит живой прокси (fd наследован pidfile)",
+        # Т1: факт несёт идентичность дерева, реестр — владельца порта
+        local = json_loads(rt / ".dsh" / "1c" / "contour.local.json")
+        _lib.check("Т1: local несёт root — realpath корня дерева",
+                   local["1c_db"].get("root") == str(rt.resolve()),
+                   f"root={local['1c_db'].get('root')!r}")
+        reg_path = Path(os.environ["DSH_1C_STATE_DIR"]) / "proxies" / f"{FP}.json"
+        reg = json_loads(reg_path) if reg_path.is_file() else {}
+        reg_pid = reg.get("pid")
+        _lib.check("Т1: реестр владельцев: root, treeKey, живой pid, url",
+                   reg.get("root") == str(rt.resolve())
+                   and reg.get("treeKey") == root_hash(rt)
+                   and reg.get("url") == f"http://127.0.0.1:{FP}/mcp"
+                   and isinstance(reg_pid, int) and os.kill(reg_pid, 0) is None,
+                   f"реестр={reg!r}")
+        _lib.check("Т1: замок держит живой прокси (fd наследован pidfile)",
                    not lock_free(rt),
                    f"pidfile=/tmp/1c-mcp-proxy-{root_hash(rt)}.pid")
 
@@ -964,6 +988,11 @@ echo "rc=$rc"
         # pid в pidfile + чужой ответчик на желаемом: стенд обязан подняться
         # на FP со своим pid, а посторонний пережить --stop
         kill_mocks()  # мок критерия 1 занимает FP — усыновление уехало бы на FP+1
+        # Т1: запись реестра живёт, пока жив её прокси; мёртвый pid — не владелец
+        owner_of = getattr(cp, "proxy_owner", None)
+        owner = owner_of(FP) if owner_of is not None else "proxy_owner нет"
+        _lib.check("Т1: запись с мёртвым pid владельцем не считается",
+                   owner is None, f"owner={owner!r}")
         rt_u = tmp / "t6u"
         contour_with_url(rt_u)
         orphan = subprocess.Popen(["sleep", "60"])
@@ -985,11 +1014,19 @@ echo "rc=$rc"
                    f":{FP}/mcp" in ru.stdout and local_url(rt_u) == f"http://127.0.0.1:{FP}/mcp"
                    and orphan.poll() is None,
                    f"rc={ru.returncode}, out={ru.stdout[-300:]!r}")
+        reg_u = json_loads(reg_path) if reg_path.is_file() else {}
+        _lib.check("Т1: старт дерева перезаписал владельца своего порта",
+                   reg_u.get("root") == str(rt_u.resolve()),
+                   f"реестр={reg_u!r}")
+        _lib.check("Т1: запись реестра своего порта существует до --stop",
+                   reg_path.is_file(), f"реестр={reg_path}")
         rs = run6(rt_u, "--stop")
         _lib.check("Т6: --stop погасил свой прокси и не тронул посторонний pid",
                    orphan.poll() is None and not port_responds(FP)
                    and port_responds(WP),
                    f"rc={rs.returncode}, out={rs.stdout[-200:]!r}, err={rs.stderr[-200:]!r}")
+        _lib.check("Т1: --stop удалил запись реестра своего порта",
+                   not reg_path.is_file(), f"реестр={reg_path}")
         orphan.kill()
         orphan.wait()
         holders.remove(h2)
@@ -1013,6 +1050,13 @@ echo "rc=$rc"
                    and r2.returncode in (0, 2),
                    f"rc1={r1.returncode}, rc2={r2.returncode}, "
                    f"n1={n1}, n2={len(mock_procs())}, urls={url1}/{url2}")
+        # Т1: --stop-proxy — второй путь остановки прокси, запись тоже снимается
+        reg_wp = Path(os.environ["DSH_1C_STATE_DIR"]) / "proxies" / f"{WP}.json"
+        rs2 = run6(rt2, "--stop-proxy")
+        _lib.check("Т1: --stop-proxy удалил запись реестра своего порта",
+                   rs2.returncode == 0 and not reg_wp.is_file(),
+                   f"rc={rs2.returncode}, out={rs2.stdout[-200:]!r}, "
+                   f"реестр={reg_wp}")
 
         # ── критерий 2: гонка двух стартов ОДНОГО проекта при чужом на
         # желаемом — ровно один прокси на FP, оба старта смотрят на него;
@@ -1068,8 +1112,129 @@ echo "rc=$rc"
         _lib.check("Т6: смена желаемого url в contour снимает дрейф local",
                    r.returncode == 0 and fields[1] == str(TP),
                    f"fields={fields}")
+
+        # Т1: local чужого дерева порт не задаёт: root не совпал — берём
+        # желаемый url из contour.json (то же правило, что в actual_db_url)
+        PW, PX = free_port(), free_port()
+        rootW = tmp / "treeW"
+        (rootW / ".dsh" / "1c").mkdir(parents=True)
+        (rootW / ".dsh" / "1c" / "contour.json").write_text(json.dumps(
+            {"1c_db": {"url": f"http://127.0.0.1:{PW}/mcp"}}), encoding="utf-8")
+        (rootW / ".dsh" / "1c" / "contour.local.json").write_text(json.dumps(
+            {"1c_db": {"url": f"http://127.0.0.1:{PX}/mcp",
+                       "desired_url": f"http://127.0.0.1:{PW}/mcp",
+                       "root": str((tmp / "other-tree").resolve())}}),
+            encoding="utf-8")
+        rw = run6(rootW, "--print-config")
+        fields = rw.stdout.split()
+        _lib.check("Т1: local чужого дерева не задаёт порт — желаемый из contour",
+                   rw.returncode == 0 and fields[1] == str(PW),
+                   f"fields={fields}")
+
+        # ── Т1: владение портом. Добивание владельца по ss и усыновление
+        # spec: docs/plans/tree-base-isolation.md, «Готово» 1 — чужой стенд
+        # (реестр называет другое дерево) не гасим и pid не усыновляем.
+        # pid — только для своего дерева: реестр с root == ROOT и живым pid
+        # либо pid владельца совпал с живым собственным pidfile.
+        # Стенд дерева-соседа выглядит как прокси тулкита (путь в cmdline),
+        # иначе ss-ветка его не видит и сценарий не воспроизводится.
+        def free_distinct(*used):
+            while True:
+                p = free_port()
+                if p not in used:
+                    return p
+
+        atk = tmp / "atoolkit" / "onec_mcp_toolkit_proxy"
+        atk.mkdir(parents=True)
+        toolkit_mock = atk / "mock_proxy.py"
+        toolkit_mock.write_text(mock.read_text(encoding="utf-8"), encoding="utf-8")
+
+        def start_holder(port):
+            proc = subprocess.Popen(
+                [sys.executable, str(toolkit_mock)],
+                env={**env6, "PORT": str(port)},
+                stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            holders.append(proc)
+            for _ in range(50):
+                if port_responds(port):
+                    break
+                time.sleep(0.1)
+            return proc
+
+        # (а) --stop дерева B не гасит живой прокси-мок дерева A
+        PH = free_distinct(WP, FP)
+        holderA = start_holder(PH)
+        rootA = tmp / "treeA"
+        rootA.mkdir()
+        reg_a = Path(os.environ["DSH_1C_STATE_DIR"]) / "proxies" / f"{PH}.json"
+        reg_a.write_text(json.dumps({
+            "root": str(rootA.resolve()), "treeKey": root_hash(rootA),
+            "pid": holderA.pid, "url": f"http://127.0.0.1:{PH}/mcp"}),
+            encoding="utf-8")
+        rootB = tmp / "treeB"
+        (rootB / ".dsh" / "1c").mkdir(parents=True)
+        (rootB / ".dsh" / "1c" / "contour.json").write_text(json.dumps(
+            {"1c_db": {"url": f"http://127.0.0.1:{PH}/mcp"}}), encoding="utf-8")
+        rb = run6(rootB, "--stop")
+        _lib.check("Т1: --stop в дереве B не гасит живой стенд дерева A",
+                   holderA.poll() is None and port_responds(PH)
+                   and reg_a.is_file(), f"rc={rb.returncode}, "
+                   f"out={rb.stdout[-200:]!r}, err={rb.stderr[-300:]!r}")
+        _lib.check("Т1: отказ называет чужое дерево и не чинит реестр",
+                   "чужой стенд" in rb.stderr
+                   and str(rootA.resolve()) in rb.stderr
+                   and json_loads(reg_a)["root"] == str(rootA.resolve()),
+                   f"err={rb.stderr[-300:]!r}")
+
+        # (б) старт дерева E не усыновляет pid чужого стенда в свой pidfile:
+        # local дерева E указывает на порт живого стенда F, свой pidfile
+        # занят (живой pid, не владелец порта) — доказательства владения нет
+        PH2 = free_distinct(WP, FP, PH)
+        holderF = start_holder(PH2)
+        rootE = tmp / "treeE"
+        (rootE / ".dsh" / "1c").mkdir(parents=True)
+        (rootE / ".dsh" / "1c" / "contour.json").write_text(json.dumps(
+            {"1c_db": {"epf_path": "tools/mcp/Mock.epf",
+                       "url": f"http://127.0.0.1:{PH2}/mcp"}}), encoding="utf-8")
+        (rootE / "tools" / "mcp").mkdir(parents=True)
+        (rootE / "tools" / "mcp" / "Mock.epf").write_text("mock", encoding="utf-8")
+        (rootE / ".dsh" / "1c" / "contour.local.json").write_text(json.dumps(
+            {"1c_db": {"url": f"http://127.0.0.1:{PH2}/mcp",
+                       "desired_url": f"http://127.0.0.1:{PH2}/mcp",
+                       "root": str(rootE.resolve())}}), encoding="utf-8")
+        reg_f = Path(os.environ["DSH_1C_STATE_DIR"]) / "proxies" / f"{PH2}.json"
+        rootF = tmp / "treeF"
+        rootF.mkdir()
+        reg_f.write_text(json.dumps({
+            "root": str(rootF.resolve()), "treeKey": root_hash(rootF),
+            "pid": holderF.pid, "url": f"http://127.0.0.1:{PH2}/mcp"}),
+            encoding="utf-8")
+        pf_e = Path(f"/tmp/1c-mcp-proxy-{root_hash(rootE)}.pid")
+        locker = subprocess.Popen(
+            [sys.executable, "-c",
+             "import fcntl,sys,time; f=open(sys.argv[1],'a+b'); "
+             "fcntl.flock(f,fcntl.LOCK_EX); print('locked',flush=True); "
+             "time.sleep(120)", str(pf_e)],
+            stdout=subprocess.PIPE, text=True)
+        lockers.append(locker)
+        locker.stdout.readline()
+        pf_e.write_text(f"{locker.pid}\n", encoding="utf-8")
+        re_start = run6(rootE, env={**env6, "WAIT_DEADLINE": "5"})
+        _lib.check("Т1: старт не усыновляет pid чужого стенда в свой pidfile",
+                   pf_e.read_text(encoding="utf-8").strip() == str(locker.pid)
+                   and holderF.poll() is None,
+                   f"rc={re_start.returncode}, pidfile={pf_e.read_text()!r}, "
+                   f"out={re_start.stdout[-300:]!r}, err={re_start.stderr[-300:]!r}")
+        _lib.check("Т1: старт назвал чужое дерево и отказал",
+                   re_start.returncode == 1 and "чужой стенд" in re_start.stderr
+                   and str(rootF.resolve()) in re_start.stderr,
+                   f"rc={re_start.returncode}, err={re_start.stderr[-300:]!r}")
     finally:
         kill_mocks()
+        for proc in lockers:
+            proc.kill()
+        for proc in lockers:
+            proc.wait()
         for proc in holders:
             proc.kill()
         for proc in holders:
