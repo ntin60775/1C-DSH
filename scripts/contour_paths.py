@@ -184,6 +184,41 @@ def tree_key(root) -> str:
 	return hashlib.sha1(str(Path(root).resolve()).encode("utf-8")).hexdigest()[:8]
 
 
+def is_worktree(root) -> bool:
+	"""Дерево — git-ворктри: `.git` является файлом, а не каталогом.
+
+	Зеркало `isWorktree` (src/contour.ts): подпись дерева для диагностики
+	и `--fix`, который трогает унаследованный факт только в ворктри.
+	"""
+	try:
+		return (Path(root) / ".git").is_file()
+	except OSError:
+		return False
+
+
+def local_fact(root, local, present=True) -> dict:
+	"""Факт `contour.local.json` по идентичности дерева.
+
+	@param root: realpath корня дерева.
+	@param local: разобранный `contour.local.json` (словарь).
+	@param present: файл существует и прочитан.
+
+	Возвращает `{kind, root, verified}`: `absent` — файла нет; `no-root` —
+	файл есть, `1c_db.root` не записан (унаследованная копия либо факт до
+	перезапуска стенда); `own` — root совпал с realpath дерева; `foreign` —
+	root чужой. `verified` истинно только у `own`.
+	"""
+	if not present:
+		return {"kind": "absent", "root": None, "verified": False}
+	raw = _string(_object(local, "1c_db"), "root")
+	if not raw:
+		return {"kind": "no-root", "root": None, "verified": False}
+	owner = _absolute(raw)
+	tree = _absolute(root)
+	return {"kind": "own" if owner == tree else "foreign",
+	        "root": owner, "verified": owner == tree}
+
+
 def _owner_alive(pid) -> bool:
 	"""Живость владельца порта — канон `ib_lock._stand_owner_alive`.
 
@@ -296,10 +331,15 @@ def connection_is_local_file(connection, root) -> bool:
 
 
 def _absolute(path) -> str:
-	"""Абсолютный путь без падения: цикл ссылок — лексический абсолют."""
+	"""Абсолютный путь без падения: цикл ссылок/NUL — лексический абсолют.
+
+	Ошибка разрешения (цикл, NUL в строке) не роняет диагностику: путь
+	остаётся строкой для сравнения, факт по нему недействителен
+	(fail-closed), а не traceback.
+	"""
 	try:
 		return str(Path(path).resolve())
-	except (OSError, RuntimeError):
+	except (OSError, RuntimeError, ValueError):
 		return os.path.abspath(str(path))
 
 
@@ -318,31 +358,66 @@ def _contour_marker(root):
 	return None
 
 
-def _db_share_owner(root):
-	"""Владелец из `.dsh/1c/db-share`: `(kind, root)`.
+def db_share_of(root) -> dict:
+	"""Объявленный шаринг `.dsh/1c/db-share` с причиной негодности.
 
-	`kind`: `absent` — файла нет, `owner` — одна абсолютная строка realpath,
-	`broken` — пустой/многострочный/относительный файл или ошибка чтения.
-	Битый share контур не понижает: правило остаётся своим (Т4).
+	Разбор один на диагностику и правило контура (`_db_share_owner` зовёт
+	эту функцию): своего второго парсера у doctor нет. `kind`: `absent` —
+	файла нет; `owner` — одна абсолютная строка, `root` — realpath
+	владельца, `line` — строка как записана (симлинк снимается только в
+	`root`); `broken` — пустой/многострочный/относительный файл, цикл
+	ссылок или ошибка чтения (включая не-UTF8), `reason` — текст для
+	оператора. Битый share контур не понижает: правило остаётся своим (Т4).
 	"""
 	path = Path(root) / LAYOUT_DIRS[0] / "db-share"
+	info = {"kind": "absent", "root": None, "line": None,
+	        "reason": None, "path": str(path)}
 	try:
 		text = path.read_text(encoding="utf-8")
 	except FileNotFoundError:
-		return "absent", None
-	except OSError:
-		return "broken", None
+		return info
+	except (OSError, UnicodeError) as error:
+		info.update({"kind": "broken",
+		             "reason": f"не читается: {getattr(error, 'strerror', None) or error}"})
+		return info
 	lines = [line.strip() for line in text.splitlines() if line.strip()]
-	if len(lines) != 1 or not Path(lines[0]).is_absolute():
-		return "broken", None
-	owner_path = Path(lines[0])
+	if not lines:
+		info.update({"kind": "broken",
+		             "reason": "пустой файл — ожидалась одна строка realpath"})
+		return info
+	if len(lines) != 1:
+		info.update({"kind": "broken",
+		             "reason": f"ожидалась одна строка realpath, строк: {len(lines)}"})
+		return info
+	line = lines[0]
+	info["line"] = line
+	if not Path(line).is_absolute():
+		info.update({"kind": "broken",
+		             "reason": f"ожидалась абсолютная строка realpath: {line}"})
+		return info
+	owner_path = Path(line)
 	try:
 		# Цикл ссылок (и битая ссылка) в пути владельца — битый share.
 		if os.path.lexists(str(owner_path)) and not owner_path.exists():
-			return "broken", None
-		return "owner", str(owner_path.resolve())
-	except (OSError, RuntimeError):
+			info.update({"kind": "broken",
+			             "reason": f"путь владельца не разрешается (цикл или "
+			                       f"битая ссылка): {line}"})
+			return info
+		info.update({"kind": "owner", "root": str(owner_path.resolve())})
+	except (OSError, RuntimeError) as error:
+		info.update({"kind": "broken",
+		             "reason": f"путь владельца не разрешается: {error}"})
+	return info
+
+
+def _db_share_owner(root):
+	"""Владелец из `.dsh/1c/db-share`: `(kind, root)` для правила контура."""
+	info = db_share_of(root)
+	if info["kind"] == "absent":
+		return "absent", None
+	if info["kind"] == "broken":
 		return "broken", None
+	return "owner", info["root"]
 
 
 def _base_contour(root):
@@ -357,7 +432,12 @@ def _base_contour(root):
 	# Правило контура без ib_lock не считается — вызывающий получает
 	# ImportError, а не догадку о базе.
 	from ib_lock import resolve_infobase_connection
-	connection = resolve_infobase_connection(str(root))
+	try:
+		connection = resolve_infobase_connection(str(root))
+	except (OSError, UnicodeError, ValueError):
+		# Нечитаемый вход привязки (не-UTF8 yaml) — не падение правила:
+		# подключение не объявлено, контур дальше считается fail-closed.
+		connection = None
 	marker = _contour_marker(root)
 	if marker is not None:
 		_, label, text = marker
@@ -423,14 +503,16 @@ def actual_db_url(contour, local, root, state_dir=None):
 	layer = _object(local, "1c_db")
 	url = _string(layer, "url")
 	fact = url if url and _string(layer, "desired_url") == desired else ""
-	tree_root = str(Path(root).resolve())
+	tree_root = _absolute(root)
 	fact_root = _string(layer, "root")
-	owner_root = str(Path(fact_root).resolve()) if fact_root else ""
+	# Битая строка root (NUL, цикл) — недействительный факт, а не падение:
+	# _absolute отдаёт лексический путь, сравнение с деревом даёт foreign.
+	owner_root = _absolute(fact_root) if fact_root else ""
 	if owner_root and owner_root != tree_root:
 		return {"kind": "foreign", "owner": owner_root, "desired": desired}
 	owner = proxy_owner(_url_port(fact or desired), state_dir)
 	if owner is not None:
-		port_root = str(Path(owner["root"]).resolve())
+		port_root = _absolute(owner["root"])
 		if port_root != tree_root:
 			return {"kind": "port-foreign", "owner": port_root,
 			        "desired": desired}

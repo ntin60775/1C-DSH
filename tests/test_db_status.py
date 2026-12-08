@@ -11,7 +11,10 @@
   spec: tickets/1c-db-tools-recovery/03-status-channel.md — группа «канал»
         после stand-замка: живой клиент (значение и секунды), живой без
         клиента (`last_seen_at: null`), молчащий прокси, владелец порта не
-        прокси (сетевой пробы нет).
+        прокси (сетевой пробы нет);
+  spec: tickets/tree-base-isolation/05-diagnostics-migration.md — `--status`
+        печатает эффективный контур строкой (`test|prod`, источник) по тому
+        же `contour_of`, что гейт, доставка и стартер.
   invariant: сборка ничего не гасит и не поднимает; Usr/Pwd и значения
         паролей не печатаются ни одной веткой (в т.ч. `;` внутри кавычек
         значения); недоступное помечается, а не выдаётся за факт.
@@ -275,6 +278,14 @@ try:
         r.returncode == 0 and "состояние стенда" in out,
         f"rc={r.returncode}, stdout={r.stdout[:400]!r}, "
         f"stderr={r.stderr[:400]!r}")
+    # spec: tickets/tree-base-isolation/05-diagnostics-migration.md,
+    #       «Что делается» — --status печатает эффективный контур строкой
+    #       по тому же contour_of, что гейт и стартер.
+    _lib.check(
+        "T5: --status печатает эффективный контур той же функцией правила",
+        "контур: test (источник locality)" in out
+        and out.index("url:") < out.index("контур:"),
+        out[:600])
     _lib.check(
         "критерий 1: группа «владелец порта» (ss) — порт и pid слушателя",
         f"pid {ln.pid}" in section(out, f"порт {port}"),
@@ -493,6 +504,23 @@ try:
         and "лок 1Cv8.1CL: не применим (серверная база)" in out_s
         and "stand-замок: не применим (серверная база" in out_s,
         f"rc={rs.returncode}, out={out_s[:500]!r}")
+    _lib.check(
+        "T5: серверная база без маркера — контур prod (источник locality)",
+        rs.returncode == 0
+        and "контур: prod (источник locality)" in out_s,
+        f"rc={rs.returncode}, out={out_s[:600]!r}")
+
+    # явный маркер сильнее вывода: строка называет источник marker
+    marker_port = free_port()
+    marker_root = project("contour-marker", marker_port)
+    (marker_root / ".dsh" / "1c" / "contour").write_text("prod\n",
+                                                         encoding="utf-8")
+    rm = run(marker_root, "--status")
+    out_m = rm.stdout + rm.stderr
+    _lib.check(
+        "T5: явный маркер контура — строка prod (источник marker)",
+        rm.returncode == 0 and "контур: prod (источник marker)" in out_m,
+        f"rc={rm.returncode}, out={out_m[:600]!r}")
 
     # ── критерий 4: канон — сырого pgrep-рецепта диагностики нет ──
     # Граница тикета: проверяется 1c-test-contour (канон-замена на --status —

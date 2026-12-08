@@ -9,16 +9,19 @@
   skills  — 16 контурных скиллов и 3 команды в пакете, пользовательских
             копий-затенений нет;
   mcp     — плагин Unica в профиле, `1c-testpilot`, `1c-db` (+ инстансы),
-            `1c-kd` из проектных входов и их живость;
+            `1c-kd` из проектных входов и их живость; факт url
+            (`contour.local.json`: свой root/чужой/без root) и объявленный
+            `db-share` (владелец, realpath, git-ignore);
   layout  — раскладка проекта: канон `.dsh/1c` и промежуточная `.dsh`;
   project — `v8project.yaml`, платформа, обязательный минимум топологии,
             `build/out`, движок стиля, запись в реестре проектов;
   state   — корень состояния контура, замки инфобаз, журнал гейтов.
 
 С `--fix` после проверок применяется механическая конвергенция проекта к
-эталону чистой установки (раздел `fix`): пины ibcmd, раскладка build/out,
-просроченные замки, остановка дизайнер-агентов и осиротевших DESIGNER в
-границах проекта, публикация ibsrv. Без `--fix` doctor read-only.
+эталону чистой установки (раздел `fix`): унаследованный local в git-ворктри,
+пины ibcmd, раскладка build/out, просроченные замки, остановка
+дизайнер-агентов и осиротевших DESIGNER в границах проекта, публикация
+ibsrv. Без `--fix` doctor read-only.
 
 Реестр проектов (`projects.json` в корне состояния) ведётся при переводе
 парка; doctor сверяет запись с фактом и дописывает в неё свой результат.
@@ -51,9 +54,12 @@ from contour_paths import (  # noqa: E402
 	channel_url,
 	contour_of,
 	db_fact_url,
+	db_share_of,
 	find_input,
+	is_worktree,
 	kd_url,
 	load_json,
+	local_fact,
 	parse_instances_at,
 	parse_profiles,
 	read_text,
@@ -503,6 +509,12 @@ def read_project(root: Path) -> dict:
 	contour, contour_path, contour_error = read_layout_json("contour.json")
 	local, local_path, local_error = read_layout_json("contour.local.json")
 	problems.extend(item for item in (contour_error, local_error) if item)
+	# Привязка дерева читается этими же файлами (ib_lock): не-UTF8 вход —
+	# причина вердикта, а не traceback и не молчаливое «база не объявлена».
+	for name in ("v8project.local.yaml", "v8project.yaml"):
+		path = root / name
+		if path.is_file() and read_text(path) is None:
+			problems.append(f"{name}: не читается (UTF-8)")
 	instances, instances_path = [], None
 	hit = find_input(root, "db-instances.yaml")
 	if hit is not None:
@@ -516,6 +528,10 @@ def read_project(root: Path) -> dict:
 		"contourPath": contour_path,
 		"local": local,
 		"localPath": local_path,
+		# Битый local уже назван в mcp.records; вердикты по нему не
+		# выдумываются — файл не прочитан, root неизвестен.
+		"localUnreadable": local_error is not None,
+		"share": db_share_of(root),
 		"instances": instances,
 		"instancesPath": instances_path,
 		"problems": problems,
@@ -526,6 +542,248 @@ def read_project(root: Path) -> dict:
 		# учётных данных.
 		"contourInfo": masked_contour(contour_of(root)),
 	}
+
+
+SHARE_RELATIVE = f"{LAYOUT_DIRS[0]}/db-share"
+PROJECT_MARKERS = ("v8project.yaml", "v8project.local.yaml",
+                   "v8project.test.local.yaml")
+
+
+def _is_project_root(root: Path) -> bool:
+	"""Корень — сам проект 1С, а не каталог внутри чужого (resolveProject).
+
+	Зеркало `resolveProject` (src/paths.ts): канон `.dsh/1c/contour.json`,
+	маркер `v8project*` либо пара `.dsh` + `src`. Шаринг на каталог внутри
+	проекта недействителен: владельцем объявляется корень дерева.
+	"""
+	if (root / LAYOUT_DIRS[0] / "contour.json").is_file():
+		return True
+	if any((root / marker).is_file() for marker in PROJECT_MARKERS):
+		return True
+	return (root / ".dsh").is_dir() and (root / "src").is_dir()
+
+
+def _git(root: Path, *args: str):
+	"""git в корне проекта; `None` — git не запустился (нет бинаря/таймаут)."""
+	try:
+		return subprocess.run(["git", "-C", str(root), *args],
+		                      capture_output=True, text=True, timeout=10)
+	except (OSError, subprocess.TimeoutExpired):
+		return None
+
+
+def _git_share_state(root: Path, relative: str):
+	"""`(tracked, ignored)` для `db-share`: True/False/None (не проверить).
+
+	Носитель правила git-ignore — git, как в `init_worktree.sh`
+	(`check-ignore`); вне репозитория или без git возвращается `None`, и
+	doctor честно предупреждает вместо догадки по тексту `.gitignore`.
+	"""
+	tracked_result = _git(root, "ls-files", "--error-unmatch", "--", relative)
+	tracked = tracked_result is not None and tracked_result.returncode == 0
+	ignored_result = _git(root, "check-ignore", "-q", relative)
+	ignored = None if ignored_result is None \
+		or ignored_result.returncode not in (0, 1) \
+		else ignored_result.returncode == 0
+	return tracked, ignored
+
+
+def check_contour_local(report: Report, root: Path, project: dict) -> None:
+	"""Вердикты `contour.local.json` по идентичности дерева.
+
+	Свой root — ok (факт проверен); чужой — FAIL `contour.foreign-local` с
+	обоими путями и рецептом; без root в ворктри — FAIL
+	`contour.local-no-root` (унаследованная копия), в основном дереве —
+	WARN: до перезапуска стенда факт недействителен, доставка монтирует
+	желаемый url. В `project.local` уходит `{root, verified}` для `--json`.
+	"""
+	present = project.get("localPath") is not None \
+		and not project.get("localUnreadable")
+	fact = local_fact(root, project.get("local") or {}, present)
+	project["localInfo"] = {"root": fact["root"],
+	                        "verified": fact["verified"]}
+	if fact["kind"] == "absent":
+		return
+	path = project.get("localPath")
+	tree = str(Path(root).resolve())
+	if fact["kind"] == "foreign":
+		recipe = (f"перезапусти стенд в этом дереве (scripts/start_1c_db.sh "
+		          f"{tree}) — стартер перепишет факт с root")
+		if is_worktree(root):
+			recipe += "; унаследованную копию удаляет doctor --fix"
+		report.fail(
+			"mcp",
+			f"local принадлежит другому дереву ({path}): root в local — "
+			f"{fact['root']}, корень дерева — {tree}; {recipe}",
+			code="contour.foreign-local")
+	elif fact["kind"] == "no-root":
+		if is_worktree(root):
+			report.fail(
+				"mcp",
+				f"local без root — унаследованная копия ({path}); факт "
+				f"недействителен: подними стенд в этом дереве "
+				f"(scripts/start_1c_db.sh {tree}) или удали файл: "
+				f"doctor --fix",
+				code="contour.local-no-root")
+		else:
+			report.warn(
+				"mcp",
+				f"local без root ({path}) — факт недействителен до "
+				f"перезапуска стенда: доставка монтирует желаемый url; "
+				f"перезапусти стенд — стартер перепишет факт с root",
+				code="contour.local-no-root")
+	else:
+		report.ok("mcp", f"local: свой факт url (root {fact['root']} "
+		          "совпал с деревом)", code="contour.local-ok")
+
+
+def check_db_share(report: Report, root: Path, project: dict) -> None:
+	"""Вердикты `.dsh/1c/db-share`: владелец, realpath, git-ignore.
+
+	Владелец — существующий корень проекта 1С (не каталог внутри чужого),
+	его факт или желание резолвится; битый/чужой/нерезолвящий share —
+	FAIL с причиной. Строка принимается через realpath: путь по симлинку
+	валиден, `root` в `--json` — realpath владельца. Git-ignore проверяется
+	тем же `git check-ignore`, что в init: не покрыт — WARN с готовой
+	строкой; файл уже в индексе git — FAIL (машино-локальный вход уехал в
+	репозиторий).
+	"""
+	info = project.get("share") or {}
+	project["shareInfo"] = {"kind": info.get("kind"), "root": info.get("root"),
+	                        "line": info.get("line"), "tracked": False,
+	                        "ignored": None}
+	if info.get("kind") == "absent":
+		return
+	if info.get("kind") == "broken":
+		report.fail(
+			"mcp",
+			f"db-share: {info.get('reason')} ({info.get('path')}); ожидалась "
+			"одна абсолютная строка realpath корня дерева-владельца",
+			code="contour.db-share-broken")
+		return
+	owner = info["root"]
+	if owner == str(Path(root).resolve()):
+		report.fail("mcp", f"db-share: владелец {owner} — само дерево; "
+		            "шаринг объявляется на другое дерево",
+		            code="contour.db-share-owner")
+		return
+	owner_path = Path(owner)
+	if not owner_path.is_dir():
+		report.fail("mcp", f"db-share: владелец {owner} не существует "
+		            f"({info.get('path')})", code="contour.db-share-owner")
+		return
+	if not _is_project_root(owner_path):
+		report.fail(
+			"mcp",
+			f"db-share: {owner} не проект 1С — нет .dsh/1c/contour.json и "
+			f"v8project*.yaml в корне ({info.get('path')})",
+			code="contour.db-share-owner")
+		return
+	try:
+		owner_project = read_project(owner_path)
+	except (OSError, UnicodeError, ValueError, RuntimeError) as error:
+		# Нечитаемый вход владельца (включая не-UTF8 v8project.yaml) —
+		# контурный вердикт, а не traceback диагностики.
+		report.fail(
+			"mcp",
+			f"db-share: входы владельца {owner} не читаются: "
+			f"{type(error).__name__}: {error}",
+			code="contour.db-share-broken")
+		return
+	if owner_project["problems"]:
+		report.fail(
+			"mcp",
+			f"db-share: входы владельца {owner} не читаются: "
+			f"{'; '.join(owner_project['problems'])}",
+			code="contour.db-share-broken")
+		return
+	fact = actual_db_url(owner_project["contour"], owner_project["local"],
+	                     owner_path)
+	if fact["kind"] == "foreign":
+		report.fail(
+			"mcp",
+			f"db-share: local владельца {owner} принадлежит дереву "
+			f"{fact['owner']} — факт/желание не резолвится",
+			code="contour.db-share-owner")
+		return
+	if fact["kind"] == "port-foreign":
+		report.fail(
+			"mcp",
+			f"db-share: порт владельца {owner} занят живым стендом дерева "
+			f"{fact['owner']} — факт/желание не резолвится",
+			code="contour.db-share-owner")
+		return
+	tracked, ignored = _git_share_state(root, SHARE_RELATIVE)
+	project["shareInfo"].update({"tracked": tracked, "ignored": ignored})
+	how = "факт" if fact["kind"] == "own" else "желание"
+	message = (f"db-share: владелец {owner} — проект 1С, {how} резолвится "
+	           f"({fact['desired'] if fact['kind'] != 'own' else fact['url']})")
+	path = info.get("path")
+	if tracked:
+		report.fail(
+			"mcp",
+			f"{message}; но файл {path} уже в git — машино-локальный вход "
+			f"закоммичен: убери из индекса (git rm --cached) и добавь в "
+			f".gitignore строку {SHARE_RELATIVE}",
+			code="contour.db-share-tracked")
+	elif ignored is True:
+		report.ok("mcp", f"{message}; {path} покрыт git-ignore",
+		          code="contour.db-share-ok")
+	elif ignored is False:
+		report.warn(
+			"mcp",
+			f"{message}; {path} не покрыт git-ignore — добавь строку в "
+			f".gitignore: {SHARE_RELATIVE}",
+			code="contour.db-share-not-ignored")
+	else:
+		report.warn(
+			"mcp",
+			f"{message}; git-ignore не проверен (нет git или проект не "
+			f"git-репозиторий) — добавь строку в .gitignore: "
+			f"{SHARE_RELATIVE}",
+			code="contour.db-share-not-ignored")
+
+
+def migration_summary(report: Report, root: Path) -> None:
+	"""Сколько деревьев/проектов ждут перезапуска стенда (local без root).
+
+	Считаются текущее дерево и записи реестра проектов; строка одна, в
+	разделе project. Это миграционная сводка парка после обновления:
+	перезапуск стенда переписывает факт с root, до него local
+	недействителен.
+	"""
+	roots = [str(Path(root).resolve())]
+	data, error = load_json(registry_path())
+	if error is None and isinstance(data, dict) \
+			and isinstance(data.get("projects"), dict):
+		roots.extend(item for item in data["projects"] if Path(item).is_dir())
+	seen, waiting, broken = set(), [], []
+	for item in roots:
+		resolved = str(Path(item).resolve())
+		if resolved in seen:
+			continue
+		seen.add(resolved)
+		hit = find_input(resolved, "contour.local.json")
+		if hit is None:
+			continue
+		local, error = load_json(hit[0])
+		if error is not None or local is None:
+			# Битый local парка не выпадает молча: он считается отдельно и
+			# называется своим путём — иначе миграция врёт «ноль».
+			broken.append(str(Path(hit[0]).resolve()))
+			continue
+		if local_fact(resolved, local, True)["kind"] == "no-root":
+			waiting.append(resolved)
+	wait = " — нет" if not waiting else f" — {', '.join(waiting)}"
+	bad = "" if not broken else f" — {', '.join(broken)}"
+	message = (f"миграция: ждут перезапуска стенда (local без root): "
+	           f"{len(waiting)}{wait}; local не читается: "
+	           f"{len(broken)}{bad}")
+	if waiting or broken:
+		report.warn("project", message + "; стартер перепишет факт с root "
+		            "при подъёме стенда", code="project.migration-local")
+	else:
+		report.ok("project", message)
 
 
 def http_alive(url: str, timeout: float = 3.0):
@@ -937,6 +1195,9 @@ def check_mcp(report: Report, root: Path, no_ping: bool, bundle: dict) -> dict:
 		# Битый вход останавливает чтение: MCP-записи взяли бы умолчания
 		# молча, а прод-адрес оказался бы чужим (fail-closed Т6).
 		report.fail("mcp", f"MCP-записи не прочитаны: {problem}", code="mcp.records")
+	# Вердикты контура до живости серверов: их коды — первые причины раздела.
+	check_contour_local(report, root, project)
+	check_db_share(report, root, project)
 	servers = []
 	records = [
 		{"name": "unica", "transport": "stdio"},
@@ -1473,6 +1734,10 @@ def check_project(report: Report, root: Path, project: dict) -> None:
 	report.ok("project", "v8project.yaml на месте")
 	contour = project.get("contourInfo") or {}
 	report.sections["project"]["contour"] = project.get("contourInfo")
+	# local и db-share — рядом с contour: машинный факт и объявленный шаринг.
+	report.sections["project"]["local"] = project.get("localInfo") \
+		or {"root": None, "verified": False}
+	report.sections["project"]["share"] = project.get("shareInfo")
 	report.ok(
 		"project",
 		f"контур: {contour.get('kind', '?')} "
@@ -1485,6 +1750,7 @@ def check_project(report: Report, root: Path, project: dict) -> None:
 	check_build_out(report, root)
 	check_style(report, root)
 	check_registry(report, root)
+	migration_summary(report, root)
 
 
 # ── 7. state ────────────────────────────────────────────────────────────────
@@ -1717,6 +1983,66 @@ def _fix_ibsrv(root: Path, report: Report, act) -> None:
 			            + " ".join(command), code="fix.ibsrv-manual")
 
 
+def _fix_contour_local(root: Path, act) -> None:
+	"""Удалить унаследованный local в git-ворктри; основное дерево не трогать.
+
+	Унаследованный — local без `root` либо с чужим root: факт недействителен,
+	и доставка не смонтирует базу этого дерева. Удаление — `unlink`
+	абсолютного пути под корнем проекта, по строке отчёта на файл. В
+	основном дереве local — легитимный факт до перезапуска стенда:
+	автоматически не удаляется, причина называется.
+	"""
+	worktree = is_worktree(root)
+	tree = Path(root).resolve()
+	for name in LAYOUT_DIRS:
+		path = root / name / "contour.local.json"
+		if not path.is_file():
+			continue
+		data, error = load_json(path)
+		if error is not None or data is None:
+			continue  # битый вход называет диагностика, не --fix
+		if local_fact(root, data, True)["kind"] not in ("no-root", "foreign"):
+			continue
+		absolute = Path(os.path.abspath(str(path)))
+		try:
+			absolute.relative_to(tree)
+		except ValueError:
+			act("fail", "fix.contour-local",
+			    f"local вне корня проекта — не удаляю ({absolute})")
+			continue
+		if not worktree:
+			act("warn", "fix.contour-local-main",
+			    f"local основного дерева не удалён ({absolute}): до "
+			    f"перезапуска стенда это легитимный факт — перезапусти "
+			    f"стенд, стартер перепишет root")
+			continue
+		# Лексический путь под корнем ещё не значит файл в дереве: `.dsh/1c`
+		# (или сам local) может быть симлинком наружу. Удалять можно только
+		# resolved-путь под resolved-корнем; иначе — именованный отказ.
+		try:
+			resolved = path.resolve()
+		except (OSError, RuntimeError, ValueError) as error:
+			act("fail", "fix.contour-local-outside",
+			    f"local не разрешается ({absolute}): {error} — не удаляю")
+			continue
+		try:
+			resolved.relative_to(tree)
+		except ValueError:
+			act("fail", "fix.contour-local-outside",
+			    f"local ведёт за пределы дерева ({absolute} → {resolved}); "
+			    f"корень дерева — {tree}; раскладка {name} — симлинк "
+			    f"наружу, не удаляю")
+			continue
+		try:
+			absolute.unlink()
+		except OSError as error:
+			act("fail", "fix.contour-local",
+			    f"унаследованный local не удалён ({absolute}): {error}")
+			continue
+		act("ok", "fix.contour-local", f"удалён унаследованный local: "
+		    f"{absolute} — root перепишет стартер при подъёме стенда")
+
+
 def apply_fix(report: Report, root: Path) -> None:
 	"""Механическая конвергенция проекта к эталону чистой установки.
 
@@ -1730,6 +2056,9 @@ def apply_fix(report: Report, root: Path) -> None:
 	def act(level, code, message):
 		actions.append({"code": code, "message": message})
 		getattr(report, level)("fix", message, code=code)
+
+	# 0. унаследованный local в git-ворктри: чужой факт недействителен.
+	_fix_contour_local(root, act)
 
 	# a. пины providers: недостающие ibcmd дописываются, чужое — конфликт.
 	added, prov_conflicts, removed = topology_fix.fix_providers(root, False)
@@ -1776,9 +2105,10 @@ def apply_fix(report: Report, root: Path) -> None:
 USAGE = ("Запуск: python3 doctor.py [project-root] [--json] [--no-ping] "
          "[--profile NAME] [--fix]\n"
          "  --fix  механическая конвергенция проекта к эталону чистой установки:\n"
-         "         пины ibcmd, раскладка build/out, просроченные замки, остановка\n"
-         "         дизайнер-агентов и осиротевших DESIGNER в границах проекта,\n"
-         "         публикация ibsrv. Без --fix read-only.")
+         "         унаследованный local в git-ворктри, пины ibcmd, раскладка\n"
+         "         build/out, просроченные замки, остановка дизайнер-агентов и\n"
+         "         осиротевших DESIGNER в границах проекта, публикация ibsrv.\n"
+         "         Без --fix read-only.")
 
 
 def parse_args(argv):

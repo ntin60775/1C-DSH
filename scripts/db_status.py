@@ -387,6 +387,13 @@ def _report(root: Path, instance: str) -> int:
 	print("── состояние стенда 1c-db ──")
 	print(f"корень: {root}")
 	print(f"url: {url}" + (f" (канал {channel})" if channel else ""))
+	# Эффективный контур — то же правило, что у гейта, доставки и стартера
+	# (contour_paths.contour_of): маркер, legacy, локальность, db-share.
+	try:
+		contour = contour_paths.contour_of(root)
+		print(f"контур: {contour['kind']} (источник {contour['source']})")
+	except (ImportError, OSError, UnicodeError, ValueError) as error:
+		print(f"контур: не определён ({error})")
 	for note in notes:
 		print(f"  ! {note}")
 

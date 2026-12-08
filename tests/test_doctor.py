@@ -45,7 +45,21 @@
         с именем канала, свежий — без WARN, не прокси тулкита (404) — пропуск
         без смены вердикта liveness; инстансы `db-instances.yaml` — по каждому
         каналу; `mcp.db-down` говорит о бюджете реконнекта, а не об отказавших
-        инструментах.
+        инструментах;
+  spec: tickets/tree-base-isolation/05-diagnostics-migration.md — критерий 1
+        (четыре состояния local: чужой root — FAIL, ворктри без root — FAIL,
+        основное без root — WARN, свой — ok; `--fix` удаляет унаследованный
+        local только в ворктри и пишет строку отчёта), критерий 2
+        (`db-share`: валидный — ok, владелец не проект — FAIL, путь через
+        симлинк — realpath, не в git-ignore — WARN с готовой строкой, битый —
+        FAIL), критерий 3 (`--json` несёт `project.local` и `contour`);
+  invariant: T5 — `--fix` в основном дереве local не удаляет (легитимный факт
+        до перезапуска стенда); doctor не падает на не-UTF8 и каталоге вместо
+        `db-share`; миграционная строка считает local без root;
+  invariant: T5 ревью — `--fix` не удаляет local за симлинком раскладки
+        наружу; нечитаемый вход владельца share и NUL в `local.root` дают
+        вердикт, а не traceback; миграция считает и называет нечитаемый
+        local парка.
 
 Сеть: фикстуры без стаба пробуют только заведомо закрытый 127.0.0.1:1
 (проба `1c-db` даёт WARN, а не FAIL); проба канала — локальный стаб на
@@ -54,6 +68,7 @@
 import json
 import os
 from collections import defaultdict
+import shutil
 import socket
 import subprocess
 import sys
@@ -421,6 +436,69 @@ def write_registry(fx: Fixture, entry=None, raw=None) -> Path:
 		         "contour_version": "9.9.9", "migrated_at": "2026-11-12"}
 	path.write_text(json.dumps({"version": 1,
 	                            "projects": {str(fx.project): entry}},
+	                           ensure_ascii=False), encoding="utf-8")
+	return path
+
+
+def t5_fixture(tmp: Path, name: str) -> Fixture:
+	"""Фикстура Т5: установка контура, проект и маркер test как у здоровой."""
+	fx = Fixture(tmp / name)
+	make_testpilot(fx)
+	write_install(fx, make_package(tmp / name / "pkgsrc"))
+	write_project(fx)
+	return fx
+
+
+def make_worktree(root: Path) -> None:
+	"""Подпись git-ворктри: `.git` — файл (канон isWorktree)."""
+	(root / ".git").write_text(f"gitdir: {root}.git\n", encoding="utf-8")
+
+
+def write_local(fx: Fixture, *, root=None, url="http://127.0.0.1:1/mcp"):
+	"""Факт url в contour.local.json; `root=None` — унаследованная копия."""
+	layer = {"url": url, "desired_url": url}
+	if root is not None:
+		layer["root"] = str(Path(root).resolve())
+	(fx.project / ".dsh" / "1c" / "contour.local.json").write_text(
+		json.dumps({"1c_db": layer}), encoding="utf-8")
+
+
+def make_owner(base: Path, name: str = "owner", url="http://127.0.0.1:2/mcp") -> Path:
+	"""Проект-владелец шаринга: входы контура и v8project.yaml."""
+	owner = (base / name).resolve()
+	(owner / ".dsh" / "1c").mkdir(parents=True)
+	(owner / ".dsh" / "1c" / "contour.json").write_text(
+		json.dumps({"1c_db": {"url": url}}), encoding="utf-8")
+	(owner / "v8project.yaml").write_text(
+		"workPath: build\nformat: DESIGNER\n", encoding="utf-8")
+	return owner
+
+
+def git_init(root: Path) -> None:
+	result = subprocess.run(["git", "init", "-q", "-b", "main", str(root)],
+	                        capture_output=True, text=True)
+	if result.returncode != 0:
+		raise RuntimeError(result.stderr)
+
+
+def env_with_git(fx: Fixture) -> dict:
+	"""PATH с git: фикстура иначе видит только свой bin."""
+	git_bin = shutil.which("git")
+	if git_bin is None:
+		return {"PATH": str(fx.bin)}
+	return {"PATH": f"{Path(git_bin).parent}:{fx.bin}"}
+
+
+def write_registry_roots(fx: Fixture, roots) -> Path:
+	"""Реестр парка: запись на каждый корень (миграционная сводка doctor)."""
+	path = fx.home / ".dsh" / "state" / "1c" / "projects.json"
+	path.parent.mkdir(parents=True, exist_ok=True)
+	projects = {
+		str(root): {"path": str(root), "layout": "dsh",
+		            "contour_version": "9.9.9", "migrated_at": "2026-11-12"}
+		for root in roots
+	}
+	path.write_text(json.dumps({"version": 1, "projects": projects},
 	                           ensure_ascii=False), encoding="utf-8")
 	return path
 
@@ -884,7 +962,9 @@ def main() -> int:
 		      f"rc={loop['result'].returncode}, contour={loop_info!r}, "
 		      f"stderr={loop['result'].stderr[-200:]!r}")
 
-		# ── T4 P3.8: цикл ссылок в db-share — битый share, свой контур ──
+		# ── T4 P3.8 / T5: цикл ссылок в db-share — битый share, свой контур ──
+		# T5: битый share теперь FAIL (диагностика), правило контура Т4 не
+		# меняется — свой контур остаётся fail-closed.
 		fx_loop_share = Fixture(Path(tmp) / "contour-loop-share")
 		make_testpilot(fx_loop_share)
 		write_install(fx_loop_share,
@@ -898,8 +978,11 @@ def main() -> int:
 			str(fx_loop_share.project / "loop-owner") + "\n", encoding="utf-8")
 		loop_share = fx_loop_share.report()
 		loop_share_info = loop_share["data"]["project"].get("contour") or {}
-		check("T4 P3.8: цикл ссылок в db-share — свой контур, doctor жив",
-		      loop_share["result"].returncode == 0
+		check("T4/T5: цикл ссылок в db-share — FAIL share, свой контур, "
+		      "doctor жив",
+		      loop_share["result"].returncode == 1
+		      and ("mcp", "contour.db-share-broken")
+		      in failing(loop_share["data"])
 		      and loop_share_info.get("kind") == "test"
 		      and loop_share_info.get("source") == "locality",
 		      f"rc={loop_share['result'].returncode}, "
@@ -1464,6 +1547,446 @@ def main() -> int:
 		      and pin_file["data"]["project"]["code"] == "project.platform-pin-shape"
 		      and pin_file["result"].returncode == 1,
 		      json.dumps(pin_file["data"]["project"], ensure_ascii=False)[:500])
+
+		# ── T5: local — четыре состояния факта url ──
+		# spec: tickets/tree-base-isolation/05-diagnostics-migration.md,
+		#       «Что делается» 1 — чужой root/ворктри без root/основное без
+		#       root/свой root дают FAIL/FAIL/WARN/ok.
+		foreign = (Path(tmp) / "t5-foreign-tree").resolve()
+		foreign.mkdir(parents=True)
+		fx_foreign = t5_fixture(Path(tmp), "t5-local-foreign")
+		make_worktree(fx_foreign.project)
+		write_local(fx_foreign, root=foreign)
+		rep_foreign = fx_foreign.report()
+		foreign_msg = rep_foreign["data"]["mcp"]["message"] or ""
+		check("T5 local — чужой root в ворктри: FAIL contour.foreign-local",
+		      rep_foreign["result"].returncode == 1
+		      and ("mcp", "contour.foreign-local") in failing(rep_foreign["data"]),
+		      rep_foreign["result"].stdout[-700:])
+		check("T5 local — чужой root: оба пути и рецепт в тексте",
+		      str(foreign) in foreign_msg
+		      and str(fx_foreign.project.resolve()) in foreign_msg
+		      and "--fix" in foreign_msg and "перезапусти" in foreign_msg.lower(),
+		      foreign_msg[:700])
+		check("T5 local — --json: чужой root и verified false",
+		      "local" in rep_foreign["data"]["project"]
+		      and (rep_foreign["data"]["project"]["local"] or {}).get("root")
+		      == str(foreign)
+		      and (rep_foreign["data"]["project"]["local"] or {}).get("verified")
+		      is False,
+		      json.dumps(rep_foreign["data"]["project"], ensure_ascii=False)[:600])
+
+		fx_wt = t5_fixture(Path(tmp), "t5-local-wt-no-root")
+		make_worktree(fx_wt.project)
+		write_local(fx_wt)
+		rep_wt = fx_wt.report()
+		wt_msg = rep_wt["data"]["mcp"]["message"] or ""
+		check("T5 local — ворктри без root: FAIL contour.local-no-root",
+		      rep_wt["result"].returncode == 1
+		      and ("mcp", "contour.local-no-root") in failing(rep_wt["data"]),
+		      rep_wt["result"].stdout[-700:])
+		check("T5 local — ворктри без root: «унаследованная копия» и рецепт",
+		      "унаследован" in wt_msg and "start_1c_db.sh" in wt_msg
+		      and "--fix" in wt_msg,
+		      wt_msg[:700])
+
+		fx_main = t5_fixture(Path(tmp), "t5-local-main-no-root")
+		write_registry(fx_main)
+		write_local(fx_main)
+		rep_main = fx_main.report()
+		main_msg = rep_main["data"]["mcp"]["message"] or ""
+		check("T5 local — основное дерево без root: WARN contour.local-no-root, rc 0",
+		      rep_main["result"].returncode == 0
+		      and rep_main["data"]["mcp"]["status"] == "warn"
+		      and rep_main["data"]["mcp"]["code"] == "contour.local-no-root",
+		      json.dumps(rep_main["data"]["mcp"], ensure_ascii=False)[:700])
+		check("T5 local — основное без root: перезапуск стенда и желаемый url",
+		      "перезапусти" in main_msg.lower() and "желаем" in main_msg.lower()
+		      and "root" in main_msg,
+		      main_msg[:700])
+		check("T5 local — основное без root: --json local root null, verified false",
+		      "local" in rep_main["data"]["project"]
+		      and (rep_main["data"]["project"]["local"] or {}).get("root") is None
+		      and (rep_main["data"]["project"]["local"] or {}).get("verified")
+		      is False,
+		      json.dumps(rep_main["data"]["project"], ensure_ascii=False)[:600])
+		# spec: тикет, «Что делается» — миграционная сводка строкой отчёта.
+		migration = [item for item in (rep_main["data"]["project"]["messages"] or [])
+		             if "ждут перезапуска стенда" in item]
+		check("T5 миграция — строка «ждут перезапуска стенда (local без root): 1»",
+		      len(migration) == 1 and "local без root): 1" in migration[0]
+		      and str(fx_main.project.resolve()) in migration[0],
+		      json.dumps(migration, ensure_ascii=False)[:600])
+
+		fx_own = t5_fixture(Path(tmp), "t5-local-own")
+		(fx_own.project / ".dsh" / "1c" / "contour").unlink()
+		write_local(fx_own, root=fx_own.project)
+		rep_own = fx_own.report()
+		own_local = rep_own["data"]["project"].get("local") or {}
+		own_messages = rep_own["data"]["mcp"]["messages"] or []
+		own_contour = rep_own["data"]["project"].get("contour") or {}
+		check("T5 local — свой root: verified true и root дерева в --json",
+		      own_local.get("root") == str(fx_own.project.resolve())
+		      and own_local.get("verified") is True,
+		      json.dumps(own_local, ensure_ascii=False)[:500])
+		check("T5 local — свой root: ok-строка, FAIL local нет",
+		      rep_own["result"].returncode == 0
+		      and ("mcp", "contour.foreign-local") not in failing(rep_own["data"])
+		      and ("mcp", "contour.local-no-root") not in failing(rep_own["data"])
+		      and any("свой факт" in item for item in own_messages),
+		      rep_own["result"].stdout[-700:])
+		check("T5 --json: локальная без маркера — контур test/locality",
+		      own_contour.get("kind") == "test"
+		      and own_contour.get("source") == "locality",
+		      json.dumps(own_contour, ensure_ascii=False)[:500])
+
+		# ── T5: --fix удаляет унаследованный local только в ворктри ──
+		# spec: тикет, «Что делается» 2 — по строке отчёта на файл, путь
+		#       абсолютный; основное дерево не трогается.
+		fx_fix_wt = t5_fixture(Path(tmp), "t5-fix-wt")
+		make_worktree(fx_fix_wt.project)
+		write_local(fx_fix_wt)
+		inherited = fx_fix_wt.project / ".dsh" / "1c" / "contour.local.json"
+		rep_fix_wt = fx_fix_wt.report("--fix")
+		fix_actions = rep_fix_wt["data"]["fix"]["actions"] or []
+		fix_line = [item for item in fix_actions
+		            if item["code"] == "fix.contour-local"]
+		check("T5 --fix — унаследованный local ворктри удалён",
+		      not inherited.exists(),
+		      rep_fix_wt["result"].stdout[-700:])
+		check("T5 --fix — строка отчёта на файл с абсолютным путём",
+		      len(fix_line) == 1 and str(inherited) in fix_line[0]["message"],
+		      json.dumps(fix_line, ensure_ascii=False)[:600])
+		check("T5 --fix — первый прогон диагностирует FAIL (rc 1)",
+		      rep_fix_wt["result"].returncode == 1
+		      and ("mcp", "contour.local-no-root")
+		      in failing(rep_fix_wt["data"]),
+		      rep_fix_wt["result"].stdout[-700:])
+		rep_fix_wt2 = fx_fix_wt.report("--fix")
+		check("T5 --fix — второй прогон: FAIL исчез, действий нет",
+		      rep_fix_wt2["result"].returncode == 0
+		      and not any(item["code"] == "fix.contour-local"
+		                  for item in (rep_fix_wt2["data"]["fix"]["actions"] or [])),
+		      rep_fix_wt2["result"].stdout[-700:])
+
+		fx_fix_foreign = t5_fixture(Path(tmp), "t5-fix-wt-foreign")
+		make_worktree(fx_fix_foreign.project)
+		write_local(fx_fix_foreign, root=foreign)
+		foreign_local = fx_fix_foreign.project / ".dsh" / "1c" / "contour.local.json"
+		fx_fix_foreign.report("--fix")
+		check("T5 --fix — чужой root в ворктри тоже унаследован и удалён",
+		      not foreign_local.exists(),
+		      "файл остался")
+
+		fx_fix_main = t5_fixture(Path(tmp), "t5-fix-main")
+		write_registry(fx_fix_main)
+		write_local(fx_fix_main)
+		main_local = fx_fix_main.project / ".dsh" / "1c" / "contour.local.json"
+		rep_fix_main = fx_fix_main.report("--fix")
+		check("T5 --fix — local основного дерева автоматически не удалён",
+		      main_local.exists(), "файл удалён")
+		check("T5 --fix — в отчёте нет удаления local основного дерева",
+		      not any(item["code"] == "fix.contour-local"
+		                  for item in (rep_fix_main["data"]["fix"]["actions"] or [])))
+		check("T5 --fix — причина бездействия в основном дереве названа",
+		      any(item["code"] == "fix.contour-local-main"
+		          for item in (rep_fix_main["data"]["fix"]["actions"] or [])),
+		      json.dumps(rep_fix_main["data"]["fix"]["actions"],
+		                 ensure_ascii=False)[:700])
+
+		# ── T5: db-share — владелец, realpath, git-ignore ──
+		# spec: тикет, «Что делается» 3 и критерий 2.
+		fx_share = t5_fixture(Path(tmp), "t5-share-valid")
+		owner = make_owner(Path(tmp) / "t5-share-valid", "owner")
+		git_init(fx_share.project)
+		(fx_share.project / ".gitignore").write_text(
+			".dsh/1c/db-share\n", encoding="utf-8")
+		share_file = fx_share.project / ".dsh" / "1c" / "db-share"
+		share_file.write_text(str(owner) + "\n", encoding="utf-8")
+		rep_share = fx_share.report(extra_env=env_with_git(fx_share))
+		share_json = rep_share["data"]["project"].get("share") or {}
+		check("T5 share — валидный: rc 0, FAIL contour.db-share* нет",
+		      rep_share["result"].returncode == 0
+		      and not [item for item in failing(rep_share["data"])
+		               if item[1].startswith("contour.db-share")],
+		      rep_share["result"].stdout[-700:])
+		check("T5 share — --json: владелец realpath, файл в git-ignore",
+		      share_json.get("root") == str(owner)
+		      and share_json.get("ignored") is True
+		      and share_json.get("line") == str(owner),
+		      json.dumps(share_json, ensure_ascii=False)[:600])
+
+		plain = (Path(tmp) / "t5-share-plain" / "plain").resolve()
+		plain.mkdir(parents=True)
+		(plain / "readme.txt").write_text("не 1С\n", encoding="utf-8")
+		fx_plain = t5_fixture(Path(tmp), "t5-share-not-project")
+		(fx_plain.project / ".dsh" / "1c" / "db-share").write_text(
+			str(plain) + "\n", encoding="utf-8")
+		rep_plain = fx_plain.report()
+		check("T5 share — владелец не проект 1С: FAIL contour.db-share-owner",
+		      rep_plain["result"].returncode == 1
+		      and ("mcp", "contour.db-share-owner") in failing(rep_plain["data"])
+		      and "не проект 1С" in (rep_plain["data"]["mcp"]["message"] or ""),
+		      json.dumps(rep_plain["data"]["mcp"], ensure_ascii=False)[:700])
+
+		fx_link = t5_fixture(Path(tmp), "t5-share-link")
+		link_owner = make_owner(Path(tmp) / "t5-share-link", "owner")
+		link = Path(tmp) / "t5-share-link" / "owner-link"
+		os.symlink(link_owner, link)
+		git_init(fx_link.project)
+		(fx_link.project / ".gitignore").write_text(
+			".dsh/1c/db-share\n", encoding="utf-8")
+		(fx_link.project / ".dsh" / "1c" / "db-share").write_text(
+			str(link) + "\n", encoding="utf-8")
+		rep_link = fx_link.report(extra_env=env_with_git(fx_link))
+		link_json = rep_link["data"]["project"].get("share") or {}
+		check("T5 share — путь через симлинк валиден по realpath",
+		      rep_link["result"].returncode == 0
+		      and not [item for item in failing(rep_link["data"])
+		               if item[1].startswith("contour.db-share")]
+		      and link_json.get("root") == str(link_owner)
+		      and link_json.get("line") == str(link),
+		      json.dumps(link_json, ensure_ascii=False)[:600])
+
+		fx_ignore = t5_fixture(Path(tmp), "t5-share-not-ignored")
+		ignore_owner = make_owner(Path(tmp) / "t5-share-not-ignored", "owner")
+		git_init(fx_ignore.project)
+		(fx_ignore.project / ".gitignore").write_text("build/\n", encoding="utf-8")
+		(fx_ignore.project / ".dsh" / "1c" / "db-share").write_text(
+			str(ignore_owner) + "\n", encoding="utf-8")
+		rep_ignore = fx_ignore.report(extra_env=env_with_git(fx_ignore))
+		ignore_message = rep_ignore["data"]["mcp"]["message"] or ""
+		check("T5 share — не в git-ignore: WARN contour.db-share-not-ignored",
+		      rep_ignore["result"].returncode == 0
+		      and rep_ignore["data"]["mcp"]["code"]
+		      == "contour.db-share-not-ignored",
+		      json.dumps(rep_ignore["data"]["mcp"], ensure_ascii=False)[:700])
+		check("T5 share — WARN несёт готовую строку .dsh/1c/db-share",
+		      ".dsh/1c/db-share" in ignore_message
+		      and ".gitignore" in ignore_message,
+		      ignore_message[:700])
+
+		fx_tracked = t5_fixture(Path(tmp), "t5-share-tracked")
+		tracked_owner = make_owner(Path(tmp) / "t5-share-tracked", "owner")
+		git_init(fx_tracked.project)
+		(fx_tracked.project / ".gitignore").write_text(
+			".dsh/1c/db-share\n", encoding="utf-8")
+		tracked_share = fx_tracked.project / ".dsh" / "1c" / "db-share"
+		tracked_share.write_text(str(tracked_owner) + "\n", encoding="utf-8")
+		subprocess.run(["git", "-C", str(fx_tracked.project), "add", "-f",
+		                ".dsh/1c/db-share"], capture_output=True, text=True)
+		rep_tracked = fx_tracked.report(extra_env=env_with_git(fx_tracked))
+		check("T5 share — файл уже в git: FAIL contour.db-share-tracked",
+		      rep_tracked["result"].returncode == 1
+		      and ("mcp", "contour.db-share-tracked")
+		      in failing(rep_tracked["data"]),
+		      json.dumps(rep_tracked["data"]["mcp"], ensure_ascii=False)[:700])
+
+		fx_broken = t5_fixture(Path(tmp), "t5-share-broken")
+		broken_share = fx_broken.project / ".dsh" / "1c" / "db-share"
+		broken_cases = (
+			("многострочный", "one\ntwo\n", "строк: 2"),
+			("относительный", "../owner\n", "абсолютн"),
+			("не-UTF8", b"\xff\xfe\n", "не читается"),
+			("каталог вместо файла", None, "не читается"),
+		)
+		for label, content, needle in broken_cases:
+			if content is None:
+				if broken_share.exists():
+					broken_share.unlink()
+				broken_share.mkdir()
+			elif isinstance(content, bytes):
+				broken_share.write_bytes(content)
+			else:
+				broken_share.write_text(content, encoding="utf-8")
+			rep_broken = fx_broken.report()
+			check(f"T5 share — битый ({label}): FAIL contour.db-share-broken",
+			      rep_broken["result"].returncode == 1
+			      and ("mcp", "contour.db-share-broken")
+			      in failing(rep_broken["data"])
+			      and needle in (rep_broken["data"]["mcp"]["message"] or ""),
+			      json.dumps(rep_broken["data"]["mcp"],
+			                 ensure_ascii=False)[:700])
+
+		# ── T5 P1 ревью: --fix не удаляет local за симлинком раскладки ──
+		# spec: тикет, «Что делается» 2 — удаление безопасно и в границах
+		#       дерева; раскладка-симлинк наружу не даёт трогать чужой файл.
+		fx_outside = t5_fixture(Path(tmp), "t5-fix-outside")
+		make_worktree(fx_outside.project)
+		outside = (Path(tmp) / "t5-fix-outside" / "outside").resolve()
+		shutil.copytree(fx_outside.project / ".dsh" / "1c", outside)
+		outside_local = outside / "contour.local.json"
+		outside_local.write_text(json.dumps({"1c_db": {
+			"url": "http://127.0.0.1:1/mcp",
+			"desired_url": "http://127.0.0.1:1/mcp"}}), encoding="utf-8")
+		shutil.rmtree(fx_outside.project / ".dsh" / "1c")
+		os.symlink(outside, fx_outside.project / ".dsh" / "1c")
+		rep_outside = fx_outside.report("--fix")
+		outside_actions = rep_outside["data"]["fix"]["actions"] or []
+		outside_line = [item for item in outside_actions
+		                if item["code"] == "fix.contour-local-outside"]
+		check("T5 P1 --fix — local за симлинком раскладки не удалён",
+		      outside_local.exists(),
+		      rep_outside["result"].stdout[-700:])
+		check("T5 P1 --fix — отказ назван: файл вне дерева и корень",
+		      len(outside_line) == 1
+		      and str(outside) in outside_line[0]["message"]
+		      and str(fx_outside.project.resolve()) in outside_line[0]["message"],
+		      json.dumps(outside_line, ensure_ascii=False)[:700])
+
+		# ── T5 P2 ревью: битый вход владельца share — FAIL, не traceback ──
+		# spec: тикет, «Что делается» 3 — владелец резолвит факт/желание;
+		#       нечитаемый вход владельца — причина контурного вердикта.
+		fx_owner_bad = t5_fixture(Path(tmp), "t5-share-owner-bad")
+		bad_owner = make_owner(Path(tmp) / "t5-share-owner-bad", "owner")
+		(bad_owner / "v8project.yaml").write_bytes(b"\xff\xfe bad\n")
+		(fx_owner_bad.project / ".dsh" / "1c" / "db-share").write_text(
+			str(bad_owner) + "\n", encoding="utf-8")
+		rep_owner_bad = fx_owner_bad.report()
+		check("T5 P2 share — не-UTF8 yaml владельца: FAIL "
+		      "contour.db-share-broken, JSON без traceback",
+		      rep_owner_bad["result"].returncode == 1
+		      and ("mcp", "contour.db-share-broken")
+		      in failing(rep_owner_bad["data"])
+		      and "не читается" in (rep_owner_bad["data"]["mcp"]["message"] or ""),
+		      f"rc={rep_owner_bad['result'].returncode}, "
+		      f"out={rep_owner_bad['result'].stdout[-500:]!r}, "
+		      f"err={rep_owner_bad['result'].stderr[-500:]!r}")
+
+		# ── T5 P3.3 ревью: NUL в local.root — недействительный факт ──
+		# invariant: fail-closed — ошибка resolve даёт вердикт, не traceback.
+		fx_nul = t5_fixture(Path(tmp), "t5-local-nul")
+		(fx_nul.project / ".dsh" / "1c" / "contour.local.json").write_text(
+			json.dumps({"1c_db": {
+				"url": "http://127.0.0.1:1/mcp",
+				"desired_url": "http://127.0.0.1:1/mcp",
+				"root": "bad\u0000root"}}), encoding="utf-8")
+		rep_nul = fx_nul.report()
+		nul_local = rep_nul["data"]["project"].get("local") or {}
+		check("T5 P3.3 — NUL в local.root: FAIL contour.foreign-local, "
+		      "verified false, без traceback",
+		      rep_nul["result"].returncode == 1
+		      and ("mcp", "contour.foreign-local") in failing(rep_nul["data"])
+		      and nul_local.get("verified") is False
+		      and "bad" in str(nul_local.get("root")),
+		      f"rc={rep_nul['result'].returncode}, local={nul_local!r}, "
+		      f"err={rep_nul['result'].stderr[-500:]!r}")
+
+		# ── T5 P3.4 ревью: миграционная сводка — нули и нечитаемый local ──
+		# spec: тикет, «Что делается» — миграция в отчёте doctor: сколько
+		#       деревьев ждут перезапуска; битый local не выпадает молча.
+		fx_mig0 = t5_fixture(Path(tmp), "t5-migration-zero")
+		write_registry_roots(fx_mig0, [fx_mig0.project])
+		rep_mig0 = fx_mig0.report()
+		mig0 = [item for item in (rep_mig0["data"]["project"]["messages"] or [])
+		        if "ждут перезапуска стенда" in item]
+		check("T5 миграция — ветка «ждущих нет»: строка с «нет»",
+		      len(mig0) == 1 and "нет" in mig0[0],
+		      json.dumps(mig0, ensure_ascii=False)[:600])
+
+		fx_mig = t5_fixture(Path(tmp), "t5-migration-many")
+		second = (Path(tmp) / "t5-migration-many" / "second").resolve()
+		(second / ".dsh" / "1c").mkdir(parents=True)
+		(second / ".dsh" / "1c" / "contour.local.json").write_text(
+			json.dumps({"1c_db": {"url": "http://127.0.0.1:1/mcp"}}),
+			encoding="utf-8")
+		third = (Path(tmp) / "t5-migration-many" / "third").resolve()
+		(third / ".dsh" / "1c").mkdir(parents=True)
+		(third / ".dsh" / "1c" / "contour.local.json").write_bytes(b"{not json")
+		write_registry_roots(fx_mig, [fx_mig.project, second, third])
+		write_local(fx_mig)
+		rep_mig = fx_mig.report()
+		mig = [item for item in (rep_mig["data"]["project"]["messages"] or [])
+		       if "ждут перезапуска стенда" in item]
+		check("T5 миграция — N>1 ждут и нечитаемый local посчитаны раздельно",
+		      len(mig) == 1
+		      and "local без root): 2" in mig[0]
+		      and "local не читается: 1" in mig[0]
+		      and str(second) in mig[0] and str(third) in mig[0],
+		      json.dumps(mig, ensure_ascii=False)[:800])
+
+		# ── T5 P3.5 ревью: непокрытые ветки db-share ──
+		# spec: тикет, «Что делается» 3 — владелец резолвит факт или
+		#       желание; отсутствие владельца/пустой/цикл — FAIL.
+		fx_fact_owner = t5_fixture(Path(tmp), "t5-share-owner-fact")
+		fact_owner = make_owner(Path(tmp) / "t5-share-owner-fact", "owner")
+		(fact_owner / ".dsh" / "1c" / "contour.local.json").write_text(
+			json.dumps({"1c_db": {
+				"url": "http://127.0.0.1:2/mcp",
+				"desired_url": "http://127.0.0.1:2/mcp",
+				"root": str(fact_owner)}}), encoding="utf-8")
+		(fx_fact_owner.project / ".dsh" / "1c" / "db-share").write_text(
+			str(fact_owner) + "\n", encoding="utf-8")
+		rep_fact_owner = fx_fact_owner.report()
+		check("T5 share — владелец резолвит свой факт (own): не FAIL",
+		      not [item for item in failing(rep_fact_owner["data"])
+		           if item[1].startswith("contour.db-share")]
+		      and any("факт резолвится" in item
+		              for item in (rep_fact_owner["data"]["mcp"]["messages"] or [])),
+		      json.dumps(rep_fact_owner["data"]["mcp"],
+		                 ensure_ascii=False)[:700])
+
+		fx_foreign_owner = t5_fixture(Path(tmp), "t5-share-owner-foreign")
+		foreign_owner = make_owner(Path(tmp) / "t5-share-owner-foreign", "owner")
+		foreign_tree = (Path(tmp) / "t5-share-owner-foreign" / "other").resolve()
+		foreign_tree.mkdir(parents=True)
+		(foreign_owner / ".dsh" / "1c" / "contour.local.json").write_text(
+			json.dumps({"1c_db": {
+				"url": "http://127.0.0.1:2/mcp",
+				"desired_url": "http://127.0.0.1:2/mcp",
+				"root": str(foreign_tree)}}), encoding="utf-8")
+		(fx_foreign_owner.project / ".dsh" / "1c" / "db-share").write_text(
+			str(foreign_owner) + "\n", encoding="utf-8")
+		rep_foreign_owner = fx_foreign_owner.report()
+		check("T5 share — local владельца чужой: FAIL contour.db-share-owner",
+		      rep_foreign_owner["result"].returncode == 1
+		      and ("mcp", "contour.db-share-owner")
+		      in failing(rep_foreign_owner["data"])
+		      and str(foreign_tree)
+		      in (rep_foreign_owner["data"]["mcp"]["message"] or ""),
+		      json.dumps(rep_foreign_owner["data"]["mcp"],
+		                 ensure_ascii=False)[:700])
+
+		fx_empty_share = t5_fixture(Path(tmp), "t5-share-empty")
+		(fx_empty_share.project / ".dsh" / "1c" / "db-share").write_text(
+			"", encoding="utf-8")
+		rep_empty_share = fx_empty_share.report()
+		check("T5 share — пустой файл: FAIL contour.db-share-broken",
+		      rep_empty_share["result"].returncode == 1
+		      and ("mcp", "contour.db-share-broken")
+		      in failing(rep_empty_share["data"])
+		      and "пустой" in (rep_empty_share["data"]["mcp"]["message"] or ""),
+		      json.dumps(rep_empty_share["data"]["mcp"],
+		                 ensure_ascii=False)[:700])
+
+		fx_cycle_share = t5_fixture(Path(tmp), "t5-share-cycle")
+		cycle = fx_cycle_share.project / "loop-owner"
+		os.symlink("loop-owner", cycle)
+		(fx_cycle_share.project / ".dsh" / "1c" / "db-share").write_text(
+			str(cycle) + "\n", encoding="utf-8")
+		rep_cycle_share = fx_cycle_share.report()
+		check("T5 share — цикл ссылок: FAIL contour.db-share-broken",
+		      rep_cycle_share["result"].returncode == 1
+		      and ("mcp", "contour.db-share-broken")
+		      in failing(rep_cycle_share["data"])
+		      and "не разрешается"
+		      in (rep_cycle_share["data"]["mcp"]["message"] or ""),
+		      json.dumps(rep_cycle_share["data"]["mcp"],
+		                 ensure_ascii=False)[:700])
+
+		fx_missing_owner = t5_fixture(Path(tmp), "t5-share-missing-owner")
+		missing_owner = (Path(tmp) / "t5-share-missing-owner" / "nope").resolve()
+		(fx_missing_owner.project / ".dsh" / "1c" / "db-share").write_text(
+			str(missing_owner) + "\n", encoding="utf-8")
+		rep_missing_owner = fx_missing_owner.report()
+		check("T5 share — владельца нет: FAIL contour.db-share-owner",
+		      rep_missing_owner["result"].returncode == 1
+		      and ("mcp", "contour.db-share-owner")
+		      in failing(rep_missing_owner["data"])
+		      and "не существует"
+		      in (rep_missing_owner["data"]["mcp"]["message"] or ""),
+		      json.dumps(rep_missing_owner["data"]["mcp"],
+		                 ensure_ascii=False)[:700])
 
 		return summary()
 
