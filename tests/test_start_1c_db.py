@@ -877,6 +877,11 @@ echo "rc=$rc"
     env6 = dict(os.environ)
     env6["HOME"] = str(fhome)
     env6["ONEC_MCP_TOOLKIT_DIR"] = str(toolkit)
+    # Полный старт доходит до фазы клиента, а настоящего клиента в тесте нет:
+    # без короткого дедлайна стартер ждёт подключения 420 с и упирается в
+    # timeout run6 (краснота при свободных дисплеях). Дедлайн даёт rc 1;
+    # проверки подъёма прокси/порта идут до клиент-фазы и от неё не зависят.
+    env6["WAIT_DEADLINE"] = "5"
 
     def run6(root, *args, timeout=120, env=None):
         return subprocess.run(
@@ -939,12 +944,16 @@ echo "rc=$rc"
     cleanup_pids = []
     holders = []
     lockers = []
+    # Корни стендов, поднятых полным стартом: уборка — штатным --stop
+    # (клиент, WM, Xvfb-аренда, прокси), иначе прогон оставляет ресурсы.
+    stands = []
     try:
         # ── критерий 1: чужой на желаемом → первый свободный + local;
         # PROBE_URL пересчитан: без пересчёта «уже отвечает» поймал бы
         # умного чужого на желаемом порту (42 на execute_code)
         rt = tmp / "t6"
         contour_with_url(rt)
+        stands.append(rt)
         # spec: docs/plans/tree-base-isolation.md, «Контур» — локальная
         # файловая база дерева без маркера: контур test печатается при
         # подъёме одной строкой с источником.
@@ -1006,6 +1015,7 @@ echo "rc=$rc"
                    owner is None, f"owner={owner!r}")
         rt_u = tmp / "t6u"
         contour_with_url(rt_u)
+        stands.append(rt_u)
         orphan = subprocess.Popen(["sleep", "60"])
         h2 = subprocess.Popen(
             [sys.executable, str(mock), "--smart"],
@@ -1049,6 +1059,7 @@ echo "rc=$rc"
         # зелёный до и после) — тот же порт, процессов не прибавилось
         rt2 = tmp / "t6b"
         contour_with_url(rt2)
+        stands.append(rt2)
         cleanup_pids.append(rt2)
         r1 = run6(rt2)
         n1 = len(mock_procs())
@@ -1074,6 +1085,7 @@ echo "rc=$rc"
         # на базовом дереве оба бьются в WP и второй не получает FP
         rt3 = tmp / "t6c"
         contour_with_url(rt3)
+        stands.append(rt3)
         cleanup_pids.append(rt3)
         kill_mocks()
         # чужой на желаемом — НЕ mock_proxy.py (иначе попал бы в счёт прокси)
@@ -1230,7 +1242,7 @@ echo "rc=$rc"
         lockers.append(locker)
         locker.stdout.readline()
         pf_e.write_text(f"{locker.pid}\n", encoding="utf-8")
-        re_start = run6(rootE, env={**env6, "WAIT_DEADLINE": "5"})
+        re_start = run6(rootE)
         _lib.check("Т1: старт не усыновляет pid чужого стенда в свой pidfile",
                    pf_e.read_text(encoding="utf-8").strip() == str(locker.pid)
                    and holderF.poll() is None,
@@ -1241,6 +1253,16 @@ echo "rc=$rc"
                    and str(rootF.resolve()) in re_start.stderr,
                    f"rc={re_start.returncode}, err={re_start.stderr[-300:]!r}")
     finally:
+        # Ресурсы стенда гасит тот же стартер, что их поднял: --stop снимает
+        # клиента, WM, аренду Xvfb и прокси. Без этого после теста оставались
+        # Xvfb/xfwm4 (и клиент, если успел подняться). Сбой уборки печатается,
+        # но не подменяет исключение прогона: иначе он маскировал бы провал
+        # проверок исходным стеком уборки.
+        for root in stands:
+            try:
+                run6(root, "--stop")
+            except Exception as error:
+                print(f"⚠ уборка стенда {root} не удалась: {error}", file=sys.stderr)
         kill_mocks()
         for proc in lockers:
             proc.kill()
