@@ -118,12 +118,13 @@ def stand_lock_key(connection: str, tree: str) -> str:
 	"""Ключ stand-замка: stand: + нормализация без Usr=/Pwd=.
 
 	Пароль в ключ не входит: смена пароля в local-слое не должна создавать
-	второй стенд на ту же базу. Учётки срезаются до нормализации и с учётом
-	кавычек: `Pwd="p1;p2"` — один сегмент, хвост пароля в ключ не течёт.
+	второй стенд на ту же базу. Учётки срезаются до нормализации одним
+	правилом `without_credentials` (quote-aware): `Pwd="p1;p2"` — один
+	сегмент, хвост пароля в ключ не течёт. Зеркало — `standLockKey` в
+	src/lock.ts.
 	"""
-	parts = [part for part in split_connection(connection)
-	         if part.strip().lower()[:4] not in ("usr=", "pwd=")]
-	norm = ";".join(part for part in _normalized_connection(";".join(parts), tree).split(";")
+	stripped = without_credentials(connection)
+	norm = ";".join(part for part in _normalized_connection(stripped, tree).split(";")
 	                if part)
 	return hashlib.sha1(f"stand:{norm}".encode("utf-8")).hexdigest()
 

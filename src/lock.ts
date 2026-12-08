@@ -159,21 +159,59 @@ function isoNow(): string {
 }
 
 /**
+ * Сегменты строки подключения: `;` внутри кавычек сегмент не режет.
+ *
+ * Значение с `;` приходит в кавычках (`Pwd="p1;p2"`: стартер собирает
+ * строку из password записи инстанса). Рез по первому `;` напечатал бы
+ * хвост пароля отдельным сегментом — маскирование обязано понимать кавычки.
+ * Зеркало — `split_connection` в `scripts/ib_lock.py`.
+ * @param connection - строка подключения проекта.
+ * @returns сегменты в порядке строки; пустой сегмент сохраняется.
+ */
+export function splitConnection(connection: string): string[] {
+  const parts: string[] = []
+  let buffer = ''
+  let quote = ''
+  for (const char of connection) {
+    if (quote !== '') {
+      buffer += char
+      if (char === quote) quote = ''
+      continue
+    }
+    if (char === "'" || char === '"') {
+      quote = char
+      buffer += char
+      continue
+    }
+    if (char === ';') {
+      parts.push(buffer)
+      buffer = ''
+      continue
+    }
+    buffer += char
+  }
+  parts.push(buffer)
+  return parts
+}
+
+/** Сегмент `Usr=` или `Pwd=` (без учёта регистра и пробелов). */
+function isCredentialSegment(part: string): boolean {
+  const head = part.trim().toLowerCase()
+  return head.startsWith('usr=') || head.startsWith('pwd=')
+}
+
+/**
  * Строка подключения без учётных данных.
  *
  * Пароль не должен жить в файлах состояния: `connection` — только для
  * разбора человеком, ключ замка считается отдельно и `Usr=`/`Pwd=` не
- * содержит.
+ * содержит. Сегменты снимаются целиком, `;` внутри кавычек не разделяет.
  * @param connection - строка подключения проекта.
  * @returns строка без сегментов `Usr=` и `Pwd=`.
  */
 export function withoutCredentials(connection: string): string {
-  return connection
-    .split(';')
-    .filter((part) => {
-      const head = part.trim().toLowerCase()
-      return !head.startsWith('usr=') && !head.startsWith('pwd=')
-    })
+  return splitConnection(connection)
+    .filter((part) => !isCredentialSegment(part))
     .join(';')
 }
 
@@ -245,9 +283,15 @@ export function releaseBaseLock(
  * @returns sha1 нормализованной строки без учётных данных.
  */
 export function standLockKey(connection: string, tree: string): string {
-  const normalized = normalizedConnection(connection, tree)
+  // Учётки срезаются до нормализации и с учётом кавычек — как в
+  // `stand_lock_key` (`scripts/ib_lock.py`): `Pwd="p1;p2"` даёт тот же
+  // ключ, что база без пароля.
+  const stripped = splitConnection(connection)
+    .filter((part) => !isCredentialSegment(part))
+    .join(';')
+  const normalized = normalizedConnection(stripped, tree)
     .split(';')
-    .filter((part) => part !== '' && !part.startsWith('usr=') && !part.startsWith('pwd='))
+    .filter((part) => part !== '')
     .join(';')
   return createHash('sha1').update(`stand:${normalized}`).digest('hex')
 }

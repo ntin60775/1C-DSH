@@ -382,5 +382,386 @@
         }
       }
     ]
+  },
+  {
+    "id": "mcp-local-file-defaults-test",
+    "describe": "локальная файловая база дерева без маркера — тест-контур",
+    "gate": "mcp",
+    "fixture": {
+      "write": {
+        "tree/v8project.local.yaml": "infobases:\n  origin:\n    connection: File=build/ib\n"
+      }
+    },
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-db__execute_code",
+          "args": {
+            "query": "x"
+          }
+        },
+        "expect": {
+          "decision": "allow"
+        }
+      }
+    ]
+  },
+  {
+    "id": "mcp-local-file-absolute-defaults-test",
+    "describe": "абсолютный File= под корнем без маркера — тест-контур",
+    "gate": "mcp",
+    "fixture": {
+      "write": {
+        "tree/v8project.local.yaml": "infobases:\n  origin:\n    connection: File=$TMP/tree/build/ib\n"
+      }
+    },
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-db__execute_code",
+          "args": {
+            "query": "x"
+          }
+        },
+        "expect": {
+          "decision": "allow"
+        }
+      }
+    ]
+  },
+  {
+    "id": "mcp-server-base-defaults-prod",
+    "describe": "Srvr= без маркера — прод-контур",
+    "gate": "mcp",
+    "fixture": {
+      "write": {
+        "tree/v8project.local.yaml": "infobases:\n  origin:\n    connection: Srvr=\"srv\";Ref=\"db\"\n"
+      }
+    },
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-db__execute_code",
+          "args": {
+            "query": "x"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "mcp-unsafe",
+          "reasonIncludes": [
+            "серверная база",
+            "источник: locality"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "mcp-file-outside-defaults-prod",
+    "describe": "файловая база вне дерева без маркера — прод-контур",
+    "gate": "mcp",
+    "fixture": {
+      "write": {
+        "tree/v8project.local.yaml": "infobases:\n  origin:\n    connection: File=$TMP/other-tree/build/ib\n"
+      }
+    },
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-db__execute_code",
+          "args": {
+            "query": "x"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "mcp-unsafe",
+          "reasonIncludes": [
+            "файловая база вне дерева"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "mcp-marker-unreadable-prod",
+    "describe": "нечитаемый маркер — prod без fallback на legacy-ключ",
+    "gate": "mcp",
+    "fixture": {
+      "write": {
+        "tree/v8project.local.yaml": "contour: test\ninfobases:\n  origin:\n    connection: File=build/ib\n"
+      },
+      "mkdir": [
+        "tree/.dsh/1c/contour"
+      ]
+    },
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-db__execute_code",
+          "args": {
+            "query": "x"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "mcp-unsafe",
+          "reasonIncludes": [
+            "источник: marker"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "mcp-marker-empty-prod",
+    "describe": "пустой маркер — prod без fallback на локальность",
+    "gate": "mcp",
+    "fixture": {
+      "write": {
+        "tree/.dsh/1c/contour": "",
+        "tree/v8project.local.yaml": "infobases:\n  origin:\n    connection: File=build/ib\n"
+      }
+    },
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-db__execute_code",
+          "args": {
+            "query": "x"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "mcp-unsafe",
+          "reasonIncludes": [
+            "источник: marker"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "mcp-marker-unknown-prod",
+    "describe": "неизвестное слово маркера — prod без fallback",
+    "gate": "mcp",
+    "fixture": {
+      "write": {
+        "tree/.dsh/1c/contour": "может быть\n",
+        "tree/v8project.local.yaml": "infobases:\n  origin:\n    connection: File=build/ib\n"
+      }
+    },
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-db__execute_code",
+          "args": {
+            "query": "x"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "mcp-unsafe",
+          "reasonIncludes": [
+            "источник: marker"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "mcp-marker-prod-on-local-prod",
+    "describe": "явный prod на локальной базе — прод-контур",
+    "gate": "mcp",
+    "fixture": {
+      "write": {
+        "tree/.dsh/1c/contour": "prod\n",
+        "tree/v8project.local.yaml": "infobases:\n  origin:\n    connection: File=build/ib\n"
+      }
+    },
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-db__execute_code",
+          "args": {
+            "query": "x"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "mcp-unsafe"
+        }
+      }
+    ]
+  },
+  {
+    "id": "mcp-legacy-contour-test",
+    "describe": "legacy-ключ contour: test без файла-маркера — тест-контур",
+    "gate": "mcp",
+    "fixture": {
+      "write": {
+        "tree/v8project.local.yaml": "contour: test\ninfobases:\n  origin:\n    connection: File=build/ib\n"
+      }
+    },
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-db__execute_code",
+          "args": {
+            "query": "x"
+          }
+        },
+        "expect": {
+          "decision": "allow"
+        }
+      }
+    ]
+  },
+  {
+    "id": "mcp-share-strict-test",
+    "describe": "db-share: test + test — тест-контур",
+    "gate": "mcp",
+    "fixture": {
+      "write": {
+        "tree/v8project.local.yaml": "infobases:\n  origin:\n    connection: File=build/ib\n",
+        "other-tree/v8project.local.yaml": "infobases:\n  origin:\n    connection: File=build/ib\n",
+        "tree/.dsh/1c/db-share": "$TMP/other-tree\n"
+      }
+    },
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-db__execute_code",
+          "args": {
+            "query": "x"
+          }
+        },
+        "expect": {
+          "decision": "allow"
+        }
+      }
+    ]
+  },
+  {
+    "id": "mcp-share-strict-prod",
+    "describe": "db-share: test + prod — прод-контур",
+    "gate": "mcp",
+    "fixture": {
+      "write": {
+        "tree/v8project.local.yaml": "infobases:\n  origin:\n    connection: File=build/ib\n",
+        "tree/.dsh/1c/db-share": "$TMP/other-tree\n"
+      }
+    },
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-db__execute_code",
+          "args": {
+            "query": "x"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "mcp-unsafe",
+          "reasonIncludes": [
+            "источник: share"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "mcp-share-broken-own-test",
+    "describe": "битый db-share — свой контур без понижения",
+    "gate": "mcp",
+    "fixture": {
+      "write": {
+        "tree/v8project.local.yaml": "infobases:\n  origin:\n    connection: File=build/ib\n",
+        "tree/.dsh/1c/db-share": ""
+      }
+    },
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-db__execute_code",
+          "args": {
+            "query": "x"
+          }
+        },
+        "expect": {
+          "decision": "allow"
+        }
+      }
+    ]
+  },
+  {
+    "id": "mcp-legacy-contour-prod",
+    "describe": "legacy-ключ contour: prod без маркера сильнее локальности",
+    "gate": "mcp",
+    "fixture": {
+      "write": {
+        "tree/v8project.local.yaml": "contour: prod\ninfobases:\n  origin:\n    connection: File=build/ib\n"
+      }
+    },
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-db__execute_code",
+          "args": {
+            "query": "x"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "mcp-unsafe",
+          "reasonIncludes": [
+            "источник: legacy"
+          ]
+        }
+      }
+    ]
+  },
+  {
+    "id": "mcp-marker-unknown-legacy-prod",
+    "describe": "неизвестный маркер не проваливается в legacy contour: test",
+    "gate": "mcp",
+    "fixture": {
+      "write": {
+        "tree/.dsh/1c/contour": "может быть\n",
+        "tree/v8project.local.yaml": "contour: test\ninfobases:\n  origin:\n    connection: File=build/ib\n"
+      }
+    },
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-db__execute_code",
+          "args": {
+            "query": "x"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "mcp-unsafe",
+          "reasonIncludes": [
+            "источник: marker"
+          ]
+        }
+      }
+    ]
   }
 ]

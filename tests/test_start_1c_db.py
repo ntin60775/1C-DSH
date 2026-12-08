@@ -945,6 +945,12 @@ echo "rc=$rc"
         # умного чужого на желаемом порту (42 на execute_code)
         rt = tmp / "t6"
         contour_with_url(rt)
+        # spec: docs/plans/tree-base-isolation.md, «Контур» — локальная
+        # файловая база дерева без маркера: контур test печатается при
+        # подъёме одной строкой с источником.
+        (rt / "v8project.local.yaml").write_text(
+            'infobases:\n  origin:\n    connection: File=build/ib\n',
+            encoding="utf-8")
         holder = subprocess.Popen(
             [sys.executable, str(mock), "--smart"],
             env={**env6, "PORT": str(WP)},
@@ -961,6 +967,11 @@ echo "rc=$rc"
                    and r.returncode != 0
                    and "уже отвечает" not in r.stdout,
                    f"rc={r.returncode}, out={r.stdout[-400:]!r}, err={r.stderr[-200:]!r}")
+        _lib.check("spec: docs/plans/tree-base-isolation.md, «Контур» — "
+                   "подъём печатает контур test (источник locality) "
+                   "для локальной базы без маркера",
+                   "контур: test (источник locality)" in r.stdout,
+                   f"out={r.stdout[-500:]!r}")
         _lib.check("Т6: фактический url и желаемый — в contour.local.json",
                    local_url(rt) == f"http://127.0.0.1:{FP}/mcp"
                    and json_loads(rt / ".dsh" / "1c" / "contour.local.json")

@@ -6,7 +6,9 @@ Python-сторона таблицы раскладок: порядок ката
 ZCode сняты после перевода парка (Т10). Разбор `db-instances.yaml` живёт
 здесь (`parse_instances_at`): модуль самодостаточен (только stdlib),
 скрипты контура работают из пакета (`$DSH_1C_ROOT/scripts`), проект их
-не вендорит.
+не вендорит. Правило контура (`contour_of`) берёт строку подключения из
+`ib_lock`; импорт локальный, чтобы модуль можно было копировать один
+(publish_ib/run_e2e копируют только этот файл).
 
 Корень состояния и реестр проектов — здесь же: их пишут doctor и
 оператор, порядок переменных повторяет `src/state.ts`. Запись реестра
@@ -29,6 +31,12 @@ from pathlib import Path
 
 # Порядок приоритета совпадает с `LAYOUT_DIRS` в `src/paths.ts`.
 LAYOUT_DIRS = (".dsh/1c", ".dsh")
+
+# Файлы, где legacy-ключ `contour:` читается при отсутствии маркера, и сам
+# ключ: зеркало `LEGACY_CONTOUR_FILES` / `CONTOUR_KEY_RE` в src/gates/mcp.ts.
+LEGACY_CONTOUR_FILES = ("v8project.local.yaml", "v8project.test.local.yaml",
+                        "v8project.yaml")
+CONTOUR_KEY_RE = re.compile(r"^\s*contour\s*:\s*['\"]?([A-Za-zА-Яа-я]+)", re.M)
 
 # Все проектные входы контура — состав из Т6 плюс маркер контура (Т8).
 # Пути относительны каталогу раскладки, поэтому чтение одно на обе раскладки.
@@ -126,10 +134,14 @@ def find_input(root, relative: str):
 
 
 def read_text(path):
-	"""Текст файла либо `None`, когда файла нет или он не читается."""
+	"""Текст файла либо `None`, когда файла нет, он не читается или не UTF-8.
+
+	Не-UTF8 вход — нечитаемый: поиск по раскладке останавливается, а не
+	падает (fail-closed).
+	"""
 	try:
 		return Path(path).read_text(encoding="utf-8")
-	except OSError:
+	except (OSError, UnicodeError):
 		return None
 
 
@@ -240,6 +252,10 @@ def connection_is_local_file(connection, root) -> bool:
 	или абсолютный под корнем — своя база дерева (`test`); `Srvr=` и
 	файловая вне дерева — не локальные (`prod`, fail-closed). На нём стоит
 	автомаркер `init_worktree.sh` и полное правило контура (Т4).
+
+	Раскрываются только `~` и `~/` (текущий дом); `~user` не локальная.
+	Цикл символических ссылок и ошибки resolve — не локальная (fail-closed),
+	а не падение doctor.
 	"""
 	text = (connection or "").strip()
 	if not text.lower().startswith("file="):
@@ -254,15 +270,142 @@ def connection_is_local_file(connection, root) -> bool:
 	path = path.strip()
 	if not path:
 		return False
-	base = Path(root).resolve()
-	target = Path(path).expanduser()
-	if not target.is_absolute():
-		target = base / target
+	if path.startswith("~"):
+		try:
+			home = Path.home()
+		except (OSError, RuntimeError):
+			return False
+		if path == "~":
+			path = str(home)
+		elif path.startswith("~/"):
+			path = str(home / path[2:])
+		else:
+			return False
 	try:
+		base = Path(root).resolve()
+		target = Path(path)
+		if not target.is_absolute():
+			target = base / target
+		# Цикл ссылок (и битая ссылка) не разрешается: lexists есть, exists нет.
+		if os.path.lexists(str(target)) and not target.exists():
+			return False
 		target.resolve().relative_to(base)
 	except (OSError, RuntimeError, ValueError):
 		return False
 	return True
+
+
+def _absolute(path) -> str:
+	"""Абсолютный путь без падения: цикл ссылок — лексический абсолют."""
+	try:
+		return str(Path(path).resolve())
+	except (OSError, RuntimeError):
+		return os.path.abspath(str(path))
+
+
+def _contour_marker(root):
+	"""Файл-маркер контура по приоритету раскладок: `(path, label, text)`.
+
+	`text=None` — маркер существует, но не читается (каталог, права):
+	это не «маркера нет», вызывающий обязан взять prod (fail-closed).
+	"""
+	for name in LAYOUT_DIRS:
+		path = Path(root) / name / "contour"
+		if path.is_file():
+			return path, f"{name}/contour", read_text(path)
+		if path.exists():
+			return path, f"{name}/contour", None
+	return None
+
+
+def _db_share_owner(root):
+	"""Владелец из `.dsh/1c/db-share`: `(kind, root)`.
+
+	`kind`: `absent` — файла нет, `owner` — одна абсолютная строка realpath,
+	`broken` — пустой/многострочный/относительный файл или ошибка чтения.
+	Битый share контур не понижает: правило остаётся своим (Т4).
+	"""
+	path = Path(root) / LAYOUT_DIRS[0] / "db-share"
+	try:
+		text = path.read_text(encoding="utf-8")
+	except FileNotFoundError:
+		return "absent", None
+	except OSError:
+		return "broken", None
+	lines = [line.strip() for line in text.splitlines() if line.strip()]
+	if len(lines) != 1 or not Path(lines[0]).is_absolute():
+		return "broken", None
+	owner_path = Path(lines[0])
+	try:
+		# Цикл ссылок (и битая ссылка) в пути владельца — битый share.
+		if os.path.lexists(str(owner_path)) and not owner_path.exists():
+			return "broken", None
+		return "owner", str(owner_path.resolve())
+	except (OSError, RuntimeError):
+		return "broken", None
+
+
+def _base_contour(root):
+	"""Контур без db-share: маркер, legacy-ключ, локальность.
+
+	Зеркало `baseContour` в src/gates/mcp.ts: явный маркер сильнее всего;
+	нечитаемый/пустой/неизвестный маркер — prod без fallback; legacy-ключ
+	читается только при отсутствии маркера; иначе локальность базы.
+	"""
+	# Импорт локальный: publish_ib/run_e2e копируют только этот модуль
+	# (разбор инстансов и профилей), и импорт на уровне модуля ломал бы их.
+	# Правило контура без ib_lock не считается — вызывающий получает
+	# ImportError, а не догадку о базе.
+	from ib_lock import resolve_infobase_connection
+	connection = resolve_infobase_connection(str(root))
+	marker = _contour_marker(root)
+	if marker is not None:
+		_, label, text = marker
+		value = (text or "").strip().lower()
+		return {"kind": "test" if value == "test" else "prod",
+		        "source": "marker", "connection": connection,
+		        "root": _absolute(root), "detail": label}
+	for name in LEGACY_CONTOUR_FILES:
+		text = read_text(Path(root) / name)
+		if text is None:
+			continue
+		match = CONTOUR_KEY_RE.search(text)
+		if match is None:
+			continue
+		value = match.group(1).lower()
+		if value.startswith("test"):
+			return {"kind": "test", "source": "legacy",
+			        "connection": connection, "root": _absolute(root),
+			        "detail": name}
+		if value.startswith("prod"):
+			return {"kind": "prod", "source": "legacy",
+			        "connection": connection, "root": _absolute(root),
+			        "detail": name}
+	return {
+		"kind": "test" if connection_is_local_file(connection, root) else "prod",
+		"source": "locality", "connection": connection,
+		"root": _absolute(root), "detail": None}
+
+
+def contour_of(root):
+	"""Контур проекта: `{kind, source, connection, detail}` (зеркало TS-правила).
+
+	Приоритет источников: маркер `.dsh/1c/contour`; legacy-ключ `contour:`
+	в `v8project*.yaml` только без маркера; локальность объявленной базы.
+	Объявленный `db-share` даёт строжайший контур из своего и владельца;
+	контур владельца считается тем же правилом без его собственного share
+	(цепочек нет), битый share оставляет свой контур.
+	"""
+	own = _base_contour(root)
+	kind, owner = _db_share_owner(root)
+	if kind != "owner" or owner == _absolute(root):
+		return own
+	owner_info = _base_contour(owner)
+	return {
+		"kind": "test" if own["kind"] == "test"
+		        and owner_info["kind"] == "test" else "prod",
+		"source": "share", "connection": owner_info["connection"],
+		"root": owner_info["root"], "detail": owner}
 
 
 def actual_db_url(contour, local, root, state_dir=None):

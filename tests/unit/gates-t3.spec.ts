@@ -9,7 +9,7 @@
  * @module tests/unit/gates-t3.spec
  */
 
-import { rmSync } from 'node:fs'
+import { rmSync, symlinkSync } from 'node:fs'
 
 import { describe, expect, it } from 'vitest'
 
@@ -105,7 +105,7 @@ describe('mcp: видимый desktop (T2)', () => {
 describe('mcp: раскладка и поверхность', () => {
   it('признак контура читается из .dsh/contour', () => {
     const fixture = createFixture({ write: { 'tree/.dsh/contour': 'test\n' } })
-    expect(contourOf(resolveProject(fixture.tree))).toBe('test')
+    expect(contourOf(resolveProject(fixture.tree)).kind).toBe('test')
     rmSync(fixture.root, { recursive: true, force: true })
   })
 
@@ -113,7 +113,7 @@ describe('mcp: раскладка и поверхность', () => {
     const fixture = createFixture({
       write: { 'tree/.dsh/contour': 'test\n', 'tree/.dsh/1c/contour': 'prod\n' },
     })
-    expect(contourOf(resolveProject(fixture.tree))).toBe('prod')
+    expect(contourOf(resolveProject(fixture.tree)).kind).toBe('prod')
     rmSync(fixture.root, { recursive: true, force: true })
   })
 
@@ -317,5 +317,564 @@ describe('правки ревью-панели', () => {
     const entries = readFileSync(journal, 'utf8').trim().split('\n').map((line) => JSON.parse(line) as Record<string, unknown>)
     expect(entries.at(-1)).toMatchObject({ rule: 'bsl-style-gate', decision: 'advisory' })
     rmSync(fixture.root, { recursive: true, force: true })
+  })
+})
+
+// spec: docs/plans/tree-base-isolation.md, «Контур» и решение оператора 1 —
+// маркер `.dsh/1c/contour` сильнее вывода; нечитаемый/пустой/неизвестный
+// маркер — prod без fallback; без маркера локальная файловая база дерева —
+// test, серверная или файловая вне дерева — prod; legacy-ключ `contour:`
+// читается только при отсутствии файла-маркера; db-share — строжайший контур.
+describe('контур: источники правила (T4)', () => {
+  const LOCAL = 'infobases:\n  origin:\n    connection: File=build/ib\n'
+  const LEGACY_TEST = 'contour: test\ninfobases:\n  origin:\n    connection: File=build/ib\n'
+
+  const exec = (tree: string): GateCall => ({
+    tool: 'mcp__1c-db__execute_code',
+    args: { query: 'x' },
+    cwd: tree,
+  })
+
+  const withFixture = (
+    options: Parameters<typeof createFixture>[0],
+    body: (fixture: ReturnType<typeof createFixture>) => void,
+  ): void => {
+    const fixture = createFixture(options)
+    try {
+      body(fixture)
+    } finally {
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  }
+
+  const decide = (fixture: { tree: string; stateDir: string }) =>
+    mcpPre(exec(fixture.tree), resolveProject(fixture.tree), stateOf(fixture))
+
+  it('маркер test на локальной базе — test (marker), мутация разрешена', () => {
+    withFixture(
+      {
+        write: {
+          'tree/.dsh/1c/contour': 'test\n',
+          'tree/v8project.local.yaml': LOCAL,
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'test',
+          source: 'marker',
+        })
+        expect(decide(fixture)).toMatchObject({ kind: 'allow' })
+      },
+    )
+  })
+
+  it('маркер prod на локальной базе — prod (marker), мутация запрещена', () => {
+    withFixture(
+      {
+        write: {
+          'tree/.dsh/1c/contour': 'prod\n',
+          'tree/v8project.local.yaml': LOCAL,
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'prod',
+          source: 'marker',
+        })
+        const decision = decide(fixture)
+        expect(decision).toMatchObject({ kind: 'deny', code: 'mcp-unsafe' })
+        if (decision.kind === 'deny') expect(decision.reason).toContain('источник: marker')
+      },
+    )
+  })
+
+  it('явный test на серверной базе сильнее вывода — test (marker)', () => {
+    withFixture(
+      {
+        write: {
+          'tree/.dsh/1c/contour': 'test\n',
+          'tree/v8project.local.yaml': 'infobases:\n  origin:\n    connection: Srvr="srv";Ref="db"\n',
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'test',
+          source: 'marker',
+        })
+        expect(decide(fixture)).toMatchObject({ kind: 'allow' })
+      },
+    )
+  })
+
+  it('нечитаемый маркер — prod без fallback на legacy-ключ и локальность', () => {
+    withFixture(
+      {
+        write: { 'tree/v8project.local.yaml': LEGACY_TEST },
+        mkdir: ['tree/.dsh/1c/contour'],
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'prod',
+          source: 'marker',
+        })
+        expect(decide(fixture)).toMatchObject({ kind: 'deny', code: 'mcp-unsafe' })
+      },
+    )
+  })
+
+  it('пустой маркер — prod без fallback на legacy-ключ и локальность', () => {
+    withFixture(
+      {
+        write: {
+          'tree/.dsh/1c/contour': '',
+          'tree/v8project.local.yaml': LEGACY_TEST,
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'prod',
+          source: 'marker',
+        })
+        expect(decide(fixture)).toMatchObject({ kind: 'deny', code: 'mcp-unsafe' })
+      },
+    )
+  })
+
+  it('неизвестное слово маркера — prod без fallback на локальность', () => {
+    withFixture(
+      {
+        write: {
+          'tree/.dsh/1c/contour': 'может быть\n',
+          'tree/v8project.local.yaml': LOCAL,
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'prod',
+          source: 'marker',
+        })
+        expect(decide(fixture)).toMatchObject({ kind: 'deny', code: 'mcp-unsafe' })
+      },
+    )
+  })
+
+  it('локальная файловая база внутри дерева без маркера — test (locality)', () => {
+    withFixture({ write: { 'tree/v8project.local.yaml': LOCAL } }, (fixture) => {
+      expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+        kind: 'test',
+        source: 'locality',
+        connection: 'File=build/ib',
+      })
+      expect(decide(fixture)).toMatchObject({ kind: 'allow' })
+    })
+  })
+
+  it('абсолютный File= под корнем дерева — test (locality)', () => {
+    withFixture(
+      {
+        write: {
+          'tree/v8project.local.yaml':
+            'infobases:\n  origin:\n    connection: File=$TMP/tree/build/ib\n',
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'test',
+          source: 'locality',
+        })
+        expect(decide(fixture)).toMatchObject({ kind: 'allow' })
+      },
+    )
+  })
+
+  it('Srvr= без маркера — prod (locality), отказ называет серверную базу', () => {
+    withFixture(
+      {
+        write: {
+          'tree/v8project.local.yaml':
+            'infobases:\n  origin:\n    connection: Srvr="srv";Ref="db"\n',
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'prod',
+          source: 'locality',
+        })
+        const decision = decide(fixture)
+        expect(decision).toMatchObject({ kind: 'deny', code: 'mcp-unsafe' })
+        if (decision.kind === 'deny') {
+          expect(decision.reason).toContain('серверная база')
+          expect(decision.reason).toContain('источник: locality')
+        }
+      },
+    )
+  })
+
+  it('файловая база вне корня дерева — prod (locality)', () => {
+    withFixture(
+      {
+        write: {
+          'tree/v8project.local.yaml':
+            'infobases:\n  origin:\n    connection: File=$TMP/other-tree/build/ib\n',
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'prod',
+          source: 'locality',
+        })
+        const decision = decide(fixture)
+        expect(decision).toMatchObject({ kind: 'deny', code: 'mcp-unsafe' })
+        if (decision.kind === 'deny') expect(decision.reason).toContain('файловая база вне дерева')
+      },
+    )
+  })
+
+  it('база не объявлена — prod (locality)', () => {
+    withFixture({ contour: {} }, (fixture) => {
+      rmSync(`${fixture.tree}/v8project.yaml`, { force: true })
+      expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+        kind: 'prod',
+        source: 'locality',
+        connection: null,
+      })
+      const decision = decide(fixture)
+      expect(decision).toMatchObject({ kind: 'deny', code: 'mcp-unsafe' })
+      if (decision.kind === 'deny') expect(decision.reason).toContain('База: не объявлена')
+    })
+  })
+
+  it('legacy-ключ contour: test без файла-маркера — test (legacy)', () => {
+    withFixture({ write: { 'tree/v8project.local.yaml': LEGACY_TEST } }, (fixture) => {
+      expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+        kind: 'test',
+        source: 'legacy',
+      })
+      expect(decide(fixture)).toMatchObject({ kind: 'allow' })
+    })
+  })
+
+  it('legacy-ключ prod без маркера сильнее локальности — prod (legacy)', () => {
+    withFixture(
+      {
+        write: {
+          'tree/v8project.local.yaml':
+            'contour: prod\ninfobases:\n  origin:\n    connection: File=build/ib\n',
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'prod',
+          source: 'legacy',
+        })
+        expect(decide(fixture)).toMatchObject({ kind: 'deny', code: 'mcp-unsafe' })
+      },
+    )
+  })
+
+  it('явный маркер prod гасит legacy-ключ test', () => {
+    withFixture(
+      {
+        write: {
+          'tree/.dsh/1c/contour': 'prod\n',
+          'tree/v8project.local.yaml': LEGACY_TEST,
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'prod',
+          source: 'marker',
+        })
+        expect(decide(fixture)).toMatchObject({ kind: 'deny', code: 'mcp-unsafe' })
+      },
+    )
+  })
+
+  it('db-share: строжайший из своего и владельца — test + test = test (share)', () => {
+    withFixture(
+      {
+        write: {
+          'tree/v8project.local.yaml': LOCAL,
+          'other-tree/v8project.local.yaml': LOCAL,
+          'tree/.dsh/1c/db-share': '$TMP/other-tree\n',
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'test',
+          source: 'share',
+        })
+        expect(decide(fixture)).toMatchObject({ kind: 'allow' })
+      },
+    )
+  })
+
+  it('db-share: строжайший — test + prod = prod (share)', () => {
+    withFixture(
+      {
+        write: {
+          'tree/v8project.local.yaml': LOCAL,
+          'tree/.dsh/1c/db-share': '$TMP/other-tree\n',
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'prod',
+          source: 'share',
+        })
+        const decision = decide(fixture)
+        expect(decision).toMatchObject({ kind: 'deny', code: 'mcp-unsafe' })
+        if (decision.kind === 'deny') expect(decision.reason).toContain('источник: share')
+      },
+    )
+  })
+
+  it('db-share: строжайший — prod + test = prod (share)', () => {
+    withFixture(
+      {
+        write: {
+          'other-tree/v8project.local.yaml': LOCAL,
+          'tree/.dsh/1c/db-share': '$TMP/other-tree\n',
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'prod',
+          source: 'share',
+        })
+        expect(decide(fixture)).toMatchObject({ kind: 'deny', code: 'mcp-unsafe' })
+      },
+    )
+  })
+
+  it('битый db-share не понижает свой контур — test (locality)', () => {
+    withFixture(
+      {
+        write: {
+          'tree/v8project.local.yaml': LOCAL,
+          'tree/.dsh/1c/db-share': '',
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'test',
+          source: 'locality',
+        })
+        expect(decide(fixture)).toMatchObject({ kind: 'allow' })
+      },
+    )
+  })
+})
+
+// Правки ревью-панели Т4 (P1/P2/P3): утечка quoted-пароля в deny-текст,
+// локальность базы владельца при db-share, `..`-имена и `~user`, цикл
+// ссылок, неизвестный маркер с legacy, варианты битого share и share на себя.
+describe('контур: правки ревью (T4)', () => {
+  const LOCAL = 'infobases:\n  origin:\n    connection: File=build/ib\n'
+
+  const withFixture = (
+    options: Parameters<typeof createFixture>[0],
+    body: (fixture: ReturnType<typeof createFixture>) => void,
+  ): void => {
+    const fixture = createFixture(options)
+    try {
+      body(fixture)
+    } finally {
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
+  }
+
+  const decisionOf = (fixture: { tree: string; stateDir: string }) =>
+    mcpPre(
+      { tool: 'mcp__1c-db__execute_code', args: { query: 'x' }, cwd: fixture.tree },
+      resolveProject(fixture.tree),
+      stateOf(fixture),
+    )
+
+  // P1: без quote-aware разбора Pwd='abc;def' печатал хвост `def'`.
+  it('quoted Pwd с `;` не утекает в текст блокировки', () => {
+    withFixture(
+      {
+        write: {
+          'tree/v8project.local.yaml':
+            'infobases:\n  origin:\n    connection: Srvr="srv";Ref="db";Usr="bot";Pwd=\'abc;def\'\n',
+        },
+      },
+      (fixture) => {
+        const decision = decisionOf(fixture)
+        expect(decision).toMatchObject({ kind: 'deny', code: 'mcp-unsafe' })
+        if (decision.kind !== 'deny') return
+        expect(decision.reason).toContain('Srvr=')
+        expect(decision.reason).not.toContain('abc')
+        expect(decision.reason).not.toContain('def')
+        expect(decision.reason).not.toContain('bot')
+      },
+    )
+  })
+
+  // P2.3: локальность меряется от корня дерева, чьё подключение в info.
+  it('db-share на локальную базу владельца — это его локальная база', () => {
+    withFixture(
+      {
+        write: {
+          'other-tree/v8project.local.yaml':
+            'infobases:\n  origin:\n    connection: File=$TMP/other-tree/build/ib\n',
+          'tree/.dsh/1c/db-share': '$TMP/other-tree\n',
+        },
+      },
+      (fixture) => {
+        // Своя база — серверная (prod), у владельца — локальная: контур
+        // строжайший (prod), но база в тексте принадлежит владельцу.
+        const info = contourOf(resolveProject(fixture.tree))
+        expect(info).toMatchObject({ kind: 'prod', source: 'share' })
+        const decision = decisionOf(fixture)
+        expect(decision).toMatchObject({ kind: 'deny' })
+        if (decision.kind !== 'deny') return
+        expect(decision.reason).toContain('локальная файловая база дерева')
+        expect(decision.reason).not.toContain('файловая база вне дерева')
+      },
+    )
+  })
+
+  it('File=..data внутри дерева — локальная база (test)', () => {
+    withFixture(
+      {
+        write: {
+          'tree/v8project.local.yaml':
+            'infobases:\n  origin:\n    connection: File=..data/ib\n',
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'test',
+          source: 'locality',
+        })
+        expect(decisionOf(fixture)).toMatchObject({ kind: 'allow' })
+      },
+    )
+  })
+
+  it('File=~user не раскрывается и не считается локальным — prod', () => {
+    withFixture(
+      {
+        write: {
+          'tree/v8project.local.yaml':
+            'infobases:\n  origin:\n    connection: File=~__no_such_user__/db\n',
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'prod',
+          source: 'locality',
+        })
+        expect(decisionOf(fixture)).toMatchObject({ kind: 'deny', code: 'mcp-unsafe' })
+      },
+    )
+  })
+
+  it('цикл символических ссылок в File= — не локальная (prod)', () => {
+    withFixture(
+      {
+        write: {
+          'tree/v8project.local.yaml':
+            'infobases:\n  origin:\n    connection: File=loop-db\n',
+        },
+      },
+      (fixture) => {
+        symlinkSync('loop-db', `${fixture.tree}/loop-db`)
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'prod',
+          source: 'locality',
+        })
+        expect(decisionOf(fixture)).toMatchObject({ kind: 'deny', code: 'mcp-unsafe' })
+      },
+    )
+  })
+
+  it('неизвестный маркер с legacy contour: test — prod без fallback', () => {
+    withFixture(
+      {
+        write: {
+          'tree/.dsh/1c/contour': 'может быть\n',
+          'tree/v8project.local.yaml':
+            'contour: test\ninfobases:\n  origin:\n    connection: File=build/ib\n',
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'prod',
+          source: 'marker',
+        })
+        expect(decisionOf(fixture)).toMatchObject({ kind: 'deny', code: 'mcp-unsafe' })
+      },
+    )
+  })
+
+  it('многострочный db-share — битый, свой контур (locality)', () => {
+    withFixture(
+      {
+        write: {
+          'tree/v8project.local.yaml': LOCAL,
+          'tree/.dsh/1c/db-share': '$TMP/other-tree\n$TMP/other-tree\n',
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'test',
+          source: 'locality',
+        })
+      },
+    )
+  })
+
+  it('относительный db-share — битый, свой контур (locality)', () => {
+    withFixture(
+      {
+        write: {
+          'tree/v8project.local.yaml': LOCAL,
+          'tree/.dsh/1c/db-share': 'other-tree\n',
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'test',
+          source: 'locality',
+        })
+      },
+    )
+  })
+
+  it('нечитаемый db-share (каталог) — битый, свой контур (locality)', () => {
+    withFixture(
+      {
+        write: { 'tree/v8project.local.yaml': LOCAL },
+        mkdir: ['tree/.dsh/1c/db-share'],
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'test',
+          source: 'locality',
+        })
+      },
+    )
+  })
+
+  it('db-share на себя — битый share, источник своего контура', () => {
+    // spec: docs/plans/tree-base-isolation.md, «Контур»: «битый share
+    // оставляет свой контур» — share на себя битый, источник свой (locality).
+    withFixture(
+      {
+        write: {
+          'tree/v8project.local.yaml': LOCAL,
+          'tree/.dsh/1c/db-share': '$TMP/tree\n',
+        },
+      },
+      (fixture) => {
+        expect(contourOf(resolveProject(fixture.tree))).toMatchObject({
+          kind: 'test',
+          source: 'locality',
+        })
+      },
+    )
   })
 })

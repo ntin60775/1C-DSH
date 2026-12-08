@@ -47,6 +47,10 @@ def main() -> int:
 		      ib_lock.lock_key("Srvr=host;Ref=erp;", "/tree/a")
 		      == "57db9fe786460ef38252e441c37967ddf24df939",
 		      ib_lock.lock_key("Srvr=host;Ref=erp;", "/tree/a"))
+		check("ключ иб: quoted Pwd с `;` — паритет с TS-литералом",
+		      ib_lock.lock_key("Srvr=host;Ref=erp;Pwd='abc;def'", "/tree/a")
+		      == "c6693eb3b3e805803c29d30bf5f33c2085ea5cfd",
+		      ib_lock.lock_key("Srvr=host;Ref=erp;Pwd='abc;def'", "/tree/a"))
 		check("ключ stand: литерал 48b716fb…",
 		      ib_lock.stand_lock_key("Srvr=host;Ref=erp;Usr=u;Pwd=p;", "/tree/a")
 		      == "48b716fbf05cbc86e9c66e66017f0bfe9f9c8c2c",
@@ -63,6 +67,10 @@ def main() -> int:
 		check("маскирование: незакрытая кавычка — остаток тоже срезан",
 		      ib_lock.without_credentials('File=/tmp/ib;Pwd="half') == "File=/tmp/ib",
 		      ib_lock.without_credentials('File=/tmp/ib;Pwd="half'))
+		check("маскирование: одинарные кавычки с `;` не печатают хвост",
+		      ib_lock.without_credentials("File=/tmp/ib;Pwd='abc;def'")
+		      == "File=/tmp/ib",
+		      ib_lock.without_credentials("File=/tmp/ib;Pwd='abc;def'"))
 
 		# ── stand: ключ не зависит от учёток ──
 		k1 = ib_lock.stand_lock_key(conn, "/tree/a")
@@ -73,6 +81,10 @@ def main() -> int:
 		      ib_lock.stand_lock_key('Srvr=host;Ref=erp;Pwd="p1;p2"', "/tree/a")
 		      == ib_lock.stand_lock_key("Srvr=host;Ref=erp;", "/tree/a"),
 		      ib_lock.stand_lock_key('Srvr=host;Ref=erp;Pwd="p1;p2"', "/tree/a"))
+		check("stand: одинарные кавычки с `;` не меняют ключ",
+		      ib_lock.stand_lock_key("Srvr=host;Ref=erp;Pwd='abc;def'", "/tree/a")
+		      == "48b716fbf05cbc86e9c66e66017f0bfe9f9c8c2c",
+		      ib_lock.stand_lock_key("Srvr=host;Ref=erp;Pwd='abc;def'", "/tree/a"))
 
 		# ── stand: захват, формат записи, busy, мёртвый владелец ──
 		owner = subprocess.Popen(["sleep", "30"])

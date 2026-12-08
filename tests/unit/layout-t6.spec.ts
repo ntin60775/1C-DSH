@@ -91,7 +91,7 @@ describe('признак контура: канон перекрывает пр�
       },
     })
     try {
-      expect(contourOf(resolveProject(fixture.tree))).toBe('test')
+      expect(contourOf(resolveProject(fixture.tree)).kind).toBe('test')
     } finally {
       rmSync(fixture.root, { recursive: true, force: true })
     }
@@ -100,7 +100,7 @@ describe('признак контура: канон перекрывает пр�
   it('проект только с .dsh/contour читается как test', () => {
     const fixture = createFixture({ write: { 'tree/.dsh/contour': 'test\n' } })
     try {
-      expect(contourOf(resolveProject(fixture.tree))).toBe('test')
+      expect(contourOf(resolveProject(fixture.tree)).kind).toBe('test')
     } finally {
       rmSync(fixture.root, { recursive: true, force: true })
     }
@@ -250,7 +250,7 @@ describe('паритет раскладок DSH: один вход — один 
         const project = resolveProject(fixture.tree)
         const call: GateCall = { tool: 'mcp__1c-db__execute_code', args: {}, cwd: fixture.tree }
         return {
-          contour: contourOf(project),
+          contour: contourOf(project).kind,
           gate: mcpPre(call, project, stateOf(fixture)),
           skips: escalationSkips(project),
           connection: profileConnection(project, 'file'),
@@ -331,7 +331,7 @@ describe('нечитаемый вход: сломанный канон не по
     try {
       // Каталог вместо файла: existsSync — да, чтение — нет.
       mkdirSync(join(fixture.tree, '.dsh', '1c', 'contour'), { recursive: true })
-      expect(contourOf(resolveProject(fixture.tree))).toBe('prod')
+      expect(contourOf(resolveProject(fixture.tree)).kind).toBe('prod')
     } finally {
       rmSync(fixture.root, { recursive: true, force: true })
     }

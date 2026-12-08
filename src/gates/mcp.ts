@@ -6,22 +6,27 @@
  * меняющие данные или состояние сессии — нет. Прод-контур блокирует их до
  * эскалации, тест-контур пропускает, отсутствие признака считается продом.
  *
- * Признак контура: файл `contour` в раскладке проекта (канон `.dsh/1c`,
- * затем промежуточная `.dsh`) со словом `test`/`prod`; ключ `contour:` в
- * `v8project*.yaml` — только обратная совместимость старых проектов.
+ * Контур проекта: явный маркер `contour` в раскладке (канон `.dsh/1c`,
+ * затем промежуточная `.dsh`) со словом `test`/`prod`; при его отсутствии —
+ * legacy-ключ `contour:` в `v8project*.yaml` (явный маркер совместимости);
+ * иначе — локальность объявленной базы (файловая внутри дерева — `test`,
+ * серверная или внешняя — `prod`). `db-share` делает контур строжайшим из
+ * своего и владельца. Правило одно: гейт, doctor и стартер читают его зеркала.
  *
  * Второй гард — stand-замок: `launch_client` не поднимает второй клиент на
  * файловую базу профиля.
  * @module dsh-1c-contour/gates/mcp
  */
 
-import { readFileSync } from 'node:fs'
-import { dirname, join } from 'node:path'
+import { lstatSync, readFileSync, realpathSync } from 'node:fs'
+import { homedir } from 'node:os'
+import { dirname, isAbsolute, join, relative, resolve, sep } from 'node:path'
 
 import type { ContourProject, GateCall, GateState, PreDecision } from '../contract.js'
 import { contourPaths, mcpShortName } from '../contour.js'
-import { describeHolder } from '../lock.js'
-import { findLayoutFile, resolvedPath } from '../paths.js'
+import { readDbShare } from '../delivery/config.js'
+import { describeHolder, resolveInfobaseConnection, withoutCredentials } from '../lock.js'
+import { findLayoutFile, layoutDirOf, resolvedPath } from '../paths.js'
 
 /** Имя правила в журнале решений. */
 export const RULE = 'mcp-unsafe-gate'
@@ -63,29 +68,170 @@ function readLayoutFile(root: string, relative: string): { text: string | null; 
   return findLayoutFile(root, relative, readText)
 }
 
+/** Источник контура: явный маркер, legacy-ключ, локальность базы, db-share. */
+export type ContourSource = 'marker' | 'legacy' | 'locality' | 'share'
+
+/** Решение правила контура: вид, источник и база, на которой он выведен. */
+export interface ContourInfo {
+  readonly kind: 'test' | 'prod'
+  readonly source: ContourSource
+  /** Эффективная строка подключения; `null` — база не объявлена. */
+  readonly connection: string | null
+  /** Корень дерева, чьё подключение в `connection`: свой или владельца share. */
+  readonly root: string | null
+  /** Носитель источника: файл маркера/legacy либо корень владельца db-share. */
+  readonly detail: string | null
+}
+
+/** Файлы, где legacy-ключ `contour:` читается при отсутствии маркера. */
+const LEGACY_CONTOUR_FILES: readonly string[] = [
+  'v8project.local.yaml',
+  'v8project.test.local.yaml',
+  'v8project.yaml',
+]
+
 /**
- * Контур проекта: `test` либо `prod`; всё, кроме явного `test`, — прод.
- * @param project - проект контура.
- * @returns признак контура.
+ * Путь файловой базы из строки подключения; `null` — база не файловая.
+ * @param connection - строка подключения.
+ * @returns путь из `File=` либо `null`.
  */
-export function contourOf(project: ContourProject | null): 'test' | 'prod' {
-  if (project === null) return 'prod'
-  const marker = readLayoutFile(project.root, 'contour')
-  if (marker?.text !== null && marker?.text !== undefined) {
-    const value = marker.text.trim().toLowerCase()
-    if (value.startsWith('test')) return 'test'
-    if (value.startsWith('prod')) return 'prod'
+function filePathOf(connection: string): string | null {
+  const text = connection.trim()
+  if (!text.toLowerCase().startsWith('file=')) return null
+  const rest = text.slice('file='.length)
+  let path: string
+  if (rest.startsWith('"') || rest.startsWith("'")) {
+    const quote = rest[0] as string
+    const end = rest.indexOf(quote, 1)
+    path = end < 0 ? rest.slice(1) : rest.slice(1, end)
+  } else {
+    path = rest.split(';', 1)[0] ?? ''
   }
-  for (const name of ['v8project.local.yaml', 'v8project.test.local.yaml', 'v8project.yaml']) {
-    const text = readText(join(project.root, name))
+  path = path.trim()
+  if (path === '') return null
+  if (path === '~') return homedir()
+  if (path.startsWith('~/')) return join(homedir(), path.slice(2))
+  // `~user` не раскрывается: чужой домашний каталог не база этого дерева.
+  if (path.startsWith('~')) return null
+  return path
+}
+
+/**
+ * Путь для проверки локальности: realpath, а для ещё не созданной цели —
+ * разрешённый предок (`resolvedPath`). Цикл символических ссылок (`ELOOP`)
+ * не разрешается: `null` — локальность не доказана (fail-closed).
+ * @param path - путь для разрешения.
+ * @returns абсолютный путь либо `null` при цикле ссылок.
+ */
+function resolvedForLocality(path: string): string | null {
+  const absolute = resolve(path)
+  try {
+    return realpathSync.native(absolute)
+  } catch (error: unknown) {
+    if ((error as NodeJS.ErrnoException).code === 'ELOOP') return null
+    try {
+      // Ссылка есть, но цель не разрешается (битая ссылка) — не локальная.
+      lstatSync(absolute)
+      return null
+    } catch {
+      // Цели ещё нет — разрешаем существующего предка, как python resolve.
+      return resolvedPath(absolute)
+    }
+  }
+}
+
+/**
+ * Файловая база внутри дерева: `File=` под корнем.
+ *
+ * Единственное правило локальности: относительный `File=` от корня или
+ * абсолютный под корнем — своя база (`test`); `Srvr=` и файловая вне
+ * дерева — не локальные (`prod`, fail-closed). Зеркало —
+ * `connection_is_local_file` в `scripts/contour_paths.py`.
+ * @param connection - строка подключения либо `null`.
+ * @param root - корень дерева.
+ * @returns истина для локальной файловой базы дерева.
+ */
+export function connectionIsLocalFile(connection: string | null, root: string): boolean {
+  if (connection === null) return false
+  const path = filePathOf(connection)
+  if (path === null) return false
+  const base = resolvedForLocality(root)
+  if (base === null) return false
+  const target = resolvedForLocality(isAbsolute(path) ? path : join(base, path))
+  if (target === null) return false
+  const rest = relative(base, target)
+  // `..` внутри имени (`..data`) — не traversal; наружу отсекает сегмент `..`.
+  return rest === '' || (!isAbsolute(rest) && !rest.split(sep).includes('..'))
+}
+
+/**
+ * Контур без db-share: маркер, legacy-ключ, локальность — по приоритету.
+ * @param root - корень дерева.
+ * @returns вид контура, источник и эффективное подключение.
+ */
+function baseContour(root: string): ContourInfo {
+  const connection = resolveInfobaseConnection(root)
+  const marker = findLayoutFile(root, 'contour', readText)
+  if (marker !== null) {
+    // Маркер существует: нечитаемый, пустой или с неизвестным словом — prod
+    // без fallback (fail-closed). Явный маркер сильнее legacy и локальности.
+    const value = marker.text === null ? '' : marker.text.trim().toLowerCase()
+    return {
+      kind: value === 'test' ? 'test' : 'prod',
+      source: 'marker',
+      connection,
+      root: resolvedPath(root),
+      detail: marker.label,
+    }
+  }
+  for (const name of LEGACY_CONTOUR_FILES) {
+    const text = readText(join(root, name))
     if (text === null) continue
     const match = CONTOUR_KEY_RE.exec(text)
     if (match?.[1] === undefined) continue
     const value = match[1].toLowerCase()
-    if (value.startsWith('test')) return 'test'
-    if (value.startsWith('prod')) return 'prod'
+    if (value.startsWith('test')) {
+      return { kind: 'test', source: 'legacy', connection, root: resolvedPath(root), detail: name }
+    }
+    if (value.startsWith('prod')) {
+      return { kind: 'prod', source: 'legacy', connection, root: resolvedPath(root), detail: name }
+    }
   }
-  return 'prod'
+  return {
+    kind: connectionIsLocalFile(connection, root) ? 'test' : 'prod',
+    source: 'locality',
+    connection,
+    root: resolvedPath(root),
+    detail: null,
+  }
+}
+
+/**
+ * Контур проекта: `test` либо `prod`, источник и база решения.
+ *
+ * Приоритет: файл-маркер `.dsh/1c/contour`; legacy-ключ `contour:` в
+ * `v8project*.yaml` только без маркера; локальность базы. Объявленный
+ * `db-share` делает контур строжайшим из своего и владельца: контур
+ * владельца считается тем же правилом без его собственного share
+ * (цепочек нет), битый share оставляет свой контур.
+ * @param project - проект контура.
+ * @returns вид контура, источник и эффективное подключение.
+ */
+export function contourOf(project: ContourProject | null): ContourInfo {
+  if (project === null) {
+    return { kind: 'prod', source: 'locality', connection: null, root: null, detail: null }
+  }
+  const own = baseContour(project.root)
+  const share = readDbShare(join(project.root, layoutDirOf(), 'db-share'))
+  if (share.kind !== 'owner' || share.root === resolvedPath(project.root)) return own
+  const owner = baseContour(share.root)
+  return {
+    kind: own.kind === 'test' && owner.kind === 'test' ? 'test' : 'prod',
+    source: 'share',
+    connection: owner.connection,
+    root: owner.root,
+    detail: share.root,
+  }
 }
 
 /**
@@ -355,29 +501,52 @@ export function connectionOf(call: GateCall, project: ContourProject | null): st
 }
 
 /**
+ * Строка базы для блокирующего сообщения: подключение и его класс.
+ * @param info - решение правила контура.
+ * @param root - корень дерева.
+ * @returns текст без учётных данных.
+ */
+function baseText(info: ContourInfo, root: string): string {
+  if (info.connection === null) return 'не объявлена'
+  const connection = withoutCredentials(info.connection)
+  const lower = connection.trim().toLowerCase()
+  if (lower.startsWith('file=')) {
+    return connectionIsLocalFile(connection, info.root ?? root)
+      ? `${connection} — локальная файловая база дерева`
+      : `${connection} — файловая база вне дерева`
+  }
+  if (lower.startsWith('srvr=')) return `${connection} — серверная база`
+  return `${connection} — внешняя база`
+}
+
+/**
  * Блокирующее сообщение изменяющего вызова в прод-контуре.
  * @param server - сервер MCP.
  * @param short - короткое имя инструмента.
  * @param project - проект контура.
- * @param contour - признак контура.
+ * @param info - решение правила контура.
  * @returns текст причины.
  */
 function blockMessage(
   server: string,
   short: string,
   project: ContourProject,
-  contour: string,
+  info: ContourInfo,
 ): string {
   const layout = contourPaths().layoutDir
+  const source = info.detail === null ? info.source : `${info.source} (${info.detail})`
   return [
     `Инструмент ${short} (сервер ${server}) меняет данные/состояние базы,`,
-    `а контур проекта — ${contour} (mcp-unsafe-gate).`,
+    `а контур проекта — ${info.kind} (mcp-unsafe-gate).`,
     '',
     `Проект: ${project.root}`,
+    `База: ${baseText(info, project.root)}`,
+    `Контур: ${info.kind}, источник: ${source}`,
     '',
     'Что делать:',
     `  • если это тестовая база — объяви контур файлом ${layout}/contour`,
-    '    со словом test (ключ `contour:` в v8project.local.yaml не писать:',
+    '    со словом test (локальная файловая база дерева без маркера уже',
+    '    считается test; ключ `contour:` в v8project.local.yaml не писать:',
     '    v8-runner 0.15 его отвергает);',
     `  • разовое разрешение — строка «${short}» в ${layout}/mcp-write-allow.txt`,
     '    (каждое разрешение пишется в журнал аудита);',
@@ -457,8 +626,8 @@ export function evaluatePre(
   if (hit === null) return { kind: 'allow', code: 'none' }
 
   const [server, short] = hit
-  const contour = contourOf(project)
-  if (contour === 'test') {
+  const info = contourOf(project)
+  if (info.kind === 'test') {
     state.audit(RULE, `${short} (${server}, ${project.root})`, 'тест-контур: изменяющий вызов разрешён', 'confirmed')
     return { kind: 'allow', code: 'none' }
   }
@@ -472,6 +641,6 @@ export function evaluatePre(
     )
     return { kind: 'allow', code: 'none' }
   }
-  state.audit(RULE, `${short} (${server}, ${project.root})`, `${contour}-контур: изменяющий вызов без эскалации`)
-  return { kind: 'deny', code: 'mcp-unsafe', reason: blockMessage(server, short, project, contour) }
+  state.audit(RULE, `${short} (${server}, ${project.root})`, `${info.kind}-контур: изменяющий вызов без эскалации`)
+  return { kind: 'deny', code: 'mcp-unsafe', reason: blockMessage(server, short, project, info) }
 }

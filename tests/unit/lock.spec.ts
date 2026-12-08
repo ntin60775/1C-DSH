@@ -36,6 +36,18 @@ describe('withoutCredentials', () => {
     const clean = withoutCredentials('Srvr="host";UsrX=1;PwdFile=a;Ref="erp"')
     expect(clean).toBe('Srvr="host";UsrX=1;PwdFile=a;Ref="erp"')
   })
+
+  // P1 ревью Т4: `;` внутри кавычек — не разделитель сегментов.
+  it('срезает Pwd целиком, если `;` внутри кавычек', () => {
+    expect(withoutCredentials('Srvr="host";Ref="erp";Pwd="p1;p2"'))
+      .toBe('Srvr="host";Ref="erp"')
+    expect(withoutCredentials("Srvr=\"host\";Ref=\"erp\";Pwd='abc;def'"))
+      .toBe('Srvr="host";Ref="erp"')
+  })
+
+  it('срезает и незакрытую кавычку, не печатая хвост', () => {
+    expect(withoutCredentials('File=/tmp/ib;Pwd="half')).toBe('File=/tmp/ib')
+  })
 })
 
 describe('ключ замка', () => {
@@ -128,6 +140,20 @@ describe('литералы ключей (межъязыковой охранни
   it('ключ stand совпадает с литералом python-писателя и не зависит от учёток', () => {
     expect(standLockKey('Srvr=host;Ref=erp;Usr=u;Pwd=p;', '/tree/a')).toBe('48b716fbf05cbc86e9c66e66017f0bfe9f9c8c2c')
     expect(standLockKey('Srvr=host;Ref=erp;', '/tree/a')).toBe('48b716fbf05cbc86e9c66e66017f0bfe9f9c8c2c')
+  })
+
+  // P1 ревью Т4: `;` в quoted-пароле не оставляет хвост в ключе, TS и python
+  // считают один ключ (литерал — из scripts/ib_lock.py).
+  it('ключ stand: quoted Pwd с `;` не меняет ключ', () => {
+    expect(standLockKey('Srvr=host;Ref=erp;Pwd="p1;p2"', '/tree/a'))
+      .toBe('48b716fbf05cbc86e9c66e66017f0bfe9f9c8c2c')
+    expect(standLockKey("Srvr=host;Ref=erp;Pwd='abc;def'", '/tree/a'))
+      .toBe('48b716fbf05cbc86e9c66e66017f0bfe9f9c8c2c')
+  })
+
+  it('ключ ИБ: quoted Pwd с `;` совпадает с python-писателем', () => {
+    expect(lockKey("Srvr=host;Ref=erp;Pwd='abc;def'", '/tree/a'))
+      .toBe('c6693eb3b3e805803c29d30bf5f33c2085ea5cfd')
   })
 
   it('мёртвый владелец не держит базу (standOwnerAlive)', () => {

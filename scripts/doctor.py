@@ -49,6 +49,7 @@ from contour_paths import (  # noqa: E402
 	REGISTRY,
 	actual_db_url,
 	channel_url,
+	contour_of,
 	db_fact_url,
 	find_input,
 	kd_url,
@@ -471,6 +472,20 @@ def check_skills(report: Report, dsh_home: Path, bundle: dict, root: Path):
 
 # ── 4. mcp ──────────────────────────────────────────────────────────────────
 
+def masked_contour(info: dict) -> dict:
+	"""Контур для вывода: строка подключения без Usr/Pwd (quote-aware).
+
+	Маска — `ib_lock.without_credentials`, тот же носитель правила, что у
+	стартера и гейта: `;` внутри кавычек сегмент не режет, хвост пароля не
+	печатается ни в `--json`, ни в тексте.
+	"""
+	result = dict(info)
+	connection = result.get("connection")
+	if isinstance(connection, str) and connection:
+		result["connection"] = ib_lock.without_credentials(connection)
+	return result
+
+
 def read_project(root: Path) -> dict:
 	"""Проектные входы MCP-записей: contour, local-слой, инстансы."""
 	problems = []
@@ -506,6 +521,10 @@ def read_project(root: Path) -> dict:
 		"problems": problems,
 		"dbUrl": db_fact_url(actual_db_url(contour, local, root)),
 		"kdUrl": kd_url(contour),
+		# Правило контура читается тем же зеркалом, что гейт и стартер (Т4):
+		# вердикты doctor по нему — Т5; в выводе — только факт, с маской
+		# учётных данных.
+		"contourInfo": masked_contour(contour_of(root)),
 	}
 
 
@@ -1452,6 +1471,13 @@ def check_project(report: Report, root: Path, project: dict) -> None:
 	v8text = read_text(v8_path) or ""
 	local_text = read_text(root / "v8project.local.yaml") or ""
 	report.ok("project", "v8project.yaml на месте")
+	contour = project.get("contourInfo") or {}
+	report.sections["project"]["contour"] = project.get("contourInfo")
+	report.ok(
+		"project",
+		f"контур: {contour.get('kind', '?')} "
+		f"(источник {contour.get('source', '?')}); "
+		f"база: {contour.get('connection') or 'не объявлена'}")
 	check_v8project(report, v8text, local_text)
 	check_platform(report, root, v8text, local_text, project["contour"])
 	check_platform_pin(report, root, v8text, local_text)

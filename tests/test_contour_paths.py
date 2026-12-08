@@ -203,6 +203,200 @@ def main() -> int:
 		      cp.actual_db_url(contour, own_local, tree, state_dir=state)
 		      == {"kind": "own", "url": fact, "desired": desired}, "")
 
+		# ── правило контура (Т4) ──
+		# spec: docs/plans/tree-base-isolation.md, «Контур» — явный маркер
+		# сильнее вывода; нечитаемый/пустой/неизвестный маркер — prod без
+		# fallback; без маркера локальная файловая база дерева — test, Srvr=
+		# или файловая вне дерева — prod; legacy-ключ — только без маркера;
+		# db-share — строжайший из своего и владельца.
+		LOCAL = "infobases:\n  origin:\n    connection: File=build/ib\n"
+		SRVR = 'infobases:\n  origin:\n    connection: Srvr="srv";Ref="db"\n'
+		LEGACY = "contour: test\n" + LOCAL
+
+		cases_root = root / "contour-cases"
+
+		def write_case(name, files, unreadable_marker=False):
+			tree = cases_root / name
+			for relative, content in files.items():
+				path = tree / relative
+				path.parent.mkdir(parents=True, exist_ok=True)
+				path.write_text(content.replace("$TMP", str(root)),
+				                encoding="utf-8")
+			if unreadable_marker:
+				(tree / ".dsh" / "1c" / "contour").mkdir(
+					parents=True, exist_ok=True)
+			return tree
+
+		rule = getattr(cp, "contour_of", None)
+
+		def contour_info(tree):
+			try:
+				return rule(tree) if callable(rule) else {}
+			except Exception as error:  # noqa: BLE001 — сбой обязан быть виден
+				return {"error": type(error).__name__}
+
+		cases = (
+			("marker-test", {"v8project.local.yaml": LOCAL,
+			                 ".dsh/1c/contour": "test\n"}, "test", "marker", False),
+			("marker-prod", {"v8project.local.yaml": LOCAL,
+			                 ".dsh/1c/contour": "prod\n"}, "prod", "marker", False),
+			("marker-empty", {"v8project.local.yaml": LOCAL,
+			                  ".dsh/1c/contour": ""}, "prod", "marker", False),
+			("marker-unknown", {"v8project.local.yaml": LOCAL,
+			                    ".dsh/1c/contour": "может быть\n"},
+			 "prod", "marker", False),
+			("marker-unreadable", {"v8project.local.yaml": LEGACY},
+			 "prod", "marker", True),
+			("local-relative", {"v8project.local.yaml": LOCAL},
+			 "test", "locality", False),
+			("local-absolute",
+			 {"v8project.local.yaml":
+			  "infobases:\n  origin:\n    connection: File=$TMP/contour-cases/local-absolute/build/ib\n"},
+			 "test", "locality", False),
+			("server", {"v8project.local.yaml": SRVR},
+			 "prod", "locality", False),
+			("file-outside",
+			 {"v8project.local.yaml":
+			  "infobases:\n  origin:\n    connection: File=$TMP/outside/build/ib\n"},
+			 "prod", "locality", False),
+			("no-base", {}, "prod", "locality", False),
+			("legacy-test", {"v8project.local.yaml": LEGACY},
+			 "test", "legacy", False),
+			("legacy-prod-over-locality",
+			 {"v8project.local.yaml":
+			  "contour: prod\n" + LOCAL}, "prod", "legacy", False),
+			("marker-prod-over-legacy",
+			 {"v8project.local.yaml": LEGACY,
+			  ".dsh/1c/contour": "prod\n"}, "prod", "marker", False),
+			("marker-test-on-server", {"v8project.local.yaml": SRVR,
+			                           ".dsh/1c/contour": "test\n"},
+			 "test", "marker", False),
+			# P2.9: неизвестный маркер не проваливается в legacy contour: test.
+			("marker-unknown-legacy",
+			 {"v8project.local.yaml": LEGACY,
+			  ".dsh/1c/contour": "может быть\n"}, "prod", "marker", False),
+			# P3.7: раскрывается только ~ и ~/; ~user — не локальная.
+			("tilde-user",
+			 {"v8project.local.yaml":
+			  "infobases:\n  origin:\n    connection: File=~__no_such_user__/db\n"},
+			 "prod", "locality", False),
+		)
+		for name, files, want_kind, want_source, unreadable in cases:
+			tree = write_case(name, files, unreadable_marker=unreadable)
+			info = contour_info(tree) or {}
+			check(f"контур {name}: {want_kind}/{want_source}",
+			      info.get("kind") == want_kind
+			      and info.get("source") == want_source,
+			      f"{info!r}")
+
+		# P2.5: имена на `..` внутри дерева — не traversal: resolve решает.
+		dotdot = write_case("local-dotdot-name",
+		                    {"v8project.local.yaml":
+		                     "infobases:\n  origin:\n    connection: File=..data/ib\n"})
+		info = contour_info(dotdot) or {}
+		check("контур local-dotdot-name: test/locality",
+		      info.get("kind") == "test" and info.get("source") == "locality",
+		      f"{info!r}")
+
+		# P3.8: цикл символических ссылок не валит правило — prod.
+		loop = write_case("symlink-loop",
+		                  {"v8project.local.yaml":
+		                   "infobases:\n  origin:\n    connection: File=loop-db\n"})
+		os.symlink("loop-db", loop / "loop-db")
+		info = contour_info(loop) or {}
+		check("контур symlink-loop: prod/locality", info.get("kind") == "prod"
+		      and info.get("source") == "locality", f"{info!r}")
+
+		# P2.4: не-UTF8 маркер — существующий, но нечитаемый: prod/marker.
+		non_utf8 = write_case("marker-non-utf8", {"v8project.local.yaml": LOCAL})
+		(non_utf8 / ".dsh" / "1c").mkdir(parents=True, exist_ok=True)
+		(non_utf8 / ".dsh" / "1c" / "contour").write_bytes(b"test\xff\n")
+		info = contour_info(non_utf8) or {}
+		check("контур marker-non-utf8: prod/marker", info.get("kind") == "prod"
+		      and info.get("source") == "marker", f"{info!r}")
+
+		# абсолютный путь и отсутствие базы: подключение названо честно
+		check("контур local-relative: эффективное подключение File=build/ib",
+		      (contour_info(cases_root / "local-relative") or {}).get("connection")
+		      == "File=build/ib",
+		      str(contour_info(cases_root / "local-relative")))
+		check("контур no-base: подключение не объявлено (None)",
+		      (contour_info(cases_root / "no-base") or {}).get("connection") is None,
+		      str(contour_info(cases_root / "no-base")))
+
+		# db-share: строжайший контур своего дерева и владельца
+		owner_test = write_case("share-owner-test",
+		                        {"v8project.local.yaml": LOCAL})
+		owner_prod = write_case("share-owner-prod",
+		                        {"v8project.local.yaml": SRVR})
+		share_cases = (
+			("share-test-test",
+			 {"v8project.local.yaml": LOCAL,
+			  ".dsh/1c/db-share": f"{owner_test.resolve()}\n"},
+			 "test", "share"),
+			("share-test-prod",
+			 {"v8project.local.yaml": LOCAL,
+			  ".dsh/1c/db-share": f"{owner_prod.resolve()}\n"},
+			 "prod", "share"),
+			("share-prod-test",
+			 {"v8project.local.yaml": SRVR,
+			  ".dsh/1c/db-share": f"{owner_test.resolve()}\n"},
+			 "prod", "share"),
+			("share-broken",
+			 {"v8project.local.yaml": LOCAL,
+			  ".dsh/1c/db-share": ""},
+			 "test", "locality"),
+			# spec: docs/plans/tree-base-isolation.md, «Контур»: «битый
+			# share оставляет свой контур» — share на себя битый, источник свой.
+			("share-self",
+			 {"v8project.local.yaml": LOCAL,
+			  ".dsh/1c/db-share": "$TMP/contour-cases/share-self\n"},
+			 "test", "locality"),
+			# P2.10: битый share — не только пустой файл.
+			("share-multiline",
+			 {"v8project.local.yaml": LOCAL,
+			  ".dsh/1c/db-share": f"{owner_test.resolve()}\n{owner_test.resolve()}\n"},
+			 "test", "locality"),
+			("share-relative",
+			 {"v8project.local.yaml": LOCAL,
+			  ".dsh/1c/db-share": "other-tree\n"},
+			 "test", "locality"),
+		)
+		for name, files, want_kind, want_source in share_cases:
+			tree = write_case(name, files)
+			info = contour_info(tree) or {}
+			check(f"контур {name}: {want_kind}/{want_source}",
+			      info.get("kind") == want_kind
+			      and info.get("source") == want_source,
+			      f"{info!r}")
+		check("контур share-test-prod: источник называет владельца",
+		      (contour_info(cases_root / "share-test-prod") or {}).get("detail")
+		      == str(owner_prod.resolve()),
+		      str(contour_info(cases_root / "share-test-prod")))
+		check("контур share-test-prod: root — корень владельца (для текста)",
+		      (contour_info(cases_root / "share-test-prod") or {}).get("root")
+		      == str(owner_prod.resolve()),
+		      str(contour_info(cases_root / "share-test-prod")))
+
+		# P2.10: нечитаемый share (каталог) — битый, свой контур.
+		unreadable_share = write_case("share-unreadable",
+		                              {"v8project.local.yaml": LOCAL})
+		(unreadable_share / ".dsh" / "1c" / "db-share").mkdir(parents=True)
+		info = contour_info(unreadable_share) or {}
+		check("контур share-unreadable: test/locality", info.get("kind") == "test"
+		      and info.get("source") == "locality", f"{info!r}")
+
+		# P3.8: цикл ссылок в db-share — битый share, свой контур, без падения.
+		loop_share = write_case("share-loop", {"v8project.local.yaml": LOCAL})
+		(loop_share / ".dsh" / "1c").mkdir(parents=True, exist_ok=True)
+		os.symlink("loop-owner", loop_share / "loop-owner")
+		(loop_share / ".dsh" / "1c" / "db-share").write_text(
+			str(loop_share / "loop-owner") + "\n", encoding="utf-8")
+		info = contour_info(loop_share) or {}
+		check("контур share-loop: test/locality (битый share не валит)",
+		      info.get("kind") == "test" and info.get("source") == "locality",
+		      f"{info!r}")
+
 		# ── update_registry: атомарная запись под flock ──
 		state = root / "state"
 		ok, error = cp.update_registry(

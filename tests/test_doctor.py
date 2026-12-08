@@ -816,6 +816,96 @@ def main() -> int:
 		      and empty["data"]["layout"]["code"] == "layout.missing",
 		      json.dumps(empty["data"]["layout"])[:400])
 
+		# ── T4: doctor читает правило контура тем же зеркалом (смоук) ──
+		# spec: docs/plans/tree-base-isolation.md, «Контур» — локальная
+		# файловая база дерева без маркера даёт test, а не prod.
+		fx_local = Fixture(Path(tmp) / "local-contour")
+		make_testpilot(fx_local)
+		write_install(fx_local, make_package(Path(tmp) / "local-contour" / "pkgsrc"))
+		write_project(
+			fx_local,
+			v8local="infobases:\n  origin:\n    connection: File=build/ib\n")
+		(fx_local.project / ".dsh" / "1c" / "contour").unlink()
+		local_contour = fx_local.report()
+		contour_info = local_contour["data"]["project"].get("contour") or {}
+		check("T4: локальная база без маркера — контур test (locality), не prod",
+		      contour_info.get("kind") == "test"
+		      and contour_info.get("source") == "locality",
+		      json.dumps(contour_info, ensure_ascii=False)[:400])
+
+		# ── T4 P1: креды из строки подключения не печатаются в --json ──
+		fx_mask = Fixture(Path(tmp) / "contour-mask")
+		make_testpilot(fx_mask)
+		write_install(fx_mask, make_package(Path(tmp) / "contour-mask" / "pkgsrc"))
+		write_project(
+			fx_mask,
+			v8local='infobases:\n  origin:\n    connection: '
+			        'File=build/ib;Usr="bot";Pwd="p1;p2"\n')
+		masked = fx_mask.report()
+		masked_info = masked["data"]["project"].get("contour") or {}
+		masked_out = masked["result"].stdout
+		check("T4 P1: doctor маскирует Usr/Pwd в контуре",
+		      masked_info.get("connection") == "File=build/ib"
+		      and "p1" not in masked_out and "p2" not in masked_out
+		      and "bot" not in masked_out,
+		      f"connection={masked_info.get('connection')!r}, "
+		      f"out_has_p1={'p1' in masked_out}, out_has_bot={'bot' in masked_out}")
+
+		# ── T4 P2.4: не-UTF8 маркер — prod, doctor не валится ──
+		fx_utf = Fixture(Path(tmp) / "contour-non-utf8")
+		make_testpilot(fx_utf)
+		write_install(fx_utf, make_package(Path(tmp) / "contour-non-utf8" / "pkgsrc"))
+		write_project(fx_utf)
+		(fx_utf.project / ".dsh" / "1c" / "contour").write_bytes(b"test\xff\n")
+		utf = fx_utf.report()
+		utf_info = utf["data"]["project"].get("contour") or {}
+		check("T4 P2.4: не-UTF8 маркер — prod/marker, exit 0",
+		      utf["result"].returncode == 0
+		      and utf_info.get("kind") == "prod"
+		      and utf_info.get("source") == "marker",
+		      f"rc={utf['result'].returncode}, contour={utf_info!r}, "
+		      f"stderr={utf['result'].stderr[-200:]!r}")
+
+		# ── T4 P3.8: цикл ссылок в File= — prod, doctor жив ──
+		fx_loop = Fixture(Path(tmp) / "contour-loop")
+		make_testpilot(fx_loop)
+		write_install(fx_loop, make_package(Path(tmp) / "contour-loop" / "pkgsrc"))
+		write_project(
+			fx_loop,
+			v8local="infobases:\n  origin:\n    connection: File=loop-db\n")
+		(fx_loop.project / ".dsh" / "1c" / "contour").unlink()
+		os.symlink("loop-db", fx_loop.project / "loop-db")
+		loop = fx_loop.report()
+		loop_info = loop["data"]["project"].get("contour") or {}
+		check("T4 P3.8: цикл ссылок в File= — prod/locality, doctor жив",
+		      loop["result"].returncode == 0
+		      and loop_info.get("kind") == "prod"
+		      and loop_info.get("source") == "locality",
+		      f"rc={loop['result'].returncode}, contour={loop_info!r}, "
+		      f"stderr={loop['result'].stderr[-200:]!r}")
+
+		# ── T4 P3.8: цикл ссылок в db-share — битый share, свой контур ──
+		fx_loop_share = Fixture(Path(tmp) / "contour-loop-share")
+		make_testpilot(fx_loop_share)
+		write_install(fx_loop_share,
+		              make_package(Path(tmp) / "contour-loop-share" / "pkgsrc"))
+		write_project(
+			fx_loop_share,
+			v8local="infobases:\n  origin:\n    connection: File=build/ib\n")
+		(fx_loop_share.project / ".dsh" / "1c" / "contour").unlink()
+		os.symlink("loop-owner", fx_loop_share.project / "loop-owner")
+		(fx_loop_share.project / ".dsh" / "1c" / "db-share").write_text(
+			str(fx_loop_share.project / "loop-owner") + "\n", encoding="utf-8")
+		loop_share = fx_loop_share.report()
+		loop_share_info = loop_share["data"]["project"].get("contour") or {}
+		check("T4 P3.8: цикл ссылок в db-share — свой контур, doctor жив",
+		      loop_share["result"].returncode == 0
+		      and loop_share_info.get("kind") == "test"
+		      and loop_share_info.get("source") == "locality",
+		      f"rc={loop_share['result'].returncode}, "
+		      f"contour={loop_share_info!r}, "
+		      f"stderr={loop_share['result'].stderr[-200:]!r}")
+
 		# ── 8. Чужой профиль и невключённый bundle — разные коды ──
 		fx_profile = Fixture(Path(tmp) / "profile")
 		make_testpilot(fx_profile)

@@ -324,7 +324,7 @@ function parseDbShare(text: string | null): DbShare {
  * @param path - путь `db-share`.
  * @returns объявленный владелец либо причина негодности.
  */
-function readDbShare(path: string): DbShare {
+export function readDbShare(path: string): DbShare {
   let text: string
   try {
     text = readFileSync(path, 'utf8')

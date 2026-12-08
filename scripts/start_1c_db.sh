@@ -837,6 +837,28 @@ build_probe_url() {
 }
 build_probe_url
 
+# Контур проекта при подъёме — одна строка по общему правилу (Т4): функция
+# contour_paths.contour_of, зеркало src/gates/mcp.ts; третий экземпляр
+# правила не заводится. Сбой правила не валит подъём: стенд важнее строки,
+# но причина видна.
+print_contour() {
+	local line
+	if ! line="$(python3 - "$ROOT" "$SELF_DIR" <<'PY'
+import sys
+hooks = sys.argv[2] if len(sys.argv) > 2 else ""
+if hooks:
+    sys.path.insert(0, hooks)
+import contour_paths
+info = contour_paths.contour_of(sys.argv[1])
+print(f"контур: {info['kind']} (источник {info['source']})")
+PY
+)"; then
+		echo "⚠ контур не определён: правило contour_paths не ответило" >&2
+		return 0
+	fi
+	echo "$line"
+}
+
 # Kill-маркер per-instance (мультистенд Т7): cmdline клиента несёт путь
 # КОПИИ обработки в каталоге инстанса — путь различает инстансы (общий
 # путь обработки гасил бы клиентов всех инстансов разом). Матч — по файлу
@@ -1440,6 +1462,7 @@ PY
 fi
 
 if [[ $MODE == proxy_only ]]; then
+	print_contour
 	exit 0
 fi
 
@@ -1511,6 +1534,8 @@ if [[ $MODE == stop ]]; then
 	fi
 	exit 0
 fi
+
+print_contour
 
 # ── уже полностью поднят? (клиент опрашивает прокси) ──
 # Честная проба: безобидный execute_code через MCP. /1c/poll не годится:
