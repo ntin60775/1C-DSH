@@ -224,6 +224,9 @@ def main() -> None:
 		           and ".dsh/1c/contour.local.json" in gi_tpl)
 		_lib.check("Т6: gitignore-шаблон держит tmp-файл local-записи вне git",
 		           ".dsh/1c/contour.local.json.tmp" in gi_tpl)
+		_lib.check("spec: docs/plans/tree-base-isolation.md, «Готово» п. 7 — "
+		           "gitignore-шаблон держит db-share вне git",
+		           ".dsh/1c/db-share" in gi_tpl)
 
 		# ── 11. check: детектор обязательного минимума ──
 		p9 = os.path.join(tmp, "bare")
