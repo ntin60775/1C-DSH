@@ -1,0 +1,4 @@
+• прокси поднят (pid 131040); лог: /tmp/1c-mcp-proxy-62a9d418.log
+✓ прокси отвечает: http://127.0.0.1:6503/mcp (pid 131040)
+• порт 6503 зафиксирован в .dsh/1c/contour.local.json
+контур: prod (источник locality)

@@ -1,0 +1,24 @@
+Основное дерево: /home/prog7/home/dev/work/.t7-scratch/d2-main
+Ворктри:         /home/prog7/home/dev/work/.t7-scratch/d2-wt
+
+✓ v8project.local.yaml
+✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
+✓ build/tools/
+
+• контур: prod (серверная база)
+⚠ база серверная и общая для всех деревьев: Srvr=server;Ref=base
+  изоляции здесь нет и быть не может — одновременные операции разводит
+  замок гейта unica_source_gate (TTL 20 минут).
+
+=== Проверка воркспейса ===
+✓ v8project.local.yaml
+✓ v8project.yaml
+✓ .dsh/1c/contour.json
+✓ .dsh/1c/testpilot/profiles.yaml
+✓ build/tools/
+• .agents/skills/ нет и в основном дереве — гейты пака в ворктри недоступны
+
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/home/prog7/home/dev/work/.t7-scratch/d2-wt" }
+Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/home/prog7/home/dev/work/.t7-scratch/d2-wt"
+База общая: перед операциями убедись, что в основном дереве никто не грузит.

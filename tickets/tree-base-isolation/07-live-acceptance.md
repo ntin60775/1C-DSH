@@ -78,29 +78,44 @@
 ## Протокол живой приёмки (16.12.2026)
 
 Прогон 16.12.2026; все восемь сценариев — «совпало с ожиданием», пустых
-разделов нет. Приёмка проведена на управляемых фикстурах; отклонения от
-буквы тикета названы в «Среде».
+разделов нет. Прогон 1 (17:2x–17:59) — на управляемых фикстурах: в это
+время 6003 держал чужой стенд, поэтому владение портом и резолв
+проверялись на фикстурах с управляемыми владельцами. Прогон 2
+(22:46–22:50) после освобождения 6003 — ключевые сценарии на реальных
+деревьях `erp-mini` (основное + ворктри) и сценарий «д» на ворктри после
+`init_worktree.sh`. Сырые логи — `07-live/`; временные `/tmp`-логи прокси
+средой сняты, счётчики и заметки приведены в разделах. Отклонения названы
+в «Среде».
 
 ### Среда
 
-- Хост: pid 4010024, старт 16.12 13:11:57. `lib/` собран 09.12 17:42;
-  коммитов в `src/`, `scripts/`, `package.json` после сборки нет — хост
-  поднят на актуальном коде (предусловие Т7: рестарт после 07.12).
-- Порт 6003 держит стенд `erp-demo` (реестр `proxies/6003.json`, pid
-  634893) — чужой, не трогался. Основное дерево `erp-mini`: `local` без
-  `root`, стенд не поднят.
-- Сценарии а–з сняты на фикстурах в
+- Хост: pid 4010024, старт 16.12 13:11:57 (предусловие Т7: рестарт после
+  07.12). Свежесть сборки: `stat -c '%y' lib/index.js` →
+  `2026-12-09 17:42:58.469241579 +0200`; `git log --since='2026-12-09 17:43'
+  --oneline -- src scripts package.json` → пусто — хост на актуальном коде.
+- 17:xx порт 6003 держал стенд `erp-demo` (реестр `proxies/6003.json`,
+  pid 634893) — чужой, не трогался; основное дерево `erp-mini`: `local`
+  без `root`, стенд не поднят. К повторному прогону 22:46 стенд `erp-demo`
+  погашен, 6003 свободен, ворктри `erp-mini` занял его.
+- Прогон 1: сценарии а–з сняты на фикстурах в
   `/home/prog7/home/dev/work/.t7-scratch` (диск, не `/tmp`): main —
   git-репозиторий, ворктри — `git worktree add` + `scripts/init_worktree.sh`
   (в «г» — `--share-base`); база — копия реальной `erp-mini/build/ib`
   (6,6 ГБ, пользователь и ритуал есть; пустая `ibcmd infobase create` не
   аутентифицирует — находка подготовки 08.12). Желаемые порты фикстур —
-  6103/6104/6203/6303/6503; 6003 не использовался.
-- Отклонение от «два дерева erp-mini»: 6003 занят чужим живым стендом,
-  поэтому владение портом и резолв проверялись на фикстурах с управляемыми
-  владельцами. Подготовленный ворктри
-  `erp-mini/.agents/worktrees/tbi-acceptance` дополнительно пробован на
-  сценарий «а» (наблюдение 1 в «Уборке») и снесён в уборке.
+  6103/6104/6203/6303/6503; 6003 не использовался. Логи старта/стопа
+  фикстур — `07-live/fixtures/`.
+- Прогон 2 (6003 свободен): ключевые сценарии повторены на реальных
+  деревьях `erp-mini` — ворктри
+  `erp-mini/.agents/worktrees/tbi-acceptance` (`git worktree add --detach
+  f7193ca4c` + `init_worktree.sh`: база — копия 6,6 ГБ, маркер `test`,
+  `doctor` до/после — `07-live/doctor-erpminiwt-*.json`), основное дерево
+  `erp-mini` (сценарий «в»). Сценарий «д» — на ворктри `.t7-scratch/d2-wt`
+  после `init_worktree.sh` от `.t7-scratch/d2-main`: `Srvr=server;Ref=base`,
+  маркера нет, init маркер не создал, `doctor` до/после —
+  `07-live/doctor-d2wt-*.json`, логи `07-live/d2-*.log`.
+- Реальные деревья: `erp-mini` — `local` без `root` (миграция), маркер
+  `test`; ворктри `tbi-acceptance` — `local` свой после подъёма стенда.
 - Пробная сессия — субагент с cwd дерева; в ответе — состав видимых
   `mcp__1c-db`/`mcp__1c-testpilot`, заметка контекста и дословный ответ или
   отказ вызова.
@@ -130,9 +145,25 @@ Xvfb :90 pid 667014, клиент 667141; `контур: test (источник 
   > Поднять свой стенд — start_1c_db.sh /home/prog7/home/dev/work/.t7-scratch/ab-wt; это делает оператор или агент вручную; доставка станции не поднимает.
 - `execute_code` недоступен.
 
-Лог прокси основного дерева `/tmp/1c-mcp-proxy-0c845300.log`: `POST /mcp`
-42 до пробы (17:25:41) и 42 после (17:25:56) — новых подключений за сессию
-нет.
+Лог прокси основного дерева (временный `/tmp/1c-mcp-proxy-0c845300.log`,
+снят средой после сеанса): `grep -c 'POST /mcp'` — 42 до пробы (17:25:41)
+и 42 после (17:25:56) — новых подключений за сессию нет; логи старта/стопа
+фикстуры — `07-live/fixtures/ab-*.log`.
+
+Повтор на реальном ворктри `erp-mini/.agents/worktrees/tbi-acceptance`
+(22:46): `doctor --json` до подъёма — `contour: test (marker)`,
+`local.root = null`; проба до подъёма стенда — `mcp__1c-db*` и
+`mcp__1c-testpilot*` нет, `mcp__1c-kd__*` — 0 (станция kd не поднята),
+заметка дословно:
+> Строки базы 1С не смонтированы: ворктри /home/prog7/home/dev/work/erp-mini/.agents/worktrees/tbi-acceptance.
+> Причина: ворктри без своего стенда и без db-share.
+> Ожидался http://127.0.0.1:6003/mcp; порт 6003 свободен.
+> Поднять свой стенд — start_1c_db.sh /home/prog7/home/dev/work/erp-mini/.agents/worktrees/tbi-acceptance; это делает оператор или агент вручную; доставка станции не поднимает.
+`execute_code` недоступен. Лог прокси основного дерева на этом прогоне не
+снимался: стенд `erp-mini` main не поднят (миграция `local` без `root`),
+проверка `POST /mcp` взята из прогона 1. Команда подъёма стенда —
+`WAIT_DEADLINE=300 bash $DSH_1C_ROOT/scripts/start_1c_db.sh <ворктри>`,
+проба — субагент с cwd дерева, остановка — `… <ворктри> --stop`.
 
 Вердикт: совпало.
 
@@ -146,6 +177,17 @@ Xvfb :90 pid 667014, клиент 667141; `контур: test (источник 
 и 11 `mcp__1c-testpilot__*`; заметки нет. `mcp__1c-db__execute_code`
 (`Результат = СтрокаСоединенияИнформационнойБазы();`) →
 `{"success": true, "data": "\"File=\\\"/home/prog7/home/dev/work/.t7-scratch/ab-wt/build/ib\\\";\"", "error": null}`.
+
+Повтор на реальном ворктри (22:47): `WAIT_DEADLINE=300 bash
+$DSH_1C_ROOT/scripts/start_1c_db.sh erp-mini/.agents/worktrees/tbi-acceptance`
+— желаемый 6003 свободен, стенд на 6003 (дисплей :103, клиент подключён,
+лог `07-live/erpminiwt-start.log`); `doctor --json` после — `local.root` —
+корень ворктри, `verified: true`, `contour: test (marker)`. Новая проба:
+13 `mcp__1c-db__*` + инстанс `mcp__1c-db-base2` (13, унаследованный
+`db-instances.yaml`) + 11 `mcp__1c-testpilot__*`, заметки нет;
+`execute_code` →
+`File="/home/prog7/home/dev/work/erp-mini/.agents/worktrees/tbi-acceptance/build/ib";`
+(лог прокси — `07-live/erpminiwt-proxy.log`).
 
 Вердикт: совпало.
 
@@ -165,6 +207,17 @@ local удалён, и `start_1c_db.sh .t7-scratch/ab-wt` поднял его н
 > Поднять свой стенд — start_1c_db.sh /home/prog7/home/dev/work/.t7-scratch/ab-main; это делает оператор или агент вручную; доставка станции не поднимает.
 
 `execute_code` недоступен.
+
+Повтор на реальных деревьях `erp-mini` (22:47–22:48): стенд ворктри держит
+6003 (см. «б»), стенд основного дерева не поднят; проба в основном дереве
+`/home/prog7/home/dev/work/erp-mini` — `mcp__1c-db*` и
+`mcp__1c-testpilot*` нет, заметка:
+> Строки базы 1С не смонтированы: основное дерево /home/prog7/home/dev/work/erp-mini.
+> Причина: порт 6003 занят живым стендом дерева /home/prog7/home/dev/work/erp-mini/.agents/worktrees/tbi-acceptance.
+> Ожидался http://127.0.0.1:6003/mcp; порт 6003 занят живым стендом дерева /home/prog7/home/dev/work/erp-mini/.agents/worktrees/tbi-acceptance.
+> Поднять свой стенд — start_1c_db.sh /home/prog7/home/dev/work/erp-mini; это делает оператор или агент вручную; доставка станции не поднимает.
+`execute_code` недоступен. У основного дерева `local` без `root` (миграция):
+факт не принят, владелец порта назван по реестру.
 
 Вердикт: совпало.
 
@@ -195,14 +248,17 @@ local удалён, и `start_1c_db.sh .t7-scratch/ab-wt` поднял его н
 ~17:43: заметки нет (решение own — свой факт сильнее шаринга), `execute_code`
 всё ещё отклонён (`Контур: prod, источник: share (/…/g-main)`),
 `execute_query` `ВЫБРАТЬ 1 КАК Проверка` → `success: true, data:
-[1]{"Проверка"}: 1`; сессия ходит в свой прокси (лог
-`/tmp/1c-mcp-proxy-56ef1642.log`, `POST /mcp` 36 до пробы и 46 после).
+[1]{"Проверка"}: 1`; сессия ходит в свой прокси (временный лог
+`/tmp/1c-mcp-proxy-56ef1642.log` снят средой после сеанса; `POST /mcp` 36 до
+пробы и 46 после).
 
 Наблюдение (по правилу спеки, не дефект критерия 4): пока файл `db-share`
 объявлен, контур остаётся `prod` с источником `share` и после подъёма своего
 стенда — собственный стенд выводит дерево из шаринга по URL (заметки нет,
-свой прокси), но контур остаётся строжайшим («Контур» п. 5). После снятия
-`db-share` новая проба ~17:44: маркер `test`, `execute_code` выполнен,
+свой прокси), но контур остаётся строжайшим («Контур»: «При `db-share`
+эффективный контур — строжайший из своего и владельца (`prod`, если любой
+из них `prod`)»). После снятия `db-share` новая проба ~17:44: маркер
+`test`, `execute_code` выполнен,
 `File="/home/prog7/home/dev/work/.t7-scratch/g-wt/build/ib";`.
 
 Вердикт: совпало (deny на prod-базе владельца; своя база после подъёма
@@ -211,18 +267,28 @@ local удалён, и `start_1c_db.sh .t7-scratch/ab-wt` поднял его н
 
 ### д. Серверная база
 
-`.t7-scratch/d-srvr`: `v8project.local.yaml` → `connection:
-Srvr=server;Ref=base`, маркера `.dsh/1c/contour` нет (в `.dsh/1c/` —
-`contour.json` и после старта `contour.local.json`), желаемый 6503. Гейт
-отказывает до подключения, поэтому поднят только прокси:
+Первый прогон (17:45–17:46) — отдельный проект `.t7-scratch/d-srvr` (не
+ворктри): `connection: Srvr=server;Ref=base`, маркера нет, желаемый 6503;
+гейт отказывает до подключения, поэтому поднят только прокси:
 `start_1c_db.sh d-srvr --proxy-only` (pid 809297, `контур: prod (источник
-locality)`); `doctor --json` до пробы: `{"kind":"prod","source":"locality",
-"connection":"Srvr=server;Ref=base",…}`.
+locality)`); проба — 13 `mcp__1c-db__*` и 11 `mcp__1c-testpilot__*`,
+заметки нет, `execute_code` deny (`База: Srvr=server;Ref=base — серверная
+база; Контур: prod, источник: locality`).
 
-Проба ~17:46: видны 13 `mcp__1c-db__*` и 11 `mcp__1c-testpilot__*`, заметки
-нет; `execute_code` отклонён:
+Повтор по критерию «ворктри на серверной базе» (22:48–22:49):
+`.t7-scratch/d2-main` (git, `connection: Srvr=server;Ref=base`, маркера
+нет) → `git worktree add` + `init_worktree.sh d2-wt`: лог — `контур: prod
+(серверная база)`, маркер `test` не создан (`ls .dsh/1c` — `contour.json`,
+`testpilot`); `doctor --json` до:
+`contour: {kind: prod, source: locality, connection: "Srvr=server;Ref=base"},
+local: {root: null, verified: false}`. `start_1c_db.sh d2-wt --proxy-only` —
+прокси на 6503; `doctor --json` после:
+`local: {root: …/d2-wt, verified: true}`, контур тот же `prod (locality)`.
+Проба: 13 `mcp__1c-db__*` + 11 `mcp__1c-testpilot__*`, заметки нет;
+`execute_code` отклонён (код `mcp-unsafe-gate`):
 `… контур проекта — prod (mcp-unsafe-gate). … База: Srvr=server;Ref=base —
-серверная база; Контур: prod, источник: locality`.
+серверная база; Контур: prod, источник: locality`. Маркера нет — проверено
+`ls .dsh/1c`; логи — `07-live/d2-*.log`, `07-live/doctor-d2wt-*.json`.
 
 Вердикт: совпало.
 
@@ -236,7 +302,13 @@ locality)`); `doctor --json` до пробы: `{"kind":"prod","source":"locality
 - агент B: `ВЫБРАТЬ 10|20|30 КАК Проверка2` → `success: true`, данные
   `[1]{"Проверка2"}: 10`, `…: 20`, `…: 30`.
 
-Шесть ответов, значения не перепутаны, ~17:32.
+Шесть ответов, значения не перепутаны, ~17:32. Субагенты запущены двумя
+вызовами `subagent` в одном сообщении — одновременно.
+
+Повтор на реальном ворктри (22:49): два субагента запущены в одном
+сообщении в `erp-mini/.agents/worktrees/tbi-acceptance`; шесть
+`execute_query` — A `1/2/3`, B `10/20/30` — все `success: true`, значения
+не перепутаны.
 
 Вердикт: совпало.
 
@@ -270,26 +342,61 @@ File=/home/prog7/home/dev/work/.t7-scratch/z-main/build/ib` (абсолютны�
 
 Вердикт: совпало.
 
+### doctor --json до/после
+
+- `erp-mini/.agents/worktrees/tbi-acceptance`: до подъёма —
+  `contour: {kind: test, source: marker, connection: File=build/ib}`,
+  `local: {root: null, verified: false}` (`07-live/doctor-erpminiwt-before.json`);
+  после — `local: {root: /home/prog7/home/dev/work/erp-mini/.agents/worktrees/tbi-acceptance, verified: true}`
+  (`07-live/doctor-erpminiwt-after.json`).
+- `.t7-scratch/d2-wt`: до — `contour: {kind: prod, source: locality,
+  connection: "Srvr=server;Ref=base"}`, `local: {root: null, verified:
+  false}` (`07-live/doctor-d2wt-before.json`); после `--proxy-only` —
+  `local: {root: /home/prog7/home/dev/work/.t7-scratch/d2-wt, verified: true}`
+  (`07-live/doctor-d2wt-after.json`).
+- Фикстуры прогона 1 (снято в ходе прогона): `ab-main` — `contour test
+  (locality)`; `ab-wt` — `contour test (marker)`, `local.verified: true`;
+  `g-main` — `contour prod (marker)`; `g-wt` до снятия `db-share` —
+  `contour prod (share)` (владелец `g-main`), после снятия — `contour test
+  (marker)`, `local.verified: true`.
+
+### Краснота на базовом коммите
+
+Живой прогон на базовом коде не выполнялся: базовому нужны старый `lib/` и
+рестарт хоста оператором (точка остановки Т7: до рестарта приёмка не
+начинается), текущий хост — на исправленном коде. Базовая сторона критериев
+подтверждена юнит-прогонами Т1–Т5, красными на базовом коммите:
+Т1 — root факта и реестр владельцев порта, `FAIL`-список на базовом коде
+(`01-ship-report.md`); Т2 — `test_init_worktree.py` rc 1, 25 FAIL / 17 OK
+на `f237940` (`02-ship-report.md`); Т3 — доставка own/share/skip/монтаж,
+18 FAIL / 31 passed на `d834ef5` (`03-ship-report.md`); Т4 — матрица
+контура, красный прогон на `2999bae` (`04-ship-report.md`); Т5 —
+`test_doctor.py` 27 FAIL / 140 OK на `495c959` (`05-ship-report.md`).
+Живая краснота base — названный пробел.
+
 ### Уборка
 
 - Все стенды фикстур погашены `--stop`: ab-main/ab-wt (6103/6104), g-wt
   (6203), d-srvr proxy (6503), late-main (6303), z-wt (6103) — у каждого
   `клиент 1С остановлен`, `аренда дисплея снята`, `прокси остановлен`;
   `ss` — порты 6103/6104/6203/6303/6503 свободны.
-- Фикстуры `.t7-scratch/*` удалены (логовая папка — тоже, после записи
-  протокола); реестр `~/.dsh/state/1c/proxies/` без записей фикстур
-  (остались только lock-файлы); чужие стенды (6003 `erp-demo`, Xvfb других
-  деревьев) не трогались.
-- Ворктри приёмки `erp-mini/.agents/worktrees/tbi-acceptance` снесён
-  `git worktree remove --force` (база-копия удалена с ним).
+- Прогон 2: стенд ворктри `erp-mini` и прокси `d2-wt` погашены `--stop`;
+  `ss` — 6003/6503 свободны; ворктри
+  `erp-mini/.agents/worktrees/tbi-acceptance` снесён `git worktree remove
+  --force` (база-копия удалена с ним), фикстуры `.t7-scratch/d2-*`
+  удалены.
+- Фикстуры `.t7-scratch/*` удалены, логовая папка тоже (перед удалением
+  логи скопированы в `07-live/`); реестр `~/.dsh/state/1c/proxies/` без
+  записей фикстур (остались чужие записи/лок-файлы, их не трогали); чужие
+  стенды и Xvfb других деревьев не трогались.
 - Наблюдение 1: подготовленный ворктри
   `erp-mini/.agents/worktrees/tbi-acceptance` (маркер test, своего факта
-  нет, желаемый 6003) дал в сессии ту же форму пропуска: `mcp__1c-db*` и
+  нет, желаемый 6003) в прогоне 1 дал ту же форму пропуска: `mcp__1c-db*` и
   `mcp__1c-testpilot` нет, заметка называет живого владельца порта 6003 —
   `erp-demo` (реестр `proxies/6003.json`).
 - Наблюдение 2 (миграция): живого legacy-стенда без записи реестра на 16.12
-  не осталось; порт 6003 держит `erp-demo` с записью реестра. `doctor`
-  называет 4 проекта с `local` без `root` (ждут перезапуска стенда:
-  dealer-network-orders, erp-main, erp-mini, zupupr) — окно миграции, WARN
-  doctor, доставка в это окно монтирует желаемый url основного дерева при
-  свободном порте (оговорка «Ограничения» спеки).
+  не осталось; в 17:xx порт 6003 держал `erp-demo` с записью реестра, к
+  22:46 он погашен. `doctor` называет 4 проекта с `local` без `root` (ждут
+  перезапуска стенда: dealer-network-orders, erp-main, erp-mini, zupupr) —
+  окно миграции, WARN doctor, доставка в это окно монтирует желаемый url
+  основного дерева при свободном порте (оговорка «Ограничения» спеки).

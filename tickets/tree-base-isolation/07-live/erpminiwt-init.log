@@ -1,0 +1,26 @@
+Основное дерево: /home/prog7/home/dev/work/erp-mini
+Ворктри:         /home/prog7/home/dev/work/erp-mini/.agents/worktrees/tbi-acceptance
+
+✓ v8project.local.yaml
+• profiles.yaml: profiles.base2.base: /home/prog7/home/dev/work/erp-mini/build/ib-base2 → ../../../build/ib-base2
+✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
+✓ .dsh/1c/db-instances.yaml (машино-локальный)
+✓ .agents/skills (паки, машино-локальный)
+✓ build/tools/
+
+• контур: test (локальная файловая база внутри дерева)
+• копирую файловую базу из основного дерева: build/ib (6,6G)…
+✓ база скопирована
+
+=== Проверка воркспейса ===
+✓ v8project.local.yaml
+✓ v8project.yaml
+✓ .dsh/1c/contour.json
+✓ .dsh/1c/testpilot/profiles.yaml
+✓ build/tools/
+✓ .agents/skills/
+✓ .dsh/1c/contour = test
+
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/home/prog7/home/dev/work/erp-mini/.agents/worktrees/tbi-acceptance" }
+Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/home/prog7/home/dev/work/erp-mini/.agents/worktrees/tbi-acceptance"
