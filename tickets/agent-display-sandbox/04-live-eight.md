@@ -55,8 +55,15 @@
 (`Left`, `Return`); при повторном старте той же базы диалогов нет.
 Каналы отвечают: `curl /1c/status` → `last_seen_seconds_ago < 1`.
 
-Команды: `WAIT_DEADLINE=240 bash scripts/start_1c_db.sh /tmp/t4-stands/pN`
-(N=1..8, фоново); `--status` каждого; `--stop`; `pgrep -x`.
+Команды (дословно):
+```
+WAIT_DEADLINE=240 bash scripts/start_1c_db.sh /tmp/t4-stands/pN > startN.log 2>&1 &
+bash scripts/start_1c_db.sh /tmp/t4-stands/pN --status
+bash scripts/start_1c_db.sh /tmp/t4-stands/pN --stop
+pgrep -x Xvfb | wc -l; pgrep -x xfwm4 | wc -l; pgrep -x 1cv8c | wc -l
+curl -s -m 5 http://127.0.0.1:611N/1c/status
+```
+Вывод `--status` в артефактах отфильтрован по `дисплей:|канал:|stand-замок:|порт .*свободен|процессы с базой`.
 
 ### 1. Восемь своих номеров
 
@@ -90,7 +97,7 @@
 Остановлен `p1` (`--stop`): клиент, WM, аренда `:92` и прокси убраны.
 `isolation-after-stop1.txt`: `pgrep` — `Xvfb` 7, `xfwm4` 7, `1cv8c` 7;
 p2…p8 — прежние дисплеи/pid и `— аренда стенда`, каналы
-`last_seen_seconds_ago` 0,5–1,0; p1 — `дисплей: не занят`; curl: 6111
+`last_seen_seconds_ago` 0,08–1,0; p1 — `дисплей: не занят`; curl: 6111
 `down`, 6112–6118 отвечают.
 
 ### 4. Номер возвращается
@@ -98,7 +105,9 @@ p2…p8 — прежние дисплеи/pid и `— аренда стенда`
 Повторный старт p1 (`WAIT_DEADLINE=90`) получил `:92` (pid 608719),
 клиент подключён, канал 6111 отвечает; `restart1-status.txt`. Диалогов
 безопасности не было — `restart-p1.png` показывает MCP Toolkit, а не
-диалог; остальные семь стояли на `:90, :91, :93…:97`.
+диалог; остальные семь на момент стопа p1 (`isolation-after-stop1.txt`)
+стояли на `:90, :91, :93…:97`. Снимка статусов p2–p8 между повторным
+стартом p1 и общим стопом нет — не снимался.
 
 ### 5. Чистота после пробы
 
