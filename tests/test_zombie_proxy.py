@@ -392,6 +392,8 @@ try:
                and port_responds(sc5["port"]),
                f"old={p2_old}")
 finally:
+    _lib.stop_stands(SCRIPT, [(sc["root"], ()) for sc in scenarios],
+                     env=BASE_ENV)
     for sc in scenarios:
         cleanup(sc)
     # прочие моки и фейк-клиенты — по имени каталога tmp

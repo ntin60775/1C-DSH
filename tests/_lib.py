@@ -1,6 +1,9 @@
 #!/usr/bin/env python3
-"""_lib.py — общие механизмы тестов скриптов контура: счётчик проверок."""
+"""_lib.py — общие механизмы тестов скриптов контура: счётчик проверок,
+уборка стендов стартера."""
 import os
+import subprocess
+import sys
 
 failures = []
 
@@ -23,6 +26,28 @@ def script_env(**extra) -> dict:
 	       if not k.startswith("E2E_") and k != "PYTEST_ADDOPTS"}
 	env.update(extra)
 	return env
+
+
+def stop_stands(starter, stands, env=None, timeout=120):
+	"""Погасить стенды штатным --stop: `stands` — (корень, доп. аргументы).
+
+	Уборка идёт в обратном порядке подъёма. `env` — окружение старта или
+	функция(root) → окружение. Сбой одного стенда печатается в stderr и не
+	маскирует исходное исключение прогона.
+	"""
+	for root, extra in reversed(stands):
+		stand_env = env(root) if callable(env) else env
+		try:
+			done = subprocess.run(
+				["bash", str(starter), str(root), "--stop", *extra],
+				capture_output=True, text=True, env=stand_env,
+				timeout=timeout)
+		except Exception as error:
+			print(f"⚠ уборка стенда {root} не удалась: {error}", file=sys.stderr)
+			continue
+		if done.returncode != 0:
+			print(f"⚠ уборка стенда {root} — rc {done.returncode}: "
+			      f"{done.stderr[-200:]!r}", file=sys.stderr)
 
 
 def summary() -> int:

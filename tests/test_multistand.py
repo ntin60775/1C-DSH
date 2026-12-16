@@ -144,19 +144,6 @@ def write_t7_instances(root, names):
         encoding="utf-8")
 
 
-def kill_pid(pf):
-    try:
-        pid = int(pf.read_text().strip())
-    except Exception:
-        return None
-    subprocess.run(["kill", str(pid)], capture_output=True)
-    for _ in range(20):
-        if not alive_proc(pid):
-            break
-        time.sleep(0.1)
-    return pid
-
-
 def instance_pidfile(root, inst):
     # формула реализации: sha1("корень|имя")[:8] (IHASH в start_1c_db.sh);
     # смена формулы в скрипте честно уронит проверку, ложно-зелёного нет
@@ -167,12 +154,14 @@ def instance_pidfile(root, inst):
 
 t7_pids = []   # фейк-процессы — гасятся в finally
 t7_files = []  # pid-файлы и логи к подчистке
+t7_stands = []  # стенды полного старта — (корень, аргументы) для --stop
 
 try:
     # ── критерий 1: маркер инстанса в cmdline (полный старт на мок-прокси)
     WP2 = free_port()
     t7a = contour_t7(tmp / "t7a", WP2)
     write_t7_instances(t7a, ["base2"])
+    t7_stands.append((t7a, ("--instance", "base2")))
     argsfile = tmp / "args-base2.txt"
     env_a = dict(env7)
     env_a["FAKE_ARGS_FILE"] = str(argsfile)
@@ -231,7 +220,7 @@ try:
                and copy_epf.read_text(encoding="utf-8") == "modified"
                and "отличается от мастера" in ra2.stderr,
                f"rc={ra2.returncode}, err={ra2.stderr[-300:]!r}")
-    kill_pid(instance_pidfile(t7a, "base2"))
+    stop_inst(t7a, "--instance", "base2")
     kill_mocks()
 
     # ── критерий 2: интеграционный юнит — пять инстансов, гашения независимы.
@@ -348,6 +337,7 @@ try:
     # ── критерий 3: mono — прежний маркер (инвариант) и mono-стоп с прокси
     WP4 = free_port()
     t7c = contour_t7(tmp / "t7c", WP4)
+    t7_stands.append((t7c, ()))
     (t7c / "v8project.local.yaml").write_text(
         'infobases:\n  origin:\n    connection: File=build/ib\n', encoding="utf-8")
     args_mono = tmp / "args-mono.txt"
@@ -380,6 +370,7 @@ try:
     kill_mocks()
 
 finally:
+    _lib.stop_stands(SCRIPT, t7_stands, env=env7)
     for proc in t7_pids:
         if proc.poll() is None:
             proc.kill()

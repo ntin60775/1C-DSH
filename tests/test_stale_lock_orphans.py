@@ -179,6 +179,7 @@ def fake_proc(script, conn, marker):
 
 
 roots = []   # корни прогона — уборка файлов по их хешам
+stands = []  # стенды полного старта — (корень, аргументы) для --stop
 pids = []    # фейковые и поднятые стартом процессы — гасятся в finally
 files = []   # pid-файлы и логи к подчистке
 
@@ -204,6 +205,7 @@ try:
     # ── критерии 2+4, демо-путь тикета: сирота + мёртвый лок → один старт ──
     root1 = contour_t5(tmp / "t5a", free_port(), "build/ib/A")
     roots.append(root1)
+    stands.append((root1, ()))
     ibA = root1 / "build" / "ib" / "A"
     ibA.mkdir(parents=True)
     lock1 = ibA / "1Cv8.1CL"
@@ -251,6 +253,7 @@ try:
     # ── критерий 1: мёртвый лок без сирот (живых процессов нет вовсе) ──
     root2 = contour_t5(tmp / "t5b", free_port(), "build/ib/B")
     roots.append(root2)
+    stands.append((root2, ()))
     ibB = root2 / "build" / "ib" / "B"
     ibB.mkdir(parents=True)
     lock2 = ibB / "1Cv8.1CL"
@@ -289,6 +292,7 @@ try:
     # ── критерий 3 (инвариант): живой немаркированный клиент — гард Т3 ──
     root3 = contour_t5(tmp / "t5c", free_port(), "build/ib/C")
     roots.append(root3)
+    stands.append((root3, ()))
     ibC = root3 / "build" / "ib" / "C"
     ibC.mkdir(parents=True)
     lock3 = ibC / "1Cv8.1CL"
@@ -316,6 +320,7 @@ try:
     # ── критерий 2 (инстансы): сирота инстанса — стартом инстанса ──
     root4 = contour_t5(tmp / "t5d", free_port(), "build/ib/main")
     roots.append(root4)
+    stands.append((root4, ("--instance", "solo1")))
     (root4 / ".dsh" / "1c" / "db-instances.yaml").write_text(
         "instances:\n"
         "  solo1:\n    channel: solo1\n    connection: File=build/ib/s1\n"
@@ -342,6 +347,7 @@ try:
     # ── правило гашения (канон Т1): сирота, игнорирующая SIGTERM, добивается ──
     root5 = contour_t5(tmp / "t5e", free_port(), "build/ib/E")
     roots.append(root5)
+    stands.append((root5, ()))
     ibE = root5 / "build" / "ib" / "E"
     ibE.mkdir(parents=True)
     connE = f'File={ibE};Usr="u5";Pwd="p5"'
@@ -361,6 +367,7 @@ try:
                f"err={r5.stderr[-300:]!r}")
 
 finally:
+    _lib.stop_stands(SCRIPT, stands, env=env5)
     for pid in pids:
         subprocess.run(["kill", str(pid)], capture_output=True)
     deadline = time.time() + 5

@@ -248,6 +248,9 @@ def wait_dead(pid, timeout=10):
 
 
 def cleanup():
+    _lib.stop_stands(
+        SCRIPT, [(root, ()) for root in roots],
+        env=lambda root: env_for(root, tmp / "stop.counts"))
     for root in roots:
         pid = pidfile_pid(client_pidfile(root))
         if pid:

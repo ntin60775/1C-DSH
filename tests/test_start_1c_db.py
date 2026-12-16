@@ -1258,11 +1258,7 @@ echo "rc=$rc"
         # Xvfb/xfwm4 (и клиент, если успел подняться). Сбой уборки печатается,
         # но не подменяет исключение прогона: иначе он маскировал бы провал
         # проверок исходным стеком уборки.
-        for root in stands:
-            try:
-                run6(root, "--stop")
-            except Exception as error:
-                print(f"⚠ уборка стенда {root} не удалась: {error}", file=sys.stderr)
+        _lib.stop_stands(SCRIPT, [(root, ()) for root in stands], env=env6)
         kill_mocks()
         for proc in lockers:
             proc.kill()
