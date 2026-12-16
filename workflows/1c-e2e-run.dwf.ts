@@ -7,6 +7,14 @@ args:
     type: string
     description: "Имя профиля тестовой базы из .dsh/1c/testpilot/profiles.yaml"
     default: "main"
+  instance:
+    type: string
+    description: "Инстанс/канал A из db-instances.yaml (пусто — main/1c-db)"
+    default: ""
+  instance2:
+    type: string
+    description: "Второй инстанс/канал B для обмена (T5); пусто — один канал"
+    default: ""
 description: "E2E-прогон 1С без человека: pytest + Python API 1c-testpilot (тест-клиент поднимается сам в приватном Xvfb), при фейле — расследование, независимая ЖР-сверка, анти-ложно-зелёный вердикт кодом"
 whenToUse: "Прогнать e2e-тесты 1С (tests/e2e) на тестовой базе и получить доказательный вердикт: приёмка после правок, регресс, прогон равный CI"
 */
@@ -31,6 +39,8 @@ interface RunOutcome {
 	exitCode: number;
 	/** E2E_SUMMARY_JSON из хвоста вывода; null — скрипт упал до прогона. */
 	summary: E2eSummary | null;
+	/** E2E_CHANNELS_JSON: адреса каналов для ЖР-сверки. */
+	channels: string;
 	/** Хвост вывода (последние ~80 строк) для отчёта и расследования. */
 	tail: string;
 }
@@ -48,6 +58,11 @@ interface JournalScan {
 
 const profile = String(args.profile ?? "main");
 const tests = String(args.tests ?? "tests/e2e");
+const instance = String(args.instance ?? "").trim();
+const instance2 = String(args.instance2 ?? "").trim();
+const flags = (instance ? " --instance " + instance : "") + (instance2 ? " --instance2 " + instance2 : "");
+const servers = instance ? ["1c-db-" + instance] : ["1c-db"];
+if (instance2) servers.push("1c-db-" + instance2);
 
 phase("Прогон e2e-тестов (pytest, без модели)");
 const runner = agent("e2e-прогонщик", {
@@ -60,7 +75,8 @@ const run = await runner.ask<RunOutcome>(
 		"  bash \"$DSH_1C_ROOT/scripts/run_e2e.sh\" " + profile + " " + tests + "\n" +
 		"Это может занять несколько минут (поднимается тест-клиент 1С) — задай таймаут не меньше 300000. " +
 		"Из вывода возьми: последнюю строку вида E2E_SUMMARY_JSON {...} (распарси JSON в поле summary; " +
-		"если строки нет — summary=null) и последние ~80 строк вывода (в поле tail). " +
+		"если строки нет — summary=null), последнюю строку E2E_CHANNELS_JSON (сырой JSON в поле channels; " +
+		"если строки нет — пустую строку) и последние ~80 строк вывода (в поле tail). " +
 		"Код возврата команды верни как exitCode. Отвечай по-русски.",
 );
 log(
@@ -71,17 +87,19 @@ log(
 phase("Независимая сверка по журналу регистрации");
 const oracle = agent("сверщик журнала", {
 	system:
-		"Ты — независимый сверщик: смотришь только журнал регистрации базы 1С через " +
-		"MCP сервер 1c-db (get_event_log), не зная, что делал прогон. Прогон на инстансе " +
-		"мультистенда (поле instance профиля) смотри через сервер 1c-db-<имя> — тот же " +
-		"канал, что и прогон. Твоя задача — " +
-		"найти записи Error/Fatal за указанное окно времени. Если сервер недоступен — " +
-		"честно верни scanned=false с причиной, не подставляй пустой результат.",
+		"Ты — независимый сверщик: смотришь только журнал регистрации баз 1С через " +
+		"MCP серверы 1c-db (get_event_log), не зная, что делал прогон. Каналы прогона: " +
+		servers.join(", ") + ". Проверь КАЖДЫЙ канал; ошибку помечай префиксом [сервер]. " +
+		"Твоя задача — найти записи Error/Fatal за указанное окно времени в каждом канале. " +
+		"Если хотя бы один сервер недоступен — честно верни scanned=false с причиной, " +
+		"не подставляй пустой результат.",
 });
 const scan = await oracle.ask<JournalScan>(
-	"Сверь журнал регистрации тестовой базы за последние 15 минут (окно e2e-прогона, " +
-		"профиль " + profile + "). Верни ошибки Error/Fatal строками «Тип — Дата — Комментарий», " +
-		"предупреждения — отдельно. Отвечай по-русски.",
+	"Сверь журналы регистрации тестовых баз за последние 15 минут (окно e2e-прогона, " +
+		"профиль " + profile + "). Каналы: " + servers.join(", ") + ". " +
+		"Адреса: " + (run.channels || "не переданы") + ". " +
+		"Верни ошибки Error/Fatal строками «[сервер] Тип — Дата — Комментарий», " +
+		"предупреждения — отдельно. scanned=true только если проверены все каналы. Отвечай по-русски.",
 );
 log("ЖР-сверка: " + (scan.scanned ? "ошибок " + scan.errors.length : "не выполнена — " + scan.note));
 
@@ -136,6 +154,7 @@ const reportLines = [
 	"# E2E-прогон: " + (verdictOk ? "ЗЕЛЁНЫЙ" : "КРАСНЫЙ"),
 	"",
 	"- Профиль: " + profile + ", тесты: " + tests,
+	"- Каналы ЖР: " + servers.join(", "),
 	s ? "- Собрано: " + s.collected + ", прошло: " + s.passed + ", упало: " + (s.failed + s.errors) + (s.skipped ? ", пропущено: " + s.skipped : "") : "- Сводки нет",
 	"- ЖР-сверка: " + (scan.scanned ? "выполнена, ошибок " + scan.errors.length : "НЕ выполнена — " + scan.note),
 	"",
@@ -167,4 +186,5 @@ return {
 	failed: s ? s.failed + s.errors : -1,
 	journalErrors: scan.errors.length,
 	profile,
+	channels: servers,
 };

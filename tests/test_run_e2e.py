@@ -77,6 +77,7 @@ def make_proj(root: Path, *, instances=None, profile_instance=False, drift=False
 		"d = pathlib.Path(args[1]) / 'test-results'\n"
 		"d.mkdir(parents=True, exist_ok=True)\n"
 		"(d / 'sweep-url.txt').write_text(u, encoding='utf-8')\n"
+		"with (d / 'sweep-urls.txt').open('a', encoding='utf-8') as f: f.write(u + '\\n')\n"
 		'print(\'{"found_before": 0, "deleted": 0, "found_after": 0}\')\n',
 		encoding="utf-8")
 	# обёртка python: import pytest и прогон фиктивны, heredoc'ы — настоящий python3
@@ -222,6 +223,25 @@ def main() -> int:
 		check("--instance=X без позиционных: зелёный, канал инстанса",
 		      r.returncode == 0 and swept(proj) == "http://127.0.0.1:6999/mcp?channel=ch2",
 		      (r.stdout + r.stderr)[:300])
+
+		# T5: второй инстанс/канал — свип в оба, оба адреса в выводе
+		proj = base / "two-channels"
+		py = make_proj(proj, instances=INSTANCES)
+		r = run(proj, py, "--instance", "inst2", "--instance2", "second", "main", "tests/e2e")
+		out = r.stdout + r.stderr
+		check("T5: два инстанса — прогон зелёный", r.returncode == 0, out[:500])
+		check("T5: оба канала названы", "инстанс inst2" in out and "инстанс second" in out, out[:600])
+		check("T5: E2E_CHANNELS_JSON содержит оба адреса",
+		      "E2E_CHANNELS_JSON" in out and "channel=ch2" in out and "channel=second" in out, out[:600])
+		urls = (proj / "test-results" / "sweep-urls.txt").read_text(encoding="utf-8").split()
+		check("T5: свип прошёл в оба канала",
+		      any("channel=ch2" in u for u in urls) and any("channel=second" in u for u in urls), str(urls))
+		check("T5: второй отчёт свипа создан", (proj / "test-results" / "e2e-sweep2.json").is_file(), "")
+
+		proj = base / "second-missing"
+		py = make_proj(proj, instances=INSTANCES)
+		r = run(proj, py, "--instance2", "nope", "main", "tests/e2e")
+		check("T5: неизвестный --instance2 — exit 2", r.returncode == 2, (r.stdout + r.stderr)[:400])
 
 		return summary()
 
