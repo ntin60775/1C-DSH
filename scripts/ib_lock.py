@@ -44,10 +44,13 @@ from pathlib import Path
 def state_root() -> Path:
 	"""Корень состояния контура: DSH_1C_STATE_DIR, затем ~/.dsh/state/1c.
 	Порядок повторяет src/state.ts и contour_paths.py: путь переменной уже
-	называет корень контура."""
+	называет корень контура. Раскрываются только `~` и `~/`; `~user` —
+	литерал."""
 	value = os.environ.get("DSH_1C_STATE_DIR") or ""
 	if value:
-		return Path(value).expanduser()
+		if value == "~" or value.startswith("~/"):
+			return Path(value).expanduser()
+		return Path(value)
 	return Path.home() / ".dsh" / "state" / "1c"
 
 

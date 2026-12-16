@@ -48,6 +48,16 @@ def main() -> int:
 		check("state_root: DSH_1C_STATE_DIR задаёт корень",
 		      str(root) == "/tmp/contour-state" and source == "DSH_1C_STATE_DIR",
 		      f"{root} ({source})")
+		os.environ["DSH_1C_STATE_DIR"] = "~__no_such_user__/state"
+		root, source = cp.state_root()
+		check("state_root: ~user — литерал, не раскрывается",
+		      str(root) == "~__no_such_user__/state"
+		      and source == "DSH_1C_STATE_DIR",
+		      f"{root} ({source})")
+		os.environ["DSH_1C_STATE_DIR"] = "~/state"
+		root, source = cp.state_root()
+		check("state_root: ~/ раскрывается в домашний каталог",
+		      root == Path.home() / "state", f"{root} ({source})")
 		os.environ.pop("DSH_1C_STATE_DIR", None)
 		root, source = cp.state_root()
 		check("state_root: без переменной — ~/.dsh/state/1c",

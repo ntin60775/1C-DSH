@@ -39,6 +39,15 @@ def main() -> int:
 		# ── корень состояния: DSH-переменная (spec: решение 7, Т10) ──
 		check("корень: DSH_1C_STATE_DIR задаёт корень состояния",
 		      str(ib_lock.state_root()) == tmp, str(ib_lock.state_root()))
+		os.environ["DSH_1C_STATE_DIR"] = "~__no_such_user__/state"
+		check("корень: ~user — литерал, не раскрывается",
+		      str(ib_lock.state_root()) == "~__no_such_user__/state",
+		      str(ib_lock.state_root()))
+		os.environ["DSH_1C_STATE_DIR"] = "~/state"
+		check("корень: ~/ раскрывается в домашний каталог",
+		      ib_lock.state_root() == Path.home() / "state",
+		      str(ib_lock.state_root()))
+		os.environ["DSH_1C_STATE_DIR"] = tmp
 
 		# ── литералы ключей: заморожены python-писателем, TS-сторона
 		# сверяет тот же литерал (tests/unit/lock.spec.ts) — дрейф любой

@@ -68,12 +68,15 @@ def state_root():
 
 	Порядок повторяет `src/state.ts`: `DSH_1C_STATE_DIR`, затем
 	`~/.dsh/state/1c`. Путь переменной уже называет корень контура;
-	`DSH_HOME` подменяет профили, не состояние. Legacy-переменная ZCode
-	снята после перевода парка (Т10).
+	`DSH_HOME` подменяет профили, не состояние. Раскрываются только `~`
+	и `~/`; `~user` — литерал. Legacy-переменная ZCode снята после
+	перевода парка (Т10).
 	"""
 	value = os.environ.get("DSH_1C_STATE_DIR") or ""
 	if value:
-		return Path(value).expanduser(), "DSH_1C_STATE_DIR"
+		if value == "~" or value.startswith("~/"):
+			return Path(value).expanduser(), "DSH_1C_STATE_DIR"
+		return Path(value), "DSH_1C_STATE_DIR"
 	return Path.home() / ".dsh" / "state" / "1c", "умолчание"
 
 

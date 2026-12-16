@@ -42,7 +42,10 @@ export interface AuditEntry {
 export function defaultStateDir(env: NodeJS.ProcessEnv = process.env): string {
   const configured = env['DSH_1C_STATE_DIR']
   if (configured !== undefined && configured !== '') {
-    return configured.startsWith('~') ? join(homedir(), configured.slice(1)) : configured
+    // Раскрываются только `~` и `~/`: `~user` — литерал, как в локальности баз.
+    if (configured === '~') return homedir()
+    if (configured.startsWith('~/')) return join(homedir(), configured.slice(2))
+    return configured
   }
   return join(homedir(), '.dsh', 'state', '1c')
 }

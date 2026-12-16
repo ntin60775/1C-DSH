@@ -291,8 +291,12 @@ describe('корень состояния', () => {
     expect(defaultStateDir({ DSH_1C_STATE_DIR: '' })).toBe(join(homedir(), '.dsh', 'state', '1c'))
   })
 
-  it('тильда раскрывается в домашний каталог', () => {
+  it('тильда раскрывается только как ~ и ~/; ~user — литерал', () => {
     expect(defaultStateDir({ DSH_1C_STATE_DIR: '~/state' })).toBe(join(homedir(), 'state'))
+    expect(defaultStateDir({ DSH_1C_STATE_DIR: '~' })).toBe(homedir())
+    expect(defaultStateDir({ DSH_1C_STATE_DIR: '~__no_such_user__/state' })).toBe(
+      '~__no_such_user__/state',
+    )
   })
 })
 
