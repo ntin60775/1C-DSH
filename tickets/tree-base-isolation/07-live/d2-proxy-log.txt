@@ -1,0 +1,204 @@
+/home/prog7/home/dev/contrib/clones/1c-mcp-toolkit/onec_mcp_toolkit_proxy/server.py:237: UserWarning: Field name "schema" in "CommandResult" shadows an attribute in parent "BaseModel"
+  class CommandResult(BaseModel):
+INFO:     Started server process [131040]
+INFO:     Waiting for application startup.
+[12/16/26 22:46:41] INFO     1C MCP Toolkit Proxy v1.10.0 starting server.py:214
+                             on port 6503                                       
+                    INFO     Log level: INFO                       server.py:215
+                    INFO     Command timeout: 180.0s               server.py:216
+                    INFO     MCP server available at /mcp endpoint server.py:217
+                    INFO     StreamableHTTP       streamable_http_manager.py:164
+                             session manager                                    
+                             started                                            
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:6503 (Press CTRL+C to quit)
+                    INFO     MCP Request: GET /mcp                 server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6503',   server.py:184
+                             'user-agent': 'curl/8.14.1',                       
+                             'accept': '*/*'}                                   
+                    INFO     Routing to Streamable HTTP (new): GET server.py:174
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             2b59580bbcdc45abbbaa                               
+                             e24b2c31b69b                                       
+                    INFO     MCP Response: 406                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             2b59580b... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:59408 - "GET /mcp HTTP/1.1" 406 Not Acceptable
+                    INFO     Terminating session:         streamable_http.py:831
+                             2b59580bbcdc45abbbaae24b2c31                       
+                             b69b                                               
+                    INFO     MCP Request: GET /mcp                 server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6503',   server.py:184
+                             'user-agent': 'curl/8.14.1',                       
+                             'accept': '*/*'}                                   
+                    INFO     Routing to Streamable HTTP (new): GET server.py:174
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             77968a8f0f384b65824a                               
+                             15c4edb37c30                                       
+                    INFO     MCP Response: 406                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             77968a8f... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:59422 - "GET /mcp HTTP/1.1" 406 Not Acceptable
+                    INFO     Terminating session:         streamable_http.py:831
+                             77968a8f0f384b65824a15c4edb3                       
+                             7c30                                               
+                    INFO     MCP Request: GET /mcp                 server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'host': '127.0.0.1:6503',              
+                             'user-agent': 'Python-urllib/3.13',                
+                             'connection': 'close'}                             
+                    INFO     Routing to Streamable HTTP (new): GET server.py:174
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             21d441aad88c489fad3d                               
+                             1ef7be1f80c1                                       
+                    INFO     MCP Response: 406                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             21d441aa... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:59424 - "GET /mcp HTTP/1.1" 406 Not Acceptable
+                    INFO     Terminating session:         streamable_http.py:831
+                             21d441aad88c489fad3d1ef7be1f                       
+                             80c1                                               
+INFO:     127.0.0.1:59440 - "GET /1c/status?channel=default HTTP/1.1" 200 OK
+[12/16/26 22:46:46] INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6503',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-protocol-version': '2026-07-28',              
+                             'mcp-method': 'server/discover',                   
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '280'}                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             8cff77a402b84a5f9b6c                               
+                             8d13c295ee1a                                       
+                    INFO     MCP Response: 400                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             8cff77a4... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:59456 - "POST /mcp HTTP/1.1" 400 Bad Request
+                    INFO     Terminating session:         streamable_http.py:831
+                             8cff77a402b84a5f9b6c8d13c295                       
+                             ee1a                                               
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6503',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '163'}                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             6d8bc3cd25e646d3b637                               
+                             e06ff9b10e8e                                       
+                    INFO     MCP Response: 200                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             6d8bc3cd... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:59460 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6503',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             '6d8bc3cd25e646d3b637e06ff9b10e8e',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '54'}                            
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 202                     server.py:189
+INFO:     127.0.0.1:59456 - "POST /mcp HTTP/1.1" 202 Accepted
+                    INFO     MCP Request: GET /mcp                 server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6503',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             '6d8bc3cd25e646d3b637e06ff9b10e8e',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'accept': 'text/event-stream',                     
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate'}                
+                    INFO     Routing to Streamable HTTP GET (new)  server.py:167
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6503',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             '6d8bc3cd25e646d3b637e06ff9b10e8e',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '46'}                            
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:59460 - "GET /mcp HTTP/1.1" 200 OK
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:59466 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     Processing request of type            server.py:733
+                             ListToolsRequest                                   
+[12/16/26 22:50:16] INFO     MCP Request: GET /mcp                 server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'host': '127.0.0.1:6503',              
+                             'user-agent': 'Python-urllib/3.13',                
+                             'connection': 'close'}                             
+                    INFO     Routing to Streamable HTTP (new): GET server.py:174
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             28df2a9bb35143c9baef                               
+                             c83870c737f1                                       
+                    INFO     MCP Response: 406                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             28df2a9b... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:56364 - "GET /mcp HTTP/1.1" 406 Not Acceptable
+                    INFO     Terminating session:         streamable_http.py:831
+                             28df2a9bb35143c9baefc83870c7                       
+                             37f1                                               
+INFO:     127.0.0.1:56374 - "GET /1c/status?channel=default HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+[12/16/26 22:50:18] INFO     StreamableHTTP       streamable_http_manager.py:168
+                             session manager                                    
+                             shutting down                                      
+                    INFO     Terminating session:         streamable_http.py:831
+                             6d8bc3cd25e646d3b637e06ff9b1                       
+                             0e8e                                               
+                    INFO     1C MCP Toolkit Proxy shutting down    server.py:233
+INFO:     Application shutdown complete.
+INFO:     Finished server process [131040]

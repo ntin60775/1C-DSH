@@ -1,0 +1,2052 @@
+/home/prog7/home/dev/contrib/clones/1c-mcp-toolkit/onec_mcp_toolkit_proxy/server.py:237: UserWarning: Field name "schema" in "CommandResult" shadows an attribute in parent "BaseModel"
+  class CommandResult(BaseModel):
+INFO:     Started server process [131336]
+INFO:     Waiting for application startup.
+[12/16/26 22:46:50] INFO     1C MCP Toolkit Proxy v1.10.0 starting server.py:214
+                             on port 6003                                       
+                    INFO     Log level: INFO                       server.py:215
+                    INFO     Command timeout: 180.0s               server.py:216
+                    INFO     MCP server available at /mcp endpoint server.py:217
+                    INFO     StreamableHTTP       streamable_http_manager.py:164
+                             session manager                                    
+                             started                                            
+INFO:     Application startup complete.
+INFO:     Uvicorn running on http://0.0.0.0:6003 (Press CTRL+C to quit)
+[12/16/26 22:46:51] INFO     MCP Request: GET /mcp                 server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'user-agent': 'curl/8.14.1',                       
+                             'accept': '*/*'}                                   
+                    INFO     Routing to Streamable HTTP (new): GET server.py:174
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             81e80fbbef004780885d                               
+                             943c2e766168                                       
+                    INFO     MCP Response: 406                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             81e80fbb... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:58894 - "GET /mcp HTTP/1.1" 406 Not Acceptable
+                    INFO     Terminating session:         streamable_http.py:831
+                             81e80fbbef004780885d943c2e76                       
+                             6168                                               
+                    INFO     MCP Request: GET /mcp                 server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'user-agent': 'curl/8.14.1',                       
+                             'accept': '*/*'}                                   
+                    INFO     Routing to Streamable HTTP (new): GET server.py:174
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             0b3edf6439bf42ceb7c8                               
+                             efe5d59084de                                       
+                    INFO     MCP Response: 406                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             0b3edf64... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:58904 - "GET /mcp HTTP/1.1" 406 Not Acceptable
+                    INFO     Terminating session:         streamable_http.py:831
+                             0b3edf6439bf42ceb7c8efe5d590                       
+                             84de                                               
+                    INFO     MCP Request: GET /mcp                 server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'user-agent': 'curl/8.14.1',                       
+                             'accept': '*/*'}                                   
+                    INFO     Routing to Streamable HTTP (new): GET server.py:174
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             ffa4f20cdc1c415496de                               
+                             9e36bc310400                                       
+                    INFO     MCP Response: 406                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             ffa4f20c... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:58914 - "GET /mcp HTTP/1.1" 406 Not Acceptable
+                    INFO     Terminating session:         streamable_http.py:831
+                             ffa4f20cdc1c415496de9e36bc31                       
+                             0400                                               
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'content-length': '171',               
+                             'host': '127.0.0.1:6003',                          
+                             'user-agent': 'Python-urllib/3.13',                
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream', 'connection':                  
+                             'close'}                                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             98ea4cac6c664137a45b                               
+                             792ad5466d0f                                       
+                    INFO     MCP Response: 200                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             98ea4cac... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:58918 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'content-length': '57',                
+                             'host': '127.0.0.1:6003',                          
+                             'user-agent': 'Python-urllib/3.13',                
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream', 'mcp-session-id':              
+                             '98ea4cac6c664137a45b792ad5466d0f',                
+                             'connection': 'close'}                             
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 202                     server.py:189
+INFO:     127.0.0.1:58924 - "POST /mcp HTTP/1.1" 202 Accepted
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'content-length': '177',               
+                             'host': '127.0.0.1:6003',                          
+                             'user-agent': 'Python-urllib/3.13',                
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream', 'mcp-session-id':              
+                             '98ea4cac6c664137a45b792ad5466d0f',                
+                             'connection': 'close'}                             
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:58936 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     Processing request of type            server.py:733
+                             CallToolRequest                                    
+                    INFO     execute_code on channel          mcp_handler.py:648
+                             'default': code length=18                          
+[12/16/26 22:47:22] INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'content-length': '171',               
+                             'host': '127.0.0.1:6003',                          
+                             'user-agent': 'Python-urllib/3.13',                
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream', 'connection':                  
+                             'close'}                                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             d83a0e8af04d4835af1b                               
+                             af2a3854e8be                                       
+                    INFO     MCP Response: 200                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             d83a0e8a... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:40850 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'content-length': '57',                
+                             'host': '127.0.0.1:6003',                          
+                             'user-agent': 'Python-urllib/3.13',                
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream', 'mcp-session-id':              
+                             'd83a0e8af04d4835af1baf2a3854e8be',                
+                             'connection': 'close'}                             
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 202                     server.py:189
+INFO:     127.0.0.1:40866 - "POST /mcp HTTP/1.1" 202 Accepted
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'content-length': '177',               
+                             'host': '127.0.0.1:6003',                          
+                             'user-agent': 'Python-urllib/3.13',                
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream', 'mcp-session-id':              
+                             'd83a0e8af04d4835af1baf2a3854e8be',                
+                             'connection': 'close'}                             
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:40868 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     Processing request of type            server.py:733
+                             CallToolRequest                                    
+                    INFO     execute_code on channel          mcp_handler.py:648
+                             'default': code length=18                          
+[12/16/26 22:47:54] INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'content-length': '171',               
+                             'host': '127.0.0.1:6003',                          
+                             'user-agent': 'Python-urllib/3.13',                
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream', 'connection':                  
+                             'close'}                                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             3170f7df3bfb42a4998d                               
+                             e17a48bcd2e2                                       
+                    INFO     MCP Response: 200                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             3170f7df... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:43706 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'content-length': '57',                
+                             'host': '127.0.0.1:6003',                          
+                             'user-agent': 'Python-urllib/3.13',                
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream', 'mcp-session-id':              
+                             '3170f7df3bfb42a4998de17a48bcd2e2',                
+                             'connection': 'close'}                             
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 202                     server.py:189
+INFO:     127.0.0.1:43714 - "POST /mcp HTTP/1.1" 202 Accepted
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'content-length': '177',               
+                             'host': '127.0.0.1:6003',                          
+                             'user-agent': 'Python-urllib/3.13',                
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream', 'mcp-session-id':              
+                             '3170f7df3bfb42a4998de17a48bcd2e2',                
+                             'connection': 'close'}                             
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:43716 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     Processing request of type            server.py:733
+                             CallToolRequest                                    
+                    INFO     execute_code on channel          mcp_handler.py:648
+                             'default': code length=18                          
+INFO:     127.0.0.1:52262 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:43270 - "GET /1c/poll HTTP/1.1" 204 No Content
+[12/16/26 22:48:11] INFO     Loading dictionaries from             wrapper.py:21
+                             /home/prog7/.local/venvs/1c-mcp-proxy              
+                             /lib/python3.13/site-packages/pymorph              
+                             y3_dicts_ru/data                                   
+                    INFO     format: 2.4, revision: 417150,        wrapper.py:25
+                             updated: 2022-01-08T22:09:24.565962                
+INFO:     127.0.0.1:43278 - "GET /1c/poll HTTP/1.1" 204 No Content
+[12/16/26 22:48:12] INFO     SpaCy NER loaded              value_detector.py:349
+                             (ru_core_news_md)                                  
+                    INFO     Command                        command_queue.py:331
+                             3ad2bc9d-0198-45a0-9c60-f32609                     
+                             e0f681 added to channel                            
+                             'default'                                          
+[12/16/26 22:48:13] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=3ad2bc9d-0198-45a0-9c60-f32609e0f6              
+                             81, tool=execute_query                             
+INFO:     127.0.0.1:43288 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=3ad2bc9d-0198-45a0-9c60-f32609e0f6              
+                             81, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             00a9802d-57d3-41df-8daf-591d4d                     
+                             15bd54 added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:43304 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:14] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=00a9802d-57d3-41df-8daf-591d4d15bd              
+                             54, tool=execute_query                             
+INFO:     127.0.0.1:43314 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=00a9802d-57d3-41df-8daf-591d4d15bd              
+                             54, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             9c1d14e3-f8a8-4817-9d07-7adcb0                     
+                             b4291e added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:43322 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:15] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=9c1d14e3-f8a8-4817-9d07-7adcb0b429              
+                             1e, tool=execute_query                             
+INFO:     127.0.0.1:43332 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=9c1d14e3-f8a8-4817-9d07-7adcb0b429              
+                             1e, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             25b3ac74-353a-4c86-9856-ef3bef                     
+                             af1fea added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:43336 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:16] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=25b3ac74-353a-4c86-9856-ef3befaf1f              
+                             ea, tool=execute_query                             
+INFO:     127.0.0.1:43342 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=25b3ac74-353a-4c86-9856-ef3befaf1f              
+                             ea, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             c85e7417-752e-42f4-8e74-02600b                     
+                             520079 added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:43350 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:17] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=c85e7417-752e-42f4-8e74-02600b5200              
+                             79, tool=execute_query                             
+INFO:     127.0.0.1:43356 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=c85e7417-752e-42f4-8e74-02600b5200              
+                             79, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             02811d7a-7ace-4fda-ba12-e98c9d                     
+                             d08637 added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:43358 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:18] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=02811d7a-7ace-4fda-ba12-e98c9dd086              
+                             37, tool=execute_query                             
+INFO:     127.0.0.1:43364 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=02811d7a-7ace-4fda-ba12-e98c9dd086              
+                             37, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             88ede78f-132c-46ec-b278-e46104                     
+                             f9e2ec added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:43374 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:19] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=88ede78f-132c-46ec-b278-e46104f9e2              
+                             ec, tool=execute_query                             
+INFO:     127.0.0.1:43386 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=88ede78f-132c-46ec-b278-e46104f9e2              
+                             ec, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             f4db9796-3604-4a0e-beeb-758058                     
+                             78caad added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:43396 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:20] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=f4db9796-3604-4a0e-beeb-75805878ca              
+                             ad, tool=execute_query                             
+INFO:     127.0.0.1:41296 - "GET /1c/poll HTTP/1.1" 200 OK
+[12/16/26 22:48:21] INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=f4db9796-3604-4a0e-beeb-75805878ca              
+                             ad, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             9ecc85fb-11f2-4d3b-bd68-ef0cd1                     
+                             4151b7 added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:41298 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:22] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=9ecc85fb-11f2-4d3b-bd68-ef0cd14151              
+                             b7, tool=execute_query                             
+INFO:     127.0.0.1:41314 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=9ecc85fb-11f2-4d3b-bd68-ef0cd14151              
+                             b7, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             4b1fb528-1a76-442b-a377-c91d47                     
+                             59dec0 added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:41322 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:23] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=4b1fb528-1a76-442b-a377-c91d4759de              
+                             c0, tool=execute_query                             
+INFO:     127.0.0.1:41326 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=4b1fb528-1a76-442b-a377-c91d4759de              
+                             c0, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             87698545-a4a7-41d5-9fb5-921c65                     
+                             feaac6 added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:41332 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:24] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=87698545-a4a7-41d5-9fb5-921c65feaa              
+                             c6, tool=execute_query                             
+INFO:     127.0.0.1:41346 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=87698545-a4a7-41d5-9fb5-921c65feaa              
+                             c6, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             100e2ebe-b1c4-436a-b3e6-0c658b                     
+                             264217 added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:41350 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:25] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=100e2ebe-b1c4-436a-b3e6-0c658b2642              
+                             17, tool=execute_query                             
+INFO:     127.0.0.1:41354 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=100e2ebe-b1c4-436a-b3e6-0c658b2642              
+                             17, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             a423c288-cc97-419c-8083-0eaf55                     
+                             cace36 added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:41368 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:26] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=a423c288-cc97-419c-8083-0eaf55cace              
+                             36, tool=execute_query                             
+INFO:     127.0.0.1:41376 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=a423c288-cc97-419c-8083-0eaf55cace              
+                             36, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             36fd02dd-c339-41d0-818b-fc7b11                     
+                             815b86 added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:41378 - "POST /1c/result HTTP/1.1" 200 OK
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'content-length': '171',               
+                             'host': '127.0.0.1:6003',                          
+                             'user-agent': 'Python-urllib/3.13',                
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream', 'connection':                  
+                             'close'}                                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             8a1845a7e5ed4aaeafd6                               
+                             dcf47e0b3605                                       
+                    INFO     MCP Response: 200                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             8a1845a7... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:41386 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'content-length': '57',                
+                             'host': '127.0.0.1:6003',                          
+                             'user-agent': 'Python-urllib/3.13',                
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream', 'mcp-session-id':              
+                             '8a1845a7e5ed4aaeafd6dcf47e0b3605',                
+                             'connection': 'close'}                             
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 202                     server.py:189
+INFO:     127.0.0.1:41400 - "POST /mcp HTTP/1.1" 202 Accepted
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'content-length': '177',               
+                             'host': '127.0.0.1:6003',                          
+                             'user-agent': 'Python-urllib/3.13',                
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream', 'mcp-session-id':              
+                             '8a1845a7e5ed4aaeafd6dcf47e0b3605',                
+                             'connection': 'close'}                             
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:41412 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     Processing request of type            server.py:733
+                             CallToolRequest                                    
+                    INFO     execute_code on channel          mcp_handler.py:648
+                             'default': code length=18                          
+[12/16/26 22:48:27] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=36fd02dd-c339-41d0-818b-fc7b11815b              
+                             86, tool=execute_query                             
+INFO:     127.0.0.1:41422 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=36fd02dd-c339-41d0-818b-fc7b11815b              
+                             86, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             81715ed9-61b7-4900-aedf-7b0ac4                     
+                             3ba85c added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:41424 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:28] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=81715ed9-61b7-4900-aedf-7b0ac43ba8              
+                             5c, tool=execute_query                             
+INFO:     127.0.0.1:41428 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=81715ed9-61b7-4900-aedf-7b0ac43ba8              
+                             5c, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             11006caf-7a97-4ae4-939a-272647                     
+                             0399e3 added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:41438 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:29] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=11006caf-7a97-4ae4-939a-2726470399              
+                             e3, tool=execute_query                             
+INFO:     127.0.0.1:41450 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=11006caf-7a97-4ae4-939a-2726470399              
+                             e3, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             dafca613-2523-4383-a2fa-8116e2                     
+                             bc7096 added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:41462 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:30] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=dafca613-2523-4383-a2fa-8116e2bc70              
+                             96, tool=execute_query                             
+INFO:     127.0.0.1:41478 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=dafca613-2523-4383-a2fa-8116e2bc70              
+                             96, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             ee8b5c8d-da7e-44d7-830b-f8a670                     
+                             fdc991 added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:41486 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:31] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=ee8b5c8d-da7e-44d7-830b-f8a670fdc9              
+                             91, tool=execute_query                             
+INFO:     127.0.0.1:55548 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=ee8b5c8d-da7e-44d7-830b-f8a670fdc9              
+                             91, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             c510db4b-0391-4116-8ea0-68b96b                     
+                             fb68d8 added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:55562 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:32] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=c510db4b-0391-4116-8ea0-68b96bfb68              
+                             d8, tool=execute_query                             
+INFO:     127.0.0.1:55570 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=c510db4b-0391-4116-8ea0-68b96bfb68              
+                             d8, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             38501675-818f-44cf-97af-1f307e                     
+                             399d18 added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:55576 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:33] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=38501675-818f-44cf-97af-1f307e399d              
+                             18, tool=execute_query                             
+INFO:     127.0.0.1:55592 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=38501675-818f-44cf-97af-1f307e399d              
+                             18, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             1223d38c-1b44-46b7-bc95-a6a986                     
+                             39fecf added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:55604 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:34] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=1223d38c-1b44-46b7-bc95-a6a98639fe              
+                             cf, tool=execute_query                             
+INFO:     127.0.0.1:55620 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=1223d38c-1b44-46b7-bc95-a6a98639fe              
+                             cf, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             1c917f7b-a93b-44d5-b411-c7fdc6                     
+                             5b871a added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:55632 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:35] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=1c917f7b-a93b-44d5-b411-c7fdc65b87              
+                             1a, tool=execute_query                             
+INFO:     127.0.0.1:55642 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=1c917f7b-a93b-44d5-b411-c7fdc65b87              
+                             1a, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             3099e2a6-5f05-4939-8417-63cf4a                     
+                             e99cec added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:55644 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:36] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=3099e2a6-5f05-4939-8417-63cf4ae99c              
+                             ec, tool=execute_query                             
+INFO:     127.0.0.1:55656 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=3099e2a6-5f05-4939-8417-63cf4ae99c              
+                             ec, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             8218d777-2585-428c-bd9e-3927c7                     
+                             acbccf added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:55670 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:37] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=8218d777-2585-428c-bd9e-3927c7acbc              
+                             cf, tool=execute_query                             
+INFO:     127.0.0.1:55686 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=8218d777-2585-428c-bd9e-3927c7acbc              
+                             cf, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             0f6b30ab-45ae-4196-88d4-719afc                     
+                             c9849a added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:55698 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:38] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=0f6b30ab-45ae-4196-88d4-719afcc984              
+                             9a, tool=execute_query                             
+INFO:     127.0.0.1:55710 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=0f6b30ab-45ae-4196-88d4-719afcc984              
+                             9a, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             43727068-4615-4f4e-ae56-d0bd49                     
+                             585d3d added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:55726 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:39] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=43727068-4615-4f4e-ae56-d0bd49585d              
+                             3d, tool=execute_query                             
+INFO:     127.0.0.1:55728 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=43727068-4615-4f4e-ae56-d0bd49585d              
+                             3d, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             8bf98870-eb57-42a5-92ba-de131a                     
+                             5311f9 added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:55736 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:40] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=8bf98870-eb57-42a5-92ba-de131a5311              
+                             f9, tool=execute_query                             
+INFO:     127.0.0.1:35356 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=8bf98870-eb57-42a5-92ba-de131a5311              
+                             f9, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             0ec09045-b4ff-4776-b75d-d3c717                     
+                             e29c10 added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:35372 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:41] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=0ec09045-b4ff-4776-b75d-d3c717e29c              
+                             10, tool=execute_query                             
+INFO:     127.0.0.1:35378 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=0ec09045-b4ff-4776-b75d-d3c717e29c              
+                             10, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             7ae1c447-8055-481f-9973-e98ff6                     
+                             409103 added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:35392 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:42] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=7ae1c447-8055-481f-9973-e98ff64091              
+                             03, tool=execute_query                             
+INFO:     127.0.0.1:35406 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=7ae1c447-8055-481f-9973-e98ff64091              
+                             03, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             f280778a-195d-49b9-8a71-fd1aed                     
+                             313bcb added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:35416 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:43] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=f280778a-195d-49b9-8a71-fd1aed313b              
+                             cb, tool=execute_query                             
+INFO:     127.0.0.1:35428 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=f280778a-195d-49b9-8a71-fd1aed313b              
+                             cb, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             449e766a-5e6d-4d49-baee-3dcbd1                     
+                             2c939b added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:35436 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:44] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=449e766a-5e6d-4d49-baee-3dcbd12c93              
+                             9b, tool=execute_query                             
+INFO:     127.0.0.1:35442 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=449e766a-5e6d-4d49-baee-3dcbd12c93              
+                             9b, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             96441081-5e4f-4085-affd-2cd949                     
+                             7db311 added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:35452 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:45] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=96441081-5e4f-4085-affd-2cd9497db3              
+                             11, tool=execute_query                             
+INFO:     127.0.0.1:35460 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=96441081-5e4f-4085-affd-2cd9497db3              
+                             11, success=True                                   
+                    INFO     Command                        command_queue.py:331
+                             72e6a8c9-6ef6-4761-887c-8dd3bc                     
+                             92daf9 added to channel                            
+                             'default'                                          
+INFO:     127.0.0.1:35472 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:46] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=72e6a8c9-6ef6-4761-887c-8dd3bc92da              
+                             f9, tool=execute_query                             
+INFO:     127.0.0.1:35484 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=72e6a8c9-6ef6-4761-887c-8dd3bc92da              
+                             f9, success=True                                   
+                    INFO     Dictionary automaton built dictionary_matcher.py:55
+                             with 23394 terms                                   
+                    INFO     Dictionary loaded for   dictionary_preloader.py:115
+                             channel 'default':                                 
+                             23394 terms from 5                                 
+                             sources                                            
+                    INFO     Command                        command_queue.py:331
+                             00c853d9-8b5f-4ade-bd5d-95a990                     
+                             0e8da2 added to channel                            
+                             'default'                                          
+                    INFO     Command                          mcp_handler.py:418
+                             00c853d9-8b5f-4ade-bd5d-95a9900e                   
+                             8da2 added to channel 'default':                   
+                             tool=execute_code                                  
+                    INFO     Command                        command_queue.py:331
+                             56b79d5d-aeb8-4a73-8ebf-651344                     
+                             be8a96 added to channel                            
+                             'default'                                          
+                    INFO     Command                          mcp_handler.py:418
+                             56b79d5d-aeb8-4a73-8ebf-651344be                   
+                             8a96 added to channel 'default':                   
+                             tool=execute_code                                  
+INFO:     127.0.0.1:35492 - "POST /1c/result HTTP/1.1" 200 OK
+                    INFO     Command                        command_queue.py:331
+                             b13872f3-12eb-41fe-bef9-7dedf6                     
+                             06aff7 added to channel                            
+                             'default'                                          
+                    INFO     Command                          mcp_handler.py:418
+                             b13872f3-12eb-41fe-bef9-7dedf606                   
+                             aff7 added to channel 'default':                   
+                             tool=execute_code                                  
+                    INFO     Command                        command_queue.py:331
+                             65324f7d-de1a-4087-ae5f-6a3add                     
+                             180d29 added to channel                            
+                             'default'                                          
+                    INFO     Command                          mcp_handler.py:418
+                             65324f7d-de1a-4087-ae5f-6a3add18                   
+                             0d29 added to channel 'default':                   
+                             tool=execute_code                                  
+[12/16/26 22:48:47] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=00c853d9-8b5f-4ade-bd5d-95a9900e8d              
+                             a2, tool=execute_code                              
+INFO:     127.0.0.1:35502 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=00c853d9-8b5f-4ade-bd5d-95a9900e8d              
+                             a2, success=True                                   
+                    INFO     Command                          mcp_handler.py:428
+                             00c853d9-8b5f-4ade-bd5d-95a9900e                   
+                             8da2 completed successfully on                     
+                             channel 'default'                                  
+INFO:     127.0.0.1:35516 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:48] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=56b79d5d-aeb8-4a73-8ebf-651344be8a              
+                             96, tool=execute_code                              
+INFO:     127.0.0.1:35532 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=56b79d5d-aeb8-4a73-8ebf-651344be8a              
+                             96, success=True                                   
+                    INFO     Command                          mcp_handler.py:428
+                             56b79d5d-aeb8-4a73-8ebf-651344be                   
+                             8a96 completed successfully on                     
+                             channel 'default'                                  
+INFO:     127.0.0.1:35544 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:49] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=b13872f3-12eb-41fe-bef9-7dedf606af              
+                             f7, tool=execute_code                              
+INFO:     127.0.0.1:35556 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=b13872f3-12eb-41fe-bef9-7dedf606af              
+                             f7, success=True                                   
+                    INFO     Command                          mcp_handler.py:428
+                             b13872f3-12eb-41fe-bef9-7dedf606                   
+                             aff7 completed successfully on                     
+                             channel 'default'                                  
+INFO:     127.0.0.1:35568 - "POST /1c/result HTTP/1.1" 200 OK
+[12/16/26 22:48:50] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=65324f7d-de1a-4087-ae5f-6a3add180d              
+                             29, tool=execute_code                              
+INFO:     127.0.0.1:55174 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=65324f7d-de1a-4087-ae5f-6a3add180d              
+                             29, success=True                                   
+                    INFO     Command                          mcp_handler.py:428
+                             65324f7d-de1a-4087-ae5f-6a3add18                   
+                             0d29 completed successfully on                     
+                             channel 'default'                                  
+INFO:     127.0.0.1:55176 - "POST /1c/result HTTP/1.1" 200 OK
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'content-length': '171',               
+                             'host': '127.0.0.1:6003',                          
+                             'user-agent': 'Python-urllib/3.13',                
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream', 'connection':                  
+                             'close'}                                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             4cfb467b251d4397b682                               
+                             a96aa38d1940                                       
+                    INFO     MCP Response: 200                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             4cfb467b... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:55188 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'content-length': '57',                
+                             'host': '127.0.0.1:6003',                          
+                             'user-agent': 'Python-urllib/3.13',                
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream', 'mcp-session-id':              
+                             '4cfb467b251d4397b682a96aa38d1940',                
+                             'connection': 'close'}                             
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 202                     server.py:189
+INFO:     127.0.0.1:55198 - "POST /mcp HTTP/1.1" 202 Accepted
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'content-length': '431',               
+                             'host': '127.0.0.1:6003',                          
+                             'user-agent': 'Python-urllib/3.13',                
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream', 'mcp-session-id':              
+                             '4cfb467b251d4397b682a96aa38d1940',                
+                             'connection': 'close'}                             
+[12/16/26 22:48:51] INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:55208 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     Processing request of type            server.py:733
+                             CallToolRequest                                    
+                    INFO     execute_query on channel         mcp_handler.py:561
+                             'default': query length=60                         
+                    INFO     Command                        command_queue.py:331
+                             702a7798-6d1b-47c3-9997-7ac526                     
+                             efa73a added to channel                            
+                             'default'                                          
+                    INFO     Command                          mcp_handler.py:418
+                             702a7798-6d1b-47c3-9997-7ac526ef                   
+                             a73a added to channel 'default':                   
+                             tool=execute_query                                 
+                    INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=702a7798-6d1b-47c3-9997-7ac526efa7              
+                             3a, tool=execute_query                             
+INFO:     127.0.0.1:55220 - "GET /1c/poll HTTP/1.1" 200 OK
+[12/16/26 22:48:56] INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=702a7798-6d1b-47c3-9997-7ac526efa7              
+                             3a, success=True                                   
+                    INFO     Command                          mcp_handler.py:428
+                             702a7798-6d1b-47c3-9997-7ac526ef                   
+                             a73a completed successfully on                     
+                             channel 'default'                                  
+INFO:     127.0.0.1:55234 - "POST /1c/result HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55236 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:55240 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:55250 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:55262 - "GET /1c/poll HTTP/1.1" 204 No Content
+[12/16/26 22:49:00] INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'content-length': '171',               
+                             'host': '127.0.0.1:6003',                          
+                             'user-agent': 'Python-urllib/3.13',                
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream', 'connection':                  
+                             'close'}                                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             4cadc4bf55dd45969c1c                               
+                             24058c2413d0                                       
+                    INFO     MCP Response: 200                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             4cadc4bf... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:55268 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'content-length': '57',                
+                             'host': '127.0.0.1:6003',                          
+                             'user-agent': 'Python-urllib/3.13',                
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream', 'mcp-session-id':              
+                             '4cadc4bf55dd45969c1c24058c2413d0',                
+                             'connection': 'close'}                             
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 202                     server.py:189
+INFO:     127.0.0.1:55272 - "POST /mcp HTTP/1.1" 202 Accepted
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'content-length': '431',               
+                             'host': '127.0.0.1:6003',                          
+                             'user-agent': 'Python-urllib/3.13',                
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream', 'mcp-session-id':              
+                             '4cadc4bf55dd45969c1c24058c2413d0',                
+                             'connection': 'close'}                             
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:55278 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     Processing request of type            server.py:733
+                             CallToolRequest                                    
+                    INFO     execute_query on channel         mcp_handler.py:561
+                             'default': query length=60                         
+                    INFO     Command                        command_queue.py:331
+                             2dc5bfd6-49a8-4e6a-a288-f556bc                     
+                             efd57f added to channel                            
+                             'default'                                          
+                    INFO     Command                          mcp_handler.py:418
+                             2dc5bfd6-49a8-4e6a-a288-f556bcef                   
+                             d57f added to channel 'default':                   
+                             tool=execute_query                                 
+[12/16/26 22:49:01] INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=2dc5bfd6-49a8-4e6a-a288-f556bcefd5              
+                             7f, tool=execute_query                             
+INFO:     127.0.0.1:46170 - "GET /1c/poll HTTP/1.1" 200 OK
+[12/16/26 22:49:05] INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=2dc5bfd6-49a8-4e6a-a288-f556bcefd5              
+                             7f, success=True                                   
+                    INFO     Command                          mcp_handler.py:428
+                             2dc5bfd6-49a8-4e6a-a288-f556bcef                   
+                             d57f completed successfully on                     
+                             channel 'default'                                  
+INFO:     127.0.0.1:46174 - "POST /1c/result HTTP/1.1" 200 OK
+INFO:     127.0.0.1:46180 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:46184 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:46198 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:46204 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:46214 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:55280 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:55284 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:55294 - "GET /1c/poll HTTP/1.1" 204 No Content
+[12/16/26 22:49:13] INFO     MCP Request: GET /mcp                 server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'host': '127.0.0.1:6003',              
+                             'user-agent': 'Python-urllib/3.13',                
+                             'connection': 'close'}                             
+                    INFO     Routing to Streamable HTTP (new): GET server.py:174
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             2b585e833ed348b69812                               
+                             fc835840a4ff                                       
+                    INFO     MCP Response: 406                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             2b585e83... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:55302 - "GET /mcp HTTP/1.1" 406 Not Acceptable
+                    INFO     Terminating session:         streamable_http.py:831
+                             2b585e833ed348b69812fc835840                       
+                             a4ff                                               
+INFO:     127.0.0.1:55310 - "GET /1c/status?channel=default HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55320 - "GET /1c/status?channel=base2 HTTP/1.1" 200 OK
+INFO:     127.0.0.1:55324 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:55332 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:55346 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:55356 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:55358 - "GET /1c/poll HTTP/1.1" 204 No Content
+[12/16/26 22:49:18] INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-protocol-version': '2026-07-28',              
+                             'mcp-method': 'server/discover',                   
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '280'}                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             4845f21bd8164544a2b1                               
+                             a83e38b67433                                       
+                    INFO     MCP Response: 400                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             4845f21b... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:55362 - "POST /mcp HTTP/1.1" 400 Bad Request
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-protocol-version': '2026-07-28',              
+                             'mcp-method': 'server/discover',                   
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '280'}                           
+                    INFO     Terminating session:         streamable_http.py:831
+                             4845f21bd8164544a2b1a83e38b6                       
+                             7433                                               
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             42a2fd0bf39f498a9e94                               
+                             d8510af70314                                       
+                    INFO     MCP Response: 400                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             42a2fd0b... to channel                             
+                             'base2'                                            
+INFO:     127.0.0.1:55372 - "POST /mcp?channel=base2 HTTP/1.1" 400 Bad Request
+                    INFO     Terminating session:         streamable_http.py:831
+                             42a2fd0bf39f498a9e94d8510af7                       
+                             0314                                               
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '163'}                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '163'}                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             2613f3ef3f4f49e1844b                               
+                             d78a43d4bc8a                                       
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             c589cd93163b4b4897ed                               
+                             89b83e1b4827                                       
+                    INFO     MCP Response: 200                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             2613f3ef... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:55382 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     MCP Response: 200                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             c589cd93... to channel                             
+                             'base2'                                            
+INFO:     127.0.0.1:55362 - "POST /mcp?channel=base2 HTTP/1.1" 200 OK
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             '2613f3ef3f4f49e1844bd78a43d4bc8a',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '54'}                            
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 202                     server.py:189
+INFO:     127.0.0.1:55372 - "POST /mcp HTTP/1.1" 202 Accepted
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             'c589cd93163b4b4897ed89b83e1b4827',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '54'}                            
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Request: GET /mcp                 server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             '2613f3ef3f4f49e1844bd78a43d4bc8a',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'accept': 'text/event-stream',                     
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate'}                
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             '2613f3ef3f4f49e1844bd78a43d4bc8a',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '46'}                            
+                    INFO     Routing to Streamable HTTP GET (new)  server.py:167
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 202                     server.py:189
+INFO:     127.0.0.1:55392 - "POST /mcp?channel=base2 HTTP/1.1" 202 Accepted
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:55362 - "GET /mcp HTTP/1.1" 200 OK
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:55382 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     Processing request of type            server.py:733
+                             ListToolsRequest                                   
+                    INFO     MCP Request: GET /mcp                 server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             'c589cd93163b4b4897ed89b83e1b4827',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'accept': 'text/event-stream',                     
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate'}                
+                    INFO     Routing to Streamable HTTP GET (new)  server.py:167
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             'c589cd93163b4b4897ed89b83e1b4827',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '46'}                            
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:55372 - "GET /mcp?channel=base2 HTTP/1.1" 200 OK
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:55400 - "POST /mcp?channel=base2 HTTP/1.1" 200 OK
+                    INFO     Processing request of type            server.py:733
+                             ListToolsRequest                                   
+INFO:     127.0.0.1:55416 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:55432 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:41062 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:41072 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:41080 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:41094 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:41098 - "GET /1c/poll HTTP/1.1" 204 No Content
+[12/16/26 22:49:25] INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             '2613f3ef3f4f49e1844bd78a43d4bc8a',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '195'}                           
+[12/16/26 22:49:26] INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:41106 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     Processing request of type            server.py:733
+                             CallToolRequest                                    
+                    INFO     execute_code on channel          mcp_handler.py:648
+                             'default': code length=49                          
+                    INFO     Command                        command_queue.py:331
+                             fed3f1ab-f009-4159-bc0a-cda240                     
+                             9ba474 added to channel                            
+                             'default'                                          
+                    INFO     Command                          mcp_handler.py:418
+                             fed3f1ab-f009-4159-bc0a-cda2409b                   
+                             a474 added to channel 'default':                   
+                             tool=execute_code                                  
+                    INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=fed3f1ab-f009-4159-bc0a-cda2409ba4              
+                             74, tool=execute_code                              
+INFO:     127.0.0.1:41120 - "GET /1c/poll HTTP/1.1" 200 OK
+                    INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=fed3f1ab-f009-4159-bc0a-cda2409ba4              
+                             74, success=True                                   
+                    INFO     Command                          mcp_handler.py:428
+                             fed3f1ab-f009-4159-bc0a-cda2409b                   
+                             a474 completed successfully on                     
+                             channel 'default'                                  
+INFO:     127.0.0.1:41136 - "POST /1c/result HTTP/1.1" 200 OK
+INFO:     127.0.0.1:41150 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:41156 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:41160 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:41166 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:38032 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:38046 - "GET /1c/poll HTTP/1.1" 204 No Content
+[12/16/26 22:49:32] INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-protocol-version': '2026-07-28',              
+                             'mcp-method': 'server/discover',                   
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '280'}                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             442f597febc54c799596                               
+                             89035f5ca37a                                       
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-protocol-version': '2026-07-28',              
+                             'mcp-method': 'server/discover',                   
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '280'}                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 400                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             442f597f... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:38050 - "POST /mcp HTTP/1.1" 400 Bad Request
+                    INFO     Terminating session:         streamable_http.py:831
+                             442f597febc54c79959689035f5c                       
+                             a37a                                               
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             b6ec54e4dcfb46a0bdf7                               
+                             8b5ff516af84                                       
+                    INFO     MCP Response: 400                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             b6ec54e4... to channel                             
+                             'base2'                                            
+INFO:     127.0.0.1:38054 - "POST /mcp?channel=base2 HTTP/1.1" 400 Bad Request
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '163'}                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     Terminating session:         streamable_http.py:831
+                             b6ec54e4dcfb46a0bdf78b5ff516                       
+                             af84                                               
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '163'}                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             ac4c9a4e65ed4187b3fe                               
+                             12ee20644070                                       
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             d9272df93def42c0b23e                               
+                             465220612421                                       
+                    INFO     MCP Response: 200                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             ac4c9a4e... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:38058 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     MCP Response: 200                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             d9272df9... to channel                             
+                             'base2'                                            
+INFO:     127.0.0.1:38050 - "POST /mcp?channel=base2 HTTP/1.1" 200 OK
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             'ac4c9a4e65ed4187b3fe12ee20644070',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '54'}                            
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             'd9272df93def42c0b23e465220612421',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '54'}                            
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 202                     server.py:189
+INFO:     127.0.0.1:38054 - "POST /mcp HTTP/1.1" 202 Accepted
+                    INFO     MCP Response: 202                     server.py:189
+INFO:     127.0.0.1:38060 - "POST /mcp?channel=base2 HTTP/1.1" 202 Accepted
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-protocol-version': '2026-07-28',              
+                             'mcp-method': 'server/discover',                   
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '280'}                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-protocol-version': '2026-07-28',              
+                             'mcp-method': 'server/discover',                   
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '280'}                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             6a3f1be8d44248ad8088                               
+                             90a88a816155                                       
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             18bdac45a44b4a138f21                               
+                             fb4c645a0b90                                       
+                    INFO     MCP Request: GET /mcp                 server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             'ac4c9a4e65ed4187b3fe12ee20644070',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'accept': 'text/event-stream',                     
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate'}                
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             'ac4c9a4e65ed4187b3fe12ee20644070',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '46'}                            
+                    INFO     MCP Request: GET /mcp                 server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             'd9272df93def42c0b23e465220612421',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'accept': 'text/event-stream',                     
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate'}                
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             'd9272df93def42c0b23e465220612421',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '46'}                            
+                    INFO     MCP Response: 400                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             6a3f1be8... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:38050 - "POST /mcp HTTP/1.1" 400 Bad Request
+                    INFO     Routing to Streamable HTTP GET (new)  server.py:167
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     Routing to Streamable HTTP GET (new)  server.py:167
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 400                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             18bdac45... to channel                             
+                             'base2'                                            
+INFO:     127.0.0.1:38058 - "POST /mcp?channel=base2 HTTP/1.1" 400 Bad Request
+                    INFO     Terminating session:         streamable_http.py:831
+                             6a3f1be8d44248ad808890a88a81                       
+                             6155                                               
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '163'}                           
+                    INFO     Terminating session:         streamable_http.py:831
+                             18bdac45a44b4a138f21fb4c645a                       
+                             0b90                                               
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '163'}                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:38064 - "GET /mcp HTTP/1.1" 200 OK
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:38092 - "GET /mcp?channel=base2 HTTP/1.1" 200 OK
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:38080 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:38094 - "POST /mcp?channel=base2 HTTP/1.1" 200 OK
+                    INFO     Processing request of type            server.py:733
+                             ListToolsRequest                                   
+                    INFO     Processing request of type            server.py:733
+                             ListToolsRequest                                   
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             1cd5532d79cb4cd1921e                               
+                             0d037f0d21fa                                       
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             92a1ff9a843c46b782a4                               
+                             563eeba2e3b2                                       
+                    INFO     MCP Response: 200                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             1cd5532d... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:38054 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     MCP Response: 200                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             92a1ff9a... to channel                             
+                             'base2'                                            
+INFO:     127.0.0.1:38050 - "POST /mcp?channel=base2 HTTP/1.1" 200 OK
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             '92a1ff9a843c46b782a4563eeba2e3b2',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '54'}                            
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             '1cd5532d79cb4cd1921e0d037f0d21fa',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '54'}                            
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 202                     server.py:189
+INFO:     127.0.0.1:38058 - "POST /mcp?channel=base2 HTTP/1.1" 202 Accepted
+                    INFO     MCP Response: 202                     server.py:189
+INFO:     127.0.0.1:38060 - "POST /mcp HTTP/1.1" 202 Accepted
+                    INFO     MCP Request: GET /mcp                 server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             '92a1ff9a843c46b782a4563eeba2e3b2',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'accept': 'text/event-stream',                     
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate'}                
+                    INFO     Routing to Streamable HTTP GET (new)  server.py:167
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             '92a1ff9a843c46b782a4563eeba2e3b2',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '46'}                            
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Request: GET /mcp                 server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             '1cd5532d79cb4cd1921e0d037f0d21fa',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'accept': 'text/event-stream',                     
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate'}                
+                    INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             '1cd5532d79cb4cd1921e0d037f0d21fa',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '46'}                            
+                    INFO     Routing to Streamable HTTP GET (new)  server.py:167
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:38050 - "GET /mcp?channel=base2 HTTP/1.1" 200 OK
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:38054 - "POST /mcp?channel=base2 HTTP/1.1" 200 OK
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:38058 - "GET /mcp HTTP/1.1" 200 OK
+                    INFO     Processing request of type            server.py:733
+                             ListToolsRequest                                   
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:38080 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     Processing request of type            server.py:733
+                             ListToolsRequest                                   
+INFO:     127.0.0.1:38102 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:38104 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:38108 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:38120 - "GET /1c/poll HTTP/1.1" 204 No Content
+[12/16/26 22:49:36] INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             'ac4c9a4e65ed4187b3fe12ee20644070',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '146'}                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:38054 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     Processing request of type            server.py:733
+                             CallToolRequest                                    
+                    INFO     execute_query on channel         mcp_handler.py:561
+                             'default': query length=23                         
+                    INFO     Command                        command_queue.py:331
+                             9d3790af-ee3e-4f71-b92b-4efc6d                     
+                             61c1be added to channel                            
+                             'default'                                          
+                    INFO     Command                          mcp_handler.py:418
+                             9d3790af-ee3e-4f71-b92b-4efc6d61                   
+                             c1be added to channel 'default':                   
+                             tool=execute_query                                 
+[12/16/26 22:49:37] INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             '1cd5532d79cb4cd1921e0d037f0d21fa',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '147'}                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:38124 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     Processing request of type            server.py:733
+                             CallToolRequest                                    
+                    INFO     execute_query on channel         mcp_handler.py:561
+                             'default': query length=24                         
+                    INFO     Command                        command_queue.py:331
+                             2379f643-0efe-48ff-8d23-0fe52a                     
+                             97de05 added to channel                            
+                             'default'                                          
+                    INFO     Command                          mcp_handler.py:418
+                             2379f643-0efe-48ff-8d23-0fe52a97                   
+                             de05 added to channel 'default':                   
+                             tool=execute_query                                 
+                    INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=9d3790af-ee3e-4f71-b92b-4efc6d61c1              
+                             be, tool=execute_query                             
+INFO:     127.0.0.1:38138 - "GET /1c/poll HTTP/1.1" 200 OK
+[12/16/26 22:49:42] INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=9d3790af-ee3e-4f71-b92b-4efc6d61c1              
+                             be, success=True                                   
+                    INFO     Command                          mcp_handler.py:428
+                             9d3790af-ee3e-4f71-b92b-4efc6d61                   
+                             c1be completed successfully on                     
+                             channel 'default'                                  
+INFO:     127.0.0.1:59878 - "POST /1c/result HTTP/1.1" 200 OK
+                    INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=2379f643-0efe-48ff-8d23-0fe52a97de              
+                             05, tool=execute_query                             
+INFO:     127.0.0.1:59886 - "GET /1c/poll HTTP/1.1" 200 OK
+[12/16/26 22:49:43] INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             'ac4c9a4e65ed4187b3fe12ee20644070',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '146'}                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:38054 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     Processing request of type            server.py:733
+                             CallToolRequest                                    
+                    INFO     execute_query on channel         mcp_handler.py:561
+                             'default': query length=23                         
+                    INFO     Command                        command_queue.py:331
+                             d9c80950-e505-403c-af0e-2f47c6                     
+                             96763e added to channel                            
+                             'default'                                          
+                    INFO     Command                          mcp_handler.py:418
+                             d9c80950-e505-403c-af0e-2f47c696                   
+                             763e added to channel 'default':                   
+                             tool=execute_query                                 
+[12/16/26 22:49:47] INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=2379f643-0efe-48ff-8d23-0fe52a97de              
+                             05, success=True                                   
+                    INFO     Command                          mcp_handler.py:428
+                             2379f643-0efe-48ff-8d23-0fe52a97                   
+                             de05 completed successfully on                     
+                             channel 'default'                                  
+INFO:     127.0.0.1:59896 - "POST /1c/result HTTP/1.1" 200 OK
+                    INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=d9c80950-e505-403c-af0e-2f47c69676              
+                             3e, tool=execute_query                             
+INFO:     127.0.0.1:59898 - "GET /1c/poll HTTP/1.1" 200 OK
+[12/16/26 22:49:48] INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             '1cd5532d79cb4cd1921e0d037f0d21fa',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '147'}                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:38124 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     Processing request of type            server.py:733
+                             CallToolRequest                                    
+                    INFO     execute_query on channel         mcp_handler.py:561
+                             'default': query length=24                         
+                    INFO     Command                        command_queue.py:331
+                             7d6dec97-33f8-4506-aba6-e793ee                     
+                             a2d2f2 added to channel                            
+                             'default'                                          
+                    INFO     Command                          mcp_handler.py:418
+                             7d6dec97-33f8-4506-aba6-e793eea2                   
+                             d2f2 added to channel 'default':                   
+                             tool=execute_query                                 
+[12/16/26 22:49:52] INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=d9c80950-e505-403c-af0e-2f47c69676              
+                             3e, success=True                                   
+                    INFO     Command                          mcp_handler.py:428
+                             d9c80950-e505-403c-af0e-2f47c696                   
+                             763e completed successfully on                     
+                             channel 'default'                                  
+INFO:     127.0.0.1:57500 - "POST /1c/result HTTP/1.1" 200 OK
+                    INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=7d6dec97-33f8-4506-aba6-e793eea2d2              
+                             f2, tool=execute_query                             
+INFO:     127.0.0.1:57510 - "GET /1c/poll HTTP/1.1" 200 OK
+[12/16/26 22:49:53] INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             'ac4c9a4e65ed4187b3fe12ee20644070',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '146'}                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:38054 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     Processing request of type            server.py:733
+                             CallToolRequest                                    
+                    INFO     execute_query on channel         mcp_handler.py:561
+                             'default': query length=23                         
+                    INFO     Command                        command_queue.py:331
+                             083b397a-b368-453c-b353-c0be15                     
+                             1c8800 added to channel                            
+                             'default'                                          
+                    INFO     Command                          mcp_handler.py:418
+                             083b397a-b368-453c-b353-c0be151c                   
+                             8800 added to channel 'default':                   
+                             tool=execute_query                                 
+[12/16/26 22:49:57] INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=7d6dec97-33f8-4506-aba6-e793eea2d2              
+                             f2, success=True                                   
+                    INFO     Command                          mcp_handler.py:428
+                             7d6dec97-33f8-4506-aba6-e793eea2                   
+                             d2f2 completed successfully on                     
+                             channel 'default'                                  
+INFO:     127.0.0.1:57516 - "POST /1c/result HTTP/1.1" 200 OK
+                    INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=083b397a-b368-453c-b353-c0be151c88              
+                             00, tool=execute_query                             
+INFO:     127.0.0.1:57526 - "GET /1c/poll HTTP/1.1" 200 OK
+[12/16/26 22:49:58] INFO     MCP Request: POST /mcp                server.py:183
+                    INFO     Headers: {'host': '127.0.0.1:6003',   server.py:184
+                             'connection': 'keep-alive',                        
+                             'mcp-session-id':                                  
+                             '1cd5532d79cb4cd1921e0d037f0d21fa',                
+                             'mcp-protocol-version': '2025-11-25',              
+                             'content-type': 'application/json',                
+                             'accept': 'application/json,                       
+                             text/event-stream',                                
+                             'accept-language': '*',                            
+                             'sec-fetch-mode': 'cors',                          
+                             'user-agent': 'node',                              
+                             'accept-encoding': 'gzip, deflate',                
+                             'content-length': '147'}                           
+                    INFO     Routing to Streamable HTTP (new):     server.py:174
+                             POST                                               
+                    INFO     MCP Response: 200                     server.py:189
+INFO:     127.0.0.1:38124 - "POST /mcp HTTP/1.1" 200 OK
+                    INFO     Processing request of type            server.py:733
+                             CallToolRequest                                    
+                    INFO     execute_query on channel         mcp_handler.py:561
+                             'default': query length=24                         
+                    INFO     Command                        command_queue.py:331
+                             59c47eea-ce0a-4150-a484-1e92ed                     
+                             776bd0 added to channel                            
+                             'default'                                          
+                    INFO     Command                          mcp_handler.py:418
+                             59c47eea-ce0a-4150-a484-1e92ed77                   
+                             6bd0 added to channel 'default':                   
+                             tool=execute_query                                 
+[12/16/26 22:50:02] INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=083b397a-b368-453c-b353-c0be151c88              
+                             00, success=True                                   
+                    INFO     Command                          mcp_handler.py:428
+                             083b397a-b368-453c-b353-c0be151c                   
+                             8800 completed successfully on                     
+                             channel 'default'                                  
+INFO:     127.0.0.1:56262 - "POST /1c/result HTTP/1.1" 200 OK
+                    INFO     Returning command to 1C on channel    server.py:327
+                             'default':                                         
+                             id=59c47eea-ce0a-4150-a484-1e92ed776b              
+                             d0, tool=execute_query                             
+INFO:     127.0.0.1:56278 - "GET /1c/poll HTTP/1.1" 200 OK
+[12/16/26 22:50:07] INFO     Received result from 1C on channel    server.py:413
+                             'default':                                         
+                             id=59c47eea-ce0a-4150-a484-1e92ed776b              
+                             d0, success=True                                   
+                    INFO     Command                          mcp_handler.py:428
+                             59c47eea-ce0a-4150-a484-1e92ed77                   
+                             6bd0 completed successfully on                     
+                             channel 'default'                                  
+INFO:     127.0.0.1:56322 - "POST /1c/result HTTP/1.1" 200 OK
+INFO:     127.0.0.1:56330 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:56336 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:56368 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:50774 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:50786 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:50788 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:50792 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:50796 - "GET /1c/poll HTTP/1.1" 204 No Content
+INFO:     127.0.0.1:50798 - "GET /1c/poll HTTP/1.1" 204 No Content
+[12/16/26 22:50:15] INFO     MCP Request: GET /mcp                 server.py:183
+                    INFO     Headers: {'accept-encoding':          server.py:184
+                             'identity', 'host': '127.0.0.1:6003',              
+                             'user-agent': 'Python-urllib/3.13',                
+                             'connection': 'close'}                             
+                    INFO     Routing to Streamable HTTP (new): GET server.py:174
+                    INFO     Created new          streamable_http_manager.py:330
+                             transport with                                     
+                             session ID:                                        
+                             74ae541231cd4baf990f                               
+                             a8177edd075e                                       
+                    INFO     MCP Response: 406                     server.py:189
+                    INFO     Registered session           channel_registry.py:44
+                             74ae5412... to channel                             
+                             'default'                                          
+INFO:     127.0.0.1:50804 - "GET /mcp HTTP/1.1" 406 Not Acceptable
+                    INFO     Terminating session:         streamable_http.py:831
+                             74ae541231cd4baf990fa8177edd                       
+                             075e                                               
+INFO:     127.0.0.1:50814 - "GET /1c/status?channel=default HTTP/1.1" 200 OK
+INFO:     127.0.0.1:50826 - "GET /1c/status?channel=base2 HTTP/1.1" 200 OK
+INFO:     Shutting down
+INFO:     Waiting for application shutdown.
+[12/16/26 22:50:16] INFO     StreamableHTTP       streamable_http_manager.py:168
+                             session manager                                    
+                             shutting down                                      
+                    INFO     Terminating session:         streamable_http.py:831
+                             3170f7df3bfb42a4998de17a48bc                       
+                             d2e2                                               
+                    INFO     Terminating session:         streamable_http.py:831
+                             d9272df93def42c0b23e46522061                       
+                             2421                                               
+                    INFO     Terminating session:         streamable_http.py:831
+                             2613f3ef3f4f49e1844bd78a43d4                       
+                             bc8a                                               
+                    INFO     Terminating session:         streamable_http.py:831
+                             d83a0e8af04d4835af1baf2a3854                       
+                             e8be                                               
+                    INFO     Terminating session:         streamable_http.py:831
+                             1cd5532d79cb4cd1921e0d037f0d                       
+                             21fa                                               
+                    INFO     Terminating session:         streamable_http.py:831
+                             c589cd93163b4b4897ed89b83e1b                       
+                             4827                                               
+                    INFO     Terminating session:         streamable_http.py:831
+                             ac4c9a4e65ed4187b3fe12ee2064                       
+                             4070                                               
+                    INFO     Terminating session:         streamable_http.py:831
+                             92a1ff9a843c46b782a4563eeba2                       
+                             e3b2                                               
+                    INFO     Terminating session:         streamable_http.py:831
+                             8a1845a7e5ed4aaeafd6dcf47e0b                       
+                             3605                                               
+                    INFO     Terminating session:         streamable_http.py:831
+                             98ea4cac6c664137a45b792ad546                       
+                             6d0f                                               
+                    INFO     Terminating session:         streamable_http.py:831
+                             4cfb467b251d4397b682a96aa38d                       
+                             1940                                               
+                    INFO     Terminating session:         streamable_http.py:831
+                             4cadc4bf55dd45969c1c24058c24                       
+                             13d0                                               
+                    INFO     1C MCP Toolkit Proxy shutting down    server.py:233
+INFO:     Application shutdown complete.
+INFO:     Finished server process [131336]

@@ -1,0 +1,4 @@
+• прокси поднят (pid 809297); лог: /tmp/1c-mcp-proxy-7e341c59.log
+✓ прокси отвечает: http://127.0.0.1:6503/mcp (pid 809297)
+• порт 6503 зафиксирован в .dsh/1c/contour.local.json
+контур: prod (источник locality)
