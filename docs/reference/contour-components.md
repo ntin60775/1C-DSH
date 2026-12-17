@@ -3,7 +3,7 @@ node_type: reference
 title: Инвентаризация компонентов контура 1С на DSH
 service: _platform
 status: active
-updated: 2026-12-07
+updated: 2026-12-17
 tags: [inventory, components, dsh, preset, gates, skills, delivery]
 links:
   part_of: [README.md]
@@ -72,8 +72,8 @@ links:
 | `outcomes.ts` | учёт исходов вызовов из `tools/result` (включая ошибки) |
 | `contour.ts` | поверхность проекта: правила пересборки, allowlist эскалаций |
 | `style-checker.ts` | порт чекера стиля: движок пака либо внешний по контракту |
-| `preset/config.ts` | чтение проектных входов, `skillDirs`, `mcpRows`, набор `presetIds` |
-| `preset/index.ts` | доставка: резолв проекта от каталога сессии, подъём скиллов и MCP в области агента |
+| `delivery/config.ts` | чтение проектных входов, `skillDirs`, `mcpRows` |
+| `delivery/index.ts` | доставка: резолв проекта от каталога сессии, подъём скиллов и MCP в области агента |
 
 ### Скиллы (16) и команды (3)
 
@@ -148,7 +148,7 @@ Python — stdlib без зависимостей; bash — стартеры и 
 | `1c-testpilot` (AGPL, тексты не заимствуются) | команда глобально на машину, venv | MCP-запись `1c-testpilot` доставки: абсолютный путь установки, подмена `DSH_1C_TESTPILOT`; `install_testpilot.sh`; профили — `.dsh/1c/testpilot/profiles.yaml` |
 | `1c-mcp-toolkit` (GPL, тексты не заимствуются) | станция: venv прокси на машину | MCP-запись `1c-db` (+ инстансы из `db-instances.yaml`); на Linux сервер живёт в python-прокси, клиент 1С ходит long-poll'ом; `install_1c_mcp_proxy.sh`, `start_1c_db.sh` |
 | `kd-rules-mcp` (MIT) | станция на машину из `vendor/` | MCP-запись `1c-kd`; [KD-RULES.md](../KD-RULES.md) |
-| `ontoship-team-1c` (стековый бандл) | профиль DSH | потребитель доставки: объявляет свои пресеты и передаёт id в `presetIds` строки `contour-preset`; плагин доставки не копирует |
+| `ontoship-team-1c` (стековый бандл) | профиль DSH | потребитель доставки: объявляет свои пресеты; плагин доставки не копирует |
 
 Приоритет одноимённых скиллов: контурные скиллы пакета → паки проекта →
 скиллы Юники. Порядок задаёт `skillDirs`; разрешение имён — ранг и порядок

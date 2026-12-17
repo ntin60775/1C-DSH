@@ -3,7 +3,7 @@ node_type: reference
 title: Канал правил обмена КД 2/3 (MCP 1c-kd)
 service: _platform
 status: active
-updated: 2026-11-30
+updated: 2026-12-17
 links:
   relates_to: [dsh-install.md, dsh-gates.md]
   implemented_by: [../scripts/install_kd_rules.sh, ../scripts/start_kd_rules.sh, ../scripts/kd_register_project.py, ../src/gates/kd-session-start.ts]
@@ -38,7 +38,7 @@ stateless к сессиям: рестарт сессии соединение п
 
 ## Разводка и конфигурация
 
-- MCP-запись `1c-kd` строит пресет (`src/preset/config.ts`): URL из
+- MCP-запись `1c-kd` собирает доставка (`src/delivery/config.ts`): URL из
   `.dsh/1c/contour.json → 1c_kd.url` (умолчание `http://127.0.0.1:8060/mcp`).
 - Сервер настраивается только env `KD2_*` (`KD2_HOST/KD2_PORT/KD2_PROJECTS_FILE/
   KD2_WORKSPACE/KD2_CACHE_DIR/KD2_REFERENCE_DIR/KD2_TOKEN/KD2_LOG_LEVEL`):
