@@ -1,7 +1,7 @@
 {
   "schema": "ontoship-upgrade-journal/1",
   "base0": "076472683db025d4273f91e62505feae8b2d7bee",
-  "head": "f6104c52f046dbec29ed077fc28118219ab7bdf1",
+  "head": "2500795cd79d094e75bf9451ff9d12b3f2912323",
   "target": "v3.1.0",
   "packages": [
     {
@@ -74,19 +74,22 @@
       "package": "roles-layout",
       "index": 1,
       "type": "run",
-      "status": "pending"
+      "status": "done"
     },
     {
       "package": "roles-layout",
       "index": 2,
       "type": "run",
-      "status": "pending"
+      "status": "done",
+      "artifacts": [
+        "/home/prog7/.dsh/state/ontoship/layouts.20261217T120049Z.yaml"
+      ]
     },
     {
       "package": "roles-layout",
       "index": 3,
       "type": "run",
-      "status": "pending"
+      "status": "done"
     },
     {
       "package": "kb-plan-format",
@@ -131,13 +134,5 @@
     "to-tickets"
   ],
   "supply_channel": "copy",
-  "touched": [
-    "docs/ops/continue.md",
-    "AGENTS.md",
-    "docs/ops/README.md",
-    "docs/ops/park-adaptation-report.md",
-    "docs/plans/README.md",
-    "docs/plans/e2e-client-lifecycle.md"
-  ],
   "finished": false
 }
