@@ -1,7 +1,7 @@
 {
   "schema": "ontoship-upgrade-journal/1",
   "base0": "076472683db025d4273f91e62505feae8b2d7bee",
-  "head": "49c8657b5b235e82359e616e3ae57bbfa1e3db76",
+  "head": "96d543c66ed7bd87b67df61fc8070ad522e4ef54",
   "target": "v3.1.0",
   "packages": [
     {
@@ -134,6 +134,5 @@
     "to-tickets"
   ],
   "supply_channel": "copy",
-  "failed": "шаг kb-plan-format:3 (check) не выполнен: exit status 1",
-  "finished": false
+  "finished": true
 }

@@ -1,8 +1,13 @@
 {
   "schema": "ontoship-stamp/1",
-  "version": "v3.1.0-2-gbe9f6e4",
+  "version": "v3.1.0",
   "channel": "copy",
   "layout": "fresh",
-  "packages": [],
+  "packages": [
+    "continue-state",
+    "roles-layout",
+    "kb-plan-format",
+    "operator-text-rule"
+  ],
   "date": "2026-12-17"
 }
