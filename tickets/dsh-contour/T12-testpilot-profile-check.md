@@ -103,3 +103,5 @@ doctor: `project-bp`/`dealer-network-orders` — FAIL `mcp.testpilot-base`
 Принят оператором 16.11 — тикет закрыт. Парк не правился: битые профили
 `dealer-network-orders` и `project-bp` doctor теперь называет, перезапись —
 решение оператора (границы тикета).
+
+Статус: влит 16.11.

@@ -3,6 +3,7 @@ node_type: plan
 title: "#37 этап 1: db-instances, start_1c_db --instance, гейты, гард базы"
 service: _platform
 status: active
+unit: done
 updated: 2026-11-05
 links:
   part_of: [README.md]

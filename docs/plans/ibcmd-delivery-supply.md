@@ -3,6 +3,7 @@ node_type: plan
 title: "Поставка 1c-ibcmd-delivery: mapping, тело скилла, указатели, релиз"
 service: _platform
 status: active
+unit: done
 updated: 2026-11-05
 links:
   part_of: [README.md]

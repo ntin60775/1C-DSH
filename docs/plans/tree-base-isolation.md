@@ -3,6 +3,7 @@ node_type: plan
 title: "Изоляция баз по деревьям: идентичность факта url, явный шаринг, контур test для локальных баз"
 service: _platform
 status: active
+unit: done
 updated: 2026-12-07
 tags: [plan, delivery, mcp, worktree, contour]
 links:

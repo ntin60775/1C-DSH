@@ -3,6 +3,7 @@ node_type: plan
 title: "Песочница агента: невидимый экран по умолчанию, пул ≥12, запрет видимого запуска"
 service: _platform
 status: active
+unit: done
 updated: 2026-12-04
 tags: [plan, display, xvfb, sandbox, e2e]
 links:

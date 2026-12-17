@@ -3,6 +3,7 @@ node_type: plan
 title: Отладка BSL из агентской сессии — станция 1c-dap
 service: _platform
 status: active
+unit: done
 updated: 2026-11-25
 links:
   part_of: [README.md]

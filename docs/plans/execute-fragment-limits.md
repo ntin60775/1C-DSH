@@ -3,6 +3,7 @@ node_type: plan
 title: "Ишью 58: границы execute-фрагмента 1c-db — матрица проб, канон, апстрим-репорт"
 service: _platform
 status: active
+unit: done
 updated: 2026-11-06
 links:
   part_of: [README.md]

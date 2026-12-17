@@ -129,3 +129,5 @@ p2…p8 — прежние дисплеи/pid и `— аренда стенда`
 `visible-xwininfo.txt`, `isolation-after-stop1.txt`, `restart1.log`,
 `restart1-status.txt`, `restart-p1.png`, `cleanup-after-stopall.txt`,
 `start1..8.log`, `stop1.log`, `stopall1..8.log`.
+
+Статус: влит 16.12.

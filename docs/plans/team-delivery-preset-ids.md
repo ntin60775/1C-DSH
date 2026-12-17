@@ -3,6 +3,7 @@ node_type: plan
 title: Конфигурируемый набор пресетов доставки контура 1С
 service: _platform
 status: draft
+unit: done
 updated: 2026-11-13
 tags: [plan, preset, delivery, stack, team-profiles]
 links:

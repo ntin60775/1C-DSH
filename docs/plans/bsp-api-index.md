@@ -3,6 +3,7 @@ node_type: plan
 title: Замена зеркала ssl-skills — тонкий скилл на данных Юники
 service: _platform
 status: active
+unit: done
 updated: 2026-12-07
 tags: [plan, bsp, contour, skills]
 links:

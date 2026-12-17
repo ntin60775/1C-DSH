@@ -21,11 +21,11 @@ exit 0. Вывод в UTF-8 независимо от локали; недове
 в проект-потребитель они не ставятся — адреса живут в репозитории
 метода (провенанс назван явно, комментарий не врёт).
 
-spec: docs/plans/standards-autoship.md#готово — «Готово» 8: шаг
+spec: docs/plans/standards-autoship.md#Г8 — «Готово» 8: шаг
       механических гейтов пака, конфиги-данные исполняет ядро
-spec: docs/plans/standards-autoship.md#ограничения — пак — доверенный
+spec: docs/plans/standards-autoship.md#Г8 — пак — доверенный
       источник команды; валидатор проверяет схему, не семантику
-invariant: docs/plans/core-kb.md#готово — движки метода только stdlib
+invariant: docs/plans/core-kb.md#критерии-готовности — движки метода только stdlib
 target: cli-utf8 — вывод в UTF-8 независимо от локали
 """
 from __future__ import annotations

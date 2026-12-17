@@ -3,6 +3,7 @@ node_type: plan
 title: "#56: жизненный цикл тест-клиентов e2e — соло-фикстура, гигиена, диагностика"
 service: _platform
 status: active
+unit: done
 updated: 2026-11-06
 links:
   part_of: [README.md]

@@ -3,6 +3,7 @@ node_type: plan
 title: Тулы 1c-db и 1c-kd при позднем подъёме станции (issue #16)
 service: _platform
 status: active
+unit: done
 updated: 2026-11-27
 tags: [plan, mcp, delivery, 1c-db]
 links:

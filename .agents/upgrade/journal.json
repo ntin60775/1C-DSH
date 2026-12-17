@@ -1,0 +1,223 @@
+{
+  "schema": "ontoship-upgrade-journal/1",
+  "base0": "076472683db025d4273f91e62505feae8b2d7bee",
+  "head": "076472683db025d4273f91e62505feae8b2d7bee",
+  "target": "v3.1.0",
+  "packages": [
+    {
+      "id": "continue-state",
+      "verdict": "applicable"
+    },
+    {
+      "id": "roles-layout",
+      "verdict": "applicable"
+    },
+    {
+      "id": "kb-dry-contract",
+      "verdict": "skip",
+      "reason": "предикат не выполнен: ! bash \"$UPGRADE_PRODUCER/upgrade/packages/kb-dry-contract/apply.sh\" scan \"$UPGRADE_CONSUMER\""
+    },
+    {
+      "id": "kb-plan-format",
+      "verdict": "applicable"
+    },
+    {
+      "id": "operator-text-rule",
+      "verdict": "applicable"
+    }
+  ],
+  "steps": [
+    {
+      "package": "supply",
+      "index": 1,
+      "type": "ask",
+      "status": "done",
+      "answer": "да"
+    },
+    {
+      "package": "supply",
+      "index": 2,
+      "type": "run",
+      "status": "done"
+    },
+    {
+      "package": "supply",
+      "index": 3,
+      "type": "run",
+      "status": "done"
+    },
+    {
+      "package": "supply",
+      "index": 4,
+      "type": "agent",
+      "status": "done"
+    },
+    {
+      "package": "continue-state",
+      "index": 1,
+      "type": "agent",
+      "status": "pending"
+    },
+    {
+      "package": "continue-state",
+      "index": 2,
+      "type": "run",
+      "status": "pending"
+    },
+    {
+      "package": "continue-state",
+      "index": 3,
+      "type": "run",
+      "status": "pending"
+    },
+    {
+      "package": "roles-layout",
+      "index": 1,
+      "type": "run",
+      "status": "pending"
+    },
+    {
+      "package": "roles-layout",
+      "index": 2,
+      "type": "run",
+      "status": "pending"
+    },
+    {
+      "package": "roles-layout",
+      "index": 3,
+      "type": "run",
+      "status": "pending"
+    },
+    {
+      "package": "kb-plan-format",
+      "index": 1,
+      "type": "run",
+      "status": "pending"
+    },
+    {
+      "package": "kb-plan-format",
+      "index": 2,
+      "type": "run",
+      "status": "pending"
+    },
+    {
+      "package": "kb-plan-format",
+      "index": 3,
+      "type": "check",
+      "status": "pending"
+    },
+    {
+      "package": "operator-text-rule",
+      "index": 1,
+      "type": "run",
+      "status": "pending"
+    },
+    {
+      "package": "operator-text-rule",
+      "index": 2,
+      "type": "check",
+      "status": "pending"
+    }
+  ],
+  "drift_skills": [
+    "critic",
+    "deliver",
+    "grilling",
+    "init",
+    "kb-curate",
+    "onto-doc",
+    "pack",
+    "ship",
+    "to-tickets"
+  ],
+  "supply_channel": "copy",
+  "touched": [
+    ".agents/skills/critic/SKILL.md",
+    ".agents/skills/deliver/SKILL.md",
+    ".agents/skills/grilling/SKILL.md",
+    ".agents/skills/init/SKILL.md",
+    ".agents/skills/init/roles.py",
+    ".agents/skills/init/sync_config.py",
+    ".agents/skills/kb-curate/SKILL.md",
+    ".agents/skills/kb-curate/ontology.md",
+    ".agents/skills/onto-doc/SKILL.md",
+    ".agents/skills/onto-doc/references/ontodoc-run.md",
+    ".agents/skills/pack/SKILL.md",
+    ".agents/skills/pack/reference-pack/manifest.json",
+    ".agents/skills/pack/reference-pack/roles/reference-code.md",
+    ".agents/skills/pack/reference-pack/standards/reference-standards.md",
+    ".agents/skills/pack/references/pack-contract.md",
+    ".agents/skills/pack/run_gates.py",
+    ".agents/skills/pack/validate_pack.py",
+    ".agents/skills/ship/SKILL.md",
+    ".agents/skills/ship/references/method-phases.md",
+    ".agents/skills/ship/references/review-panel.md",
+    ".agents/skills/to-tickets/SKILL.md",
+    ".agents/config.toml",
+    ".agents/ontoship.json",
+    ".agents/skills/orchestrator/SKILL.md",
+    ".agents/skills/to-tickets/assertion_diff.py",
+    ".agents/skills/to-tickets/validate_criteria.py",
+    "AGENTS.md",
+    "docs/plans/1c-db-multistand-stage1.md",
+    "docs/plans/1c-db-tools-recovery.md",
+    "docs/plans/agent-display-sandbox.md",
+    "docs/plans/bsp-api-index.md",
+    "docs/plans/bsp-v017-contour.md",
+    "docs/plans/build-out-canon.md",
+    "docs/plans/dap-debugging.md",
+    "docs/plans/dsh-contour.md",
+    "docs/plans/e2e-client-lifecycle.md",
+    "docs/plans/execute-fragment-limits.md",
+    "docs/plans/external-epf-loop.md",
+    "docs/plans/ibcmd-delivery-supply.md",
+    "docs/plans/org-regulations-delivery.md",
+    "docs/plans/team-delivery-preset-ids.md",
+    "docs/plans/tree-base-isolation.md",
+    "tickets/1c-db-tools-recovery/01-delivery-reconnect.md",
+    "tickets/1c-db-tools-recovery/02-doctor-channel.md",
+    "tickets/1c-db-tools-recovery/03-status-channel.md",
+    "tickets/1c-db-tools-recovery/04-canon.md",
+    "tickets/agent-display-sandbox/01-invisible-stand-lease.md",
+    "tickets/agent-display-sandbox/02-e2e-invisible.md",
+    "tickets/agent-display-sandbox/03-visible-launch-gate.md",
+    "tickets/agent-display-sandbox/04-live-eight.md",
+    "tickets/agent-display-sandbox/05-exchange-two-bases.md",
+    "tickets/dsh-contour/T10-park-registry.md",
+    "tickets/dsh-contour/T11-legacy-cleanup-flow.md",
+    "tickets/dsh-contour/T12-testpilot-profile-check.md",
+    "tickets/dsh-contour/T2-plugin-core.md",
+    "tickets/dsh-contour/T3-core-gates.md",
+    "tickets/dsh-contour/T4-rest-gates.md",
+    "tickets/dsh-contour/T5-preset.md",
+    "tickets/dsh-contour/T6-layout.md",
+    "tickets/dsh-contour/T7-doctor.md",
+    "tickets/dsh-contour/T8-pilot.md",
+    "tickets/dsh-contour/T9-devtools-docs.md",
+    "tickets/e2e-client-lifecycle/T11-db-data-masking.md",
+    "tickets/e2e-client-lifecycle/T12-starter-index.md",
+    "tickets/e2e-client-lifecycle/T6-timeout-diagnostics-status.md",
+    "tickets/e2e-client-lifecycle/T7-fast-restart-check.md",
+    "tickets/e2e-client-lifecycle/T8-run-e2e-sessions.md",
+    "tickets/e2e-client-lifecycle/T9-canon-wheel-release.md",
+    "tickets/external-epf-loop/T2-src-epf-canon.md",
+    "tickets/external-epf-loop/T4-db-data-trust.md",
+    "tickets/external-epf-loop/T5-gate-invariant.md",
+    "tickets/external-epf-loop/T6-unit-control.md",
+    "tickets/org-regulations-delivery/T1-pack-deploy.md",
+    "tickets/org-regulations-delivery/T2-orchestrator.md",
+    "tickets/org-regulations-delivery/T3-org-repo.md",
+    "tickets/org-regulations-delivery/T4-invariant.md",
+    "tickets/team-profiles-1c/T1-delivery-preset-ids.md",
+    "tickets/tree-base-isolation/01-fact-identity.md",
+    "tickets/tree-base-isolation/01a-test-env-fix.md",
+    "tickets/tree-base-isolation/02-init-no-foreign.md",
+    "tickets/tree-base-isolation/03-delivery-skip-foreign.md",
+    "tickets/tree-base-isolation/04-contour-rule.md",
+    "tickets/tree-base-isolation/05-diagnostics-migration.md",
+    "tickets/tree-base-isolation/06-canon.md",
+    "tickets/tree-base-isolation/07-live-acceptance.md",
+    "issues/README.md"
+  ],
+  "finished": false
+}

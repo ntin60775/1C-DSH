@@ -400,3 +400,5 @@ File=/home/prog7/home/dev/work/.t7-scratch/z-main/build/ib` (абсолютны�
   перезапуска стенда: dealer-network-orders, erp-main, erp-mini, zupupr) —
   окно миграции, WARN doctor, доставка в это окно монтирует желаемый url
   основного дерева при свободном порте (оговорка «Ограничения» спеки).
+
+Статус: влит 16.12.

@@ -3,6 +3,7 @@ node_type: plan
 title: Поставка орг-регламентов — team-паки контор в проекты парка
 service: _platform
 status: active
+unit: done
 updated: 2026-11-20
 links:
   part_of: [README.md]

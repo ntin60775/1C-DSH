@@ -3,6 +3,7 @@ node_type: plan
 title: Граница БСП v0.17 в контуре 1C-DSH
 service: _platform
 status: active
+unit: done
 updated: 2026-11-22
 tags: [plan, bsp, contour, skills]
 links:

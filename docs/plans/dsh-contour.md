@@ -3,6 +3,7 @@ node_type: plan
 title: Контур 1С на DSH — переезд с ZCode в репо 1C-DSH
 service: _platform
 status: active
+unit: done
 updated: 2026-11-10
 links:
   part_of: [README.md]
