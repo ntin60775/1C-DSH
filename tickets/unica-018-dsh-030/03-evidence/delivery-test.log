@@ -1,6 +1,6 @@
 К3.3 — helper в доставке testpilot и тесты (T3, unica-018-dsh-030)
 
-Источник: ветка unica-018-dsh-030-t3, база 1ce929b; изменения тикета — коммиты bd2a06f, 43e20ae, 79ccaa4.
+Источник: ветка unica-018-dsh-030-t3, база 1ce929b; изменения тикета — коммиты bd2a06f, 43e20ae, 79ccaa4, 967f72e.
 
 ## Дифф src/delivery/config.ts и tests/unit/delivery.spec.ts
 
@@ -36,30 +36,18 @@ index 582d173..80a332d 100644
 \ No newline at end of file
 +}
 diff --git a/tests/unit/delivery.spec.ts b/tests/unit/delivery.spec.ts
-index c80b1e8..66032a7 100644
+index c80b1e8..8ac9019 100644
 --- a/tests/unit/delivery.spec.ts
 +++ b/tests/unit/delivery.spec.ts
-@@ -273,6 +273,12 @@ describe('readProject и mcpRows', () => {
-       const rows = mcpRows(project(tree.root), reading, { packageRoot: '/pkg', home: '/home/tester', env }, decision)
-       expect(rows.map((row) => row.config.serverName)).toEqual(['1c-testpilot', '1c-db', '1c-kd', '1c-db-base2'])
-       expect(rows[0]?.config.env?.['TC1C_PROFILES_FILE']).toBe(join(tree.root, '.dsh', '1c', 'testpilot', 'profiles.yaml'))
-+      expect(rows[0]?.config.env?.['TC1C_FORM_DETAILS']).toBe('true')
-+      expect(rows[0]?.config.env?.['TC1C_CODE_EPF']).toBeUndefined()
-+      expect(rows[0]?.config.env?.['TC1C_CODE_EXECUTION']).toBe('false')
-+      expect(rows[0]?.config.env?.['TC1C_QUERY_EXECUTION']).toBe('false')
-+      expect(rows[0]?.config.env?.['TC1C_METADATA']).toBe('false')
-+      expect(rows[0]?.config.env?.['TC1C_FUNCTIONS']).toBe('false')
-       expect(rows[1]?.config.url).toBe('http://127.0.0.1:6101/mcp')
-       expect(rows[2]?.config.url).toBe('http://127.0.0.1:9060/mcp')
-       expect(rows[3]?.config.url).toBe('http://127.0.0.1:6101/mcp?channel=second')
-@@ -316,6 +322,44 @@ describe('readProject и mcpRows', () => {
+@@ -316,6 +316,45 @@ describe('readProject и mcpRows', () => {
      }
    })
  
 +  it('helper testpilot: form_details включён, TC1C_CODE_EPF — только из окружения хоста', () => {
-+    // target: testpilot 1.10 открывает HTML-поля и чтение формы helper-обработкой:
-+    // доставка включает form_details и пробрасывает путь Testpilot.epf, заданный
-+    // оператором в окружении хоста; исполнение кода и запросов остаётся выключенным.
++    // spec: docs/plans/unica-018-dsh-030.md, Г9 — доставка testpilot 1.10
++    // открывает helper; tickets/unica-018-dsh-030/03-testpilot-110-helper.md, К3.3:
++    // form_details включён, TC1C_CODE_EPF пробрасывается из окружения хоста,
++    // CODE_EXECUTION/QUERY_EXECUTION/METADATA/FUNCTIONS остаются false.
 +    const tree = tempTree({ '.dsh/1c/contour.json': '{}' })
 +    try {
 +      const reading = readProject(join(tree.root, '.dsh', '1c'), (path) => {
@@ -77,18 +65,18 @@ index c80b1e8..66032a7 100644
 +        home: '/home/tester',
 +        env: { ...env, TC1C_CODE_EPF: '/opt/testpilot/Testpilot.epf' },
 +      }, decision)
-+      expect(withEpf[0]?.config.env?.['TC1C_FORM_DETAILS']).toBe('true')
 +      expect(withEpf[0]?.config.env?.['TC1C_CODE_EPF']).toBe('/opt/testpilot/Testpilot.epf')
-+      for (const flag of ['TC1C_CODE_EXECUTION', 'TC1C_QUERY_EXECUTION', 'TC1C_METADATA', 'TC1C_FUNCTIONS']) {
-+        expect(withEpf[0]?.config.env?.[flag]).toBe('false')
-+      }
 +      const withoutEpf = mcpRows(project(tree.root), reading, {
 +        packageRoot: '/pkg',
 +        home: '/home/tester',
 +        env,
 +      }, decision)
-+      expect(withoutEpf[0]?.config.env?.['TC1C_FORM_DETAILS']).toBe('true')
 +      expect(withoutEpf[0]?.config.env?.['TC1C_CODE_EPF']).toBeUndefined()
++      const flags = ['TC1C_CODE_EXECUTION', 'TC1C_QUERY_EXECUTION', 'TC1C_METADATA', 'TC1C_FUNCTIONS']
++      for (const rows of [withEpf, withoutEpf]) {
++        expect(rows[0]?.config.env?.['TC1C_FORM_DETAILS']).toBe('true')
++        for (const flag of flags) expect(rows[0]?.config.env?.[flag]).toBe('false')
++      }
 +    } finally {
 +      tree.cleanup()
 +    }
@@ -100,13 +88,13 @@ index c80b1e8..66032a7 100644
 
 ## pnpm test
 
-   ✓ kd-session-start/kd-no-url > 1c-kd не разведён — будить нечего  1004ms
-   ✓ kd-session-start/kd-no-script > стартовый скрипт недоступен — молчим  1006ms
+   ✓ kd-session-start/kd-no-url > 1c-kd не разведён — будить нечего  1001ms
+   ✓ kd-session-start/kd-no-script > стартовый скрипт недоступен — молчим  1003ms
 
  Test Files  25 passed (25)
       Tests  540 passed (540)
-   Start at  17:08:38
-   Duration  3.90s (transform 1.46s, setup 0ms, collect 3.60s, tests 4.95s, environment 12ms, prepare 2.23s)
+   Start at  17:16:14
+   Duration  4.00s (transform 1.27s, setup 0ms, collect 4.04s, tests 5.47s, environment 10ms, prepare 2.47s)
 
 [exit 0]
 
@@ -117,7 +105,7 @@ $ tsc -p tsconfig.json --noEmit
 
 ## Остальные флаги остаются false
 
-$ grep -n "TC1C_CODE_EXECUTION|TC1C_QUERY_EXECUTION|TC1C_METADATA|TC1C_FUNCTIONS|TC1C_FORM_DETAILS|TC1C_CODE_EPF" src/delivery/config.ts
+$ grep -nE "TC1C_CODE_EXECUTION|TC1C_QUERY_EXECUTION|TC1C_METADATA|TC1C_FUNCTIONS|TC1C_FORM_DETAILS|TC1C_CODE_EPF" src/delivery/config.ts
 657:  const codeEpf = processEnv['TC1C_CODE_EPF']
 675:          TC1C_CODE_EXECUTION: 'false',
 676:          TC1C_QUERY_EXECUTION: 'false',
@@ -125,3 +113,19 @@ $ grep -n "TC1C_CODE_EXECUTION|TC1C_QUERY_EXECUTION|TC1C_METADATA|TC1C_FUNCTIONS
 678:          TC1C_FUNCTIONS: 'false',
 679:          TC1C_FORM_DETAILS: 'true',
 680:          ...(codeEpf ? { TC1C_CODE_EPF: codeEpf } : {}),
+
+## База 1ce929b — новых полей нет
+
+$ git show 1ce929b:src/delivery/config.ts | grep -nE "TC1C_FORM_DETAILS|TC1C_CODE_EPF"
+[exit 1 — в базе полей нет]
+
+## База 1ce929b — новый helper-тест красный (фактический прогон)
+
+Способ: на дереве вершины временно возвращён src/delivery/config.ts из 1ce929b,
+запущен pnpm test tests/unit/delivery.spec.ts, затем файл восстановлен (дерево чистое).
+
+$ pnpm test tests/unit/delivery.spec.ts  (config.ts из 1ce929b)
+23:     → expected undefined to be '/opt/testpilot/Testpilot.epf' // Object.is equality
+55: FAIL  tests/unit/delivery.spec.ts > readProject и mcpRows > helper testpilot: form_details включён, TC1C_CODE_EPF — только из окружения хоста
+56:AssertionError: expected undefined to be '/opt/testpilot/Testpilot.epf' // Object.is equality
+[exit 1]
