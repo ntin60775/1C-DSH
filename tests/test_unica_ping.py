@@ -4,7 +4,10 @@
 Цели (правило качества — .agents/skills/testing/references/quality-rule.md):
   spec: тикет unica-017 — живость MCP из бандла `@ingvarconsulting/unica`:
         профиль DSH, bootstrap `run --plugin-root`, handshake 2025-11-25,
-        11 инструментов; протокол и глаголы — docs/UNICA.md;
+        каталог; протокол и глаголы — docs/UNICA.md;
+  spec: tickets/unica-018-dsh-030/02-unica-018-catalog.md — каталог 12
+        инструментов (9 базовых, включая `dependencies.install`, и 3
+        `task.*`);
   invariant: handoff окружения и cwd проекта уходят серверу так же, как их
         ставит плагин (`unica_bundle.environment`: кэш рантаймов и состояние
         провайдеров под `$DSH_HOME/unica`).
@@ -33,13 +36,16 @@ SCRIPT = Path(__file__).resolve().parent.parent / "scripts" / "unica_ping.py"
 VERBS = (
 	'{"name":"unica.view"},{"name":"unica.apply"},{"name":"unica.resolve"},'
 	'{"name":"unica.search"},{"name":"unica.check"},{"name":"unica.diff"},'
-	'{"name":"unica.run"},{"name":"unica.docs"},{"name":"unica.task.get"},'
+	'{"name":"unica.run"},{"name":"unica.docs"},'
+	'{"name":"unica.dependencies.install"},{"name":"unica.task.get"},'
 	'{"name":"unica.task.result"},{"name":"unica.task.cancel"}'
 )
 VERBS_NO_CANCEL = VERBS.replace(',{"name":"unica.task.cancel"}', '')
+VERBS_NO_DEPENDENCIES = VERBS.replace(
+	',{"name":"unica.dependencies.install"}', '')
 REQUIRED = {
 	"view", "apply", "resolve", "search", "check", "diff", "run", "docs",
-	"task.get", "task.result", "task.cancel",
+	"dependencies.install", "task.get", "task.result", "task.cancel",
 }
 
 # Раскладка платформы — литерал из манифеста бандла, не из модуля: мутация
@@ -111,7 +117,7 @@ def main() -> int:
 			      "docs/UNICA.md" in message, message)
 
 			bundle = write_bundle(home, "web", server())
-			check("обязательных глаголов ровно 11",
+			check("обязательных глаголов ровно 12",
 			      unica_ping.REQUIRED_VERBS == REQUIRED,
 			      sorted(unica_ping.REQUIRED_VERBS))
 			check("handshake несёт протокол 2025-11-25",
@@ -121,7 +127,7 @@ def main() -> int:
 			check("единственный профиль — код 0", code == 0, message)
 			check("единственный профиль — версия из serverInfo",
 			      version == "0.17.0", version)
-			check("11 глаголов проходят", verbs == REQUIRED, sorted(verbs))
+			check("12 глаголов проходят", verbs == REQUIRED, sorted(verbs))
 			check("в handshake ушёл протокол 2025-11-25",
 			      "2025-11-25" in marked(mark, "requests.txt"),
 			      marked(mark, "requests.txt")[:200])
@@ -163,6 +169,12 @@ def main() -> int:
 			check("без unica.task.cancel — глагол назван",
 			      "task.cancel" in message, message)
 
+			write_bundle(home, "web", server(verbs=VERBS_NO_DEPENDENCIES))
+			code, message, _verbs, _version = unica_ping.ping(60, str(project), "web")
+			check("без unica.dependencies.install — код 1", code == 1, message)
+			check("без unica.dependencies.install — глагол назван",
+			      "dependencies.install" in message, message)
+
 			write_bundle(home, "web", "#!/bin/sh\nexit 3\n")
 			code, message, _verbs, _version = unica_ping.ping(60, str(project), "web")
 			check("bootstrap упал без вывода — код 1 с кодом выхода",
@@ -182,7 +194,7 @@ def main() -> int:
 			check("--json: поля code/message/version/verbs",
 			      set(payload) == {"code", "message", "version", "verbs"},
 			      sorted(payload))
-			check("--json: 11 глаголов", len(payload.get("verbs") or []) == 11,
+			check("--json: 12 глаголов", len(payload.get("verbs") or []) == 12,
 			      payload.get("verbs"))
 			check("--json: handoff ушёл в процесс",
 			      marked(mark, "host.txt") == "1"

@@ -3,7 +3,7 @@
  * function-name — точка становится подчёркиванием, к имени дописывается
  * `_<12 hex>`. Гейты обязаны читать глагол и в этой форме.
  *
- * invariant: `unicaVerb` возвращает глагол контракта 0.15 независимо от формы
+ * invariant: `unicaVerb` возвращает глагол каталога Unica независимо от формы
  * имени, иначе гейт сверки не узнаёт мутацию и пропускает правку.
  * @module tests/unit/unica-name.spec
  */
@@ -18,11 +18,15 @@ describe('unicaVerb в живых формах имени', () => {
     expect(unicaVerb('mcp__unica__unica_check_6db7d2a7495f', 'unica')).toBe('check')
     expect(unicaVerb('mcp__unica__unica_task_get_011884f98058', 'unica')).toBe('task.get')
     expect(unicaVerb('mcp__unica__unica_task_result_67327c71a8ed', 'unica')).toBe('task.result')
+    expect(unicaVerb('mcp__unica__unica_dependencies_install_4d5e6f7a8b9c', 'unica'))
+      .toBe('dependencies.install')
   })
 
   it('читает формы без хеша и с чужим сервером в середине', () => {
     expect(unicaVerb('mcp__unica__unica.run', 'unica')).toBe('run')
     expect(unicaVerb('mcp__plugin_unica_unica__unica.docs', 'unica')).toBe('docs')
+    expect(unicaVerb('mcp__unica__unica.dependencies.install', 'unica'))
+      .toBe('dependencies.install')
     expect(unicaVerb('mcp__unica__view', 'unica')).toBe('view')
   })
 
