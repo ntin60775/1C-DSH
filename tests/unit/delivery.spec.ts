@@ -273,12 +273,6 @@ describe('readProject и mcpRows', () => {
       const rows = mcpRows(project(tree.root), reading, { packageRoot: '/pkg', home: '/home/tester', env }, decision)
       expect(rows.map((row) => row.config.serverName)).toEqual(['1c-testpilot', '1c-db', '1c-kd', '1c-db-base2'])
       expect(rows[0]?.config.env?.['TC1C_PROFILES_FILE']).toBe(join(tree.root, '.dsh', '1c', 'testpilot', 'profiles.yaml'))
-      expect(rows[0]?.config.env?.['TC1C_FORM_DETAILS']).toBe('true')
-      expect(rows[0]?.config.env?.['TC1C_CODE_EPF']).toBeUndefined()
-      expect(rows[0]?.config.env?.['TC1C_CODE_EXECUTION']).toBe('false')
-      expect(rows[0]?.config.env?.['TC1C_QUERY_EXECUTION']).toBe('false')
-      expect(rows[0]?.config.env?.['TC1C_METADATA']).toBe('false')
-      expect(rows[0]?.config.env?.['TC1C_FUNCTIONS']).toBe('false')
       expect(rows[1]?.config.url).toBe('http://127.0.0.1:6101/mcp')
       expect(rows[2]?.config.url).toBe('http://127.0.0.1:9060/mcp')
       expect(rows[3]?.config.url).toBe('http://127.0.0.1:6101/mcp?channel=second')
@@ -323,9 +317,10 @@ describe('readProject и mcpRows', () => {
   })
 
   it('helper testpilot: form_details включён, TC1C_CODE_EPF — только из окружения хоста', () => {
-    // target: testpilot 1.10 открывает HTML-поля и чтение формы helper-обработкой:
-    // доставка включает form_details и пробрасывает путь Testpilot.epf, заданный
-    // оператором в окружении хоста; исполнение кода и запросов остаётся выключенным.
+    // spec: docs/plans/unica-018-dsh-030.md, Г9 — доставка testpilot 1.10
+    // открывает helper; tickets/unica-018-dsh-030/03-testpilot-110-helper.md, К3.3:
+    // form_details включён, TC1C_CODE_EPF пробрасывается из окружения хоста,
+    // CODE_EXECUTION/QUERY_EXECUTION/METADATA/FUNCTIONS остаются false.
     const tree = tempTree({ '.dsh/1c/contour.json': '{}' })
     try {
       const reading = readProject(join(tree.root, '.dsh', '1c'), (path) => {
@@ -343,18 +338,18 @@ describe('readProject и mcpRows', () => {
         home: '/home/tester',
         env: { ...env, TC1C_CODE_EPF: '/opt/testpilot/Testpilot.epf' },
       }, decision)
-      expect(withEpf[0]?.config.env?.['TC1C_FORM_DETAILS']).toBe('true')
       expect(withEpf[0]?.config.env?.['TC1C_CODE_EPF']).toBe('/opt/testpilot/Testpilot.epf')
-      for (const flag of ['TC1C_CODE_EXECUTION', 'TC1C_QUERY_EXECUTION', 'TC1C_METADATA', 'TC1C_FUNCTIONS']) {
-        expect(withEpf[0]?.config.env?.[flag]).toBe('false')
-      }
       const withoutEpf = mcpRows(project(tree.root), reading, {
         packageRoot: '/pkg',
         home: '/home/tester',
         env,
       }, decision)
-      expect(withoutEpf[0]?.config.env?.['TC1C_FORM_DETAILS']).toBe('true')
       expect(withoutEpf[0]?.config.env?.['TC1C_CODE_EPF']).toBeUndefined()
+      const flags = ['TC1C_CODE_EXECUTION', 'TC1C_QUERY_EXECUTION', 'TC1C_METADATA', 'TC1C_FUNCTIONS']
+      for (const rows of [withEpf, withoutEpf]) {
+        expect(rows[0]?.config.env?.['TC1C_FORM_DETAILS']).toBe('true')
+        for (const flag of flags) expect(rows[0]?.config.env?.[flag]).toBe('false')
+      }
     } finally {
       tree.cleanup()
     }
