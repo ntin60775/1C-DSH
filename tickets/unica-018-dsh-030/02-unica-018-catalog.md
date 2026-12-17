@@ -37,3 +37,33 @@
 Долг моста и ишью поставщику (T5), установка testpilot и скилл testpilot
 (T3), доставка helper (T3), живой смоук и профиль (T4), поддержка Unica
 0.17 (снята решением оператора), локальный патч/PR Unica.
+
+## Отчёт прохода
+
+Сделано: пины Unica в `unica.yaml` — `v0.18.0`/`0.18.0`/`bsl-analyzer 0.4.8`/
+`v8-runner 0.19.14`/`min 0.18.0`; `scripts/unica_ping.py` ждёт 12 инструментов
+(9 базовых, включая `dependencies.install`, и 3 `task.*`), `scripts/doctor.py`
+проверяет тот же набор через ping; `tests/test_unica_ping.py`,
+`tests/test_doctor.py`, `tests/unit/unica-name.spec.ts` обновлены;
+канон (docs/UNICA.md, docs/ops/unica-watch.md, skills/1c-contour/SKILL.md,
+skills/1c-unica-artifacts/SKILL.md, templates/agents-section.md) называет
+12 инструментов в legacy-режиме, 12/9 для клиента с Tasks и без, операции
+`fetch*` как `unica.run`, `readOnlyHint` как аннотацию MCP-каталога;
+`docs/UNICA.md` требует DSH `0.3.0-rc.2+`. Доказательства — в `02-evidence/`.
+
+Проверки: `python3 tests/test_unica_ping.py`, `python3 tests/test_doctor.py`,
+`python3 tests/test_unica_versions.py` exit 0; `pnpm test` exit 0
+(25 файлов, 539 тестов); `pnpm typecheck` exit 0; линт скиллов и
+KB `lint --strict` чисто; проверка `.forbidden-names.txt` чисто.
+Механические гейты паков: паков нет, гейтов ноль. Краснота новых проверок
+на базе 554c56c показана фактическими прогонами (см. `doctor-tests.log`).
+
+Панель: reviewer-spec → cash-plan-high, high; reviewer-tests → cash-plan-high, high; reviewer-code → cash-plan-high, high; reviewer-kb → cash-plan-high, high.
+Находки: P1 нет. P2: неверный exit-код в `canon-grep.txt` и пустой вывод
+`git diff` в `doctor-tests.log` — доказательства пересобраны; новые проверки
+`unica-name.spec.ts` были зелёными на базе — добавлен тест-сверка каталога
+ping с разбором глаголов (`f85e39a`), краснота на базе показана прогоном;
+P3: неподтверждённый пример Vanessa Automation в шаблоне убран (`f85e39a`).
+Доработок воркера: 1.
+
+sync: origin настроен, push целевой ветки — после merge.

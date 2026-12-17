@@ -1,6 +1,6 @@
 К2.3 — doctor и unit-тест знают 12 инструментов и dependencies.install (T2, unica-018-dsh-030)
 
-Источник: ветка unica-018-dsh-030-t2, база 554c56c; изменения тикета — коммиты e9980f2, c900990.
+Источник: ветка unica-018-dsh-030-t2, база 554c56c; изменения тикета — коммиты e9980f2, c900990, f85e39a; доказательства добавлены следующим коммитом.
 
 ## python3 tests/test_doctor.py
 
@@ -191,17 +191,38 @@
 
 
  Test Files  25 passed (25)
-      Tests  538 passed (538)
-   Start at  16:54:22
-   Duration  3.97s (transform 1.34s, setup 0ms, collect 3.75s, tests 5.16s, environment 6ms, prepare 2.37s)
+      Tests  539 passed (539)
+   Start at  17:00:57
+   Duration  3.92s (transform 1.38s, setup 0ms, collect 3.51s, tests 5.11s, environment 6ms, prepare 2.30s)
 
 [exit 0]
 
 ## Изменения тестов
 
 $ git diff 554c56c..HEAD --stat -- tests/test_doctor.py tests/test_unica_ping.py tests/unit/unica-name.spec.ts
+ tests/test_doctor.py          | 30 ++++++++++++++++++++++++++----
+ tests/test_unica_ping.py      | 26 +++++++++++++++++++-------
+ tests/unit/unica-name.spec.ts | 31 ++++++++++++++++++++++++++++++-
+ 3 files changed, 75 insertions(+), 12 deletions(-)
 
-## База 554c56c — новые проверки красные
+## База 554c56c — новые проверки красные (фактический прогон)
+
+Способ: на дереве вершины временно возвращён scripts/unica_ping.py из 554c56c,
+запущены новые тесты, затем файл восстановлен (дерево чистое).
+
+$ pnpm test tests/unit/unica-name.spec.ts  (ping.py из 554c56c)
+10:   × каталог Unica и гейт > ping и гейт знают один каталог: 12 глаголов, включая dependencies.install 7ms
+11:     → expected [ 'view', 'apply', 'resolve', …(8) ] to have a length of 12 but got 11
+15: FAIL  tests/unit/unica-name.spec.ts > каталог Unica и гейт > ping и гейт знают один каталог: 12 глаголов, включая dependencies.install
+16:AssertionError: expected [ 'view', 'apply', 'resolve', …(8) ] to have a length of 12 but got 11
+[exit 1]
+
+$ python3 tests/test_doctor.py  (ping.py из 554c56c)
+181:провалено проверок: 1
+182:  - живой ping без dependencies.install — FAIL mcp.unica-ping: ca-no-dependencies/home/.dsh/state/1c/logs/rule-audit.jsonl)",
+[exit 1]
+
+## База 554c56c — состояние тестов до правок
 
 $ git show 554c56c:tests/test_doctor.py | grep -n "UNICA_VERBS" -A2
 226:UNICA_VERBS = ("view", "apply", "resolve", "search", "check", "diff", "run",
