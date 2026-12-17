@@ -48,7 +48,7 @@ project-bp (2026-11-05) и 4 требования из двух комменто
 Факты (проверены 06.11, пути от корня репо):
 
 - Уже закрыто юнитом «Мультистенд, этап 1» (#37, Т1–Т7 приняты —
-  [docs/ops/continue.md](../ops/continue.md),
+  docs/ops/continue.md,
   [спека юнита](1c-db-multistand-stage1.md)) и не переоткрывается:
   flock-арбитраж порта с
   фактическим url в `.zcode/1c/contour.local.json` и bind-ретраем между

@@ -7,7 +7,7 @@ updated: 2026-12-07
 tags: [парк, адаптация, zcode, omp, вендоринг, стиль]
 links:
   part_of: [README.md]
-  relates_to: [continue.md, ../dsh-install.md, ../reference/contour-components.md]
+  relates_to: [../dsh-install.md, ../reference/contour-components.md]
 ---
 
 # Адаптация проектов парка к DSH: следы ZCode и omp
@@ -15,7 +15,7 @@ links:
 > Снимок: отчёт фиксирует состояние на момент прогона, до вывода пака БСП
 > (07.12). Пак и зеркало `1c-ssl-skills` из контура выведены; кода
 > `project.bsp-missing` в doctor больше нет, чистка проектов — шаг деплоя
-> по `1c-project-bootstrap`. Живое состояние — [continue.md](continue.md).
+> по `1c-project-bootstrap`. Живое состояние — continue.md.
 
 Инвентаризация восьми проектов, входящих в контур: нет ли хвостов прежних
 каналов (ZCode, omp) и адаптированы ли проектные носители под DSH. Отчёт

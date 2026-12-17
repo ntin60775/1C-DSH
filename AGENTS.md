@@ -4,7 +4,7 @@
 `dsh-1c-contour` (гейты, доставка контура, скиллы, команды, MCP). Спека юнита —
 [docs/plans/dsh-contour.md](docs/plans/dsh-contour.md), тикеты —
 [tickets/dsh-contour/](tickets/dsh-contour/), состояние работы —
-[docs/ops/continue.md](docs/ops/continue.md). Установка —
+docs/ops/continue.md. Установка —
 [docs/dsh-install.md](docs/dsh-install.md), устройство гейтов —
 [docs/dsh-gates.md](docs/dsh-gates.md). ZCode-слой снят; история порта —
 [docs/migration-map.md](docs/migration-map.md).
