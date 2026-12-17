@@ -8,9 +8,22 @@
  * @module tests/unit/unica-name.spec
  */
 
+import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
+
 import { describe, expect, it } from 'vitest'
 
 import { mcpShortName, unicaVerb } from '../../src/contour.js'
+
+const REPO_ROOT = fileURLToPath(new URL('../..', import.meta.url))
+
+/** Обязательные глаголы ping — машинный каталог контура. */
+function pingVerbs(): string[] {
+  const text = readFileSync(`${REPO_ROOT}/scripts/unica_ping.py`, 'utf8')
+  const block = /REQUIRED_VERBS\s*=\s*\{([\s\S]*?)\}/.exec(text)
+  if (block === null) throw new Error('REQUIRED_VERBS не найден в scripts/unica_ping.py')
+  return [...(block[1] ?? '').matchAll(/"([^"]+)"/g)].map((hit) => hit[1] ?? '')
+}
 
 describe('unicaVerb в живых формах имени', () => {
   it('читает нормализованное имя с хвостом-хешем', () => {
@@ -38,5 +51,17 @@ describe('unicaVerb в живых формах имени', () => {
 
   it('короткое имя сервера остаётся сырым: гейту MCP нужен полный хвост', () => {
     expect(mcpShortName('mcp__1c-db__execute_query', '1c-db')).toBe('execute_query')
+  })
+})
+
+describe('каталог Unica и гейт', () => {
+  it('ping и гейт знают один каталог: 12 глаголов, включая dependencies.install', () => {
+    const verbs = pingVerbs()
+    expect(verbs).toHaveLength(12)
+    expect(verbs).toContain('dependencies.install')
+    for (const verb of verbs) {
+      const wire = verb.replaceAll('.', '_')
+      expect(unicaVerb(`mcp__unica__unica_${wire}_0123456789ab`, 'unica')).toBe(verb)
+    }
   })
 })

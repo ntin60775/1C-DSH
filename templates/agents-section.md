@@ -56,8 +56,8 @@ dryRun: true|false}` (аргументы операции — ВЛОЖЕННО �
 вызова, с Tasks — 9 без `task.*`. `fetch`/`fetch.accept`/`fetch.drop` —
 операции `unica.run`, не инструменты каталога. `readOnlyHint` — аннотация
 MCP-каталога Unica, в определения инструментов DSH не пробрасывается.
-Зависимости (`yaxunit`, Vanessa Automation) ставятся
-`unica.dependencies.install`, точный вызов — из `unica.view`.
+Зависимости (`yaxunit`) ставятся `unica.dependencies.install`, точный
+вызов — из `unica.view`.
 
 ### Инварианты
 
