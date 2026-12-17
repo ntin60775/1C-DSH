@@ -22,7 +22,16 @@ whenToUse: "Любая работа в проекте 1С с Unica: чтение
 | `unica.apply` | **план → запись** | ВСЕ правки: свойства, реквизиты, формы, BSL-код, роли, СКД, макеты, подсистемы, XDTO, поддержка поставщика. Операции — `panels.set`, `homePage.set`, `attribute.copy`, `dimension.set`, `property.rename`, `props.set` на корне/форме; состав — из `can`. Старый формат выгрузки — отказ `invalid_source`, лечение `source.reexport`; конфигурация на поддержке — `configurationReadOnly`, правка в расширениях. Локализованные значения (`synonym`, `toolTip`, заголовки форм и СКД) — строка НСтр `ru = '…'; en = '…'`, плейн-строка отвергается |
 | `unica.check` | чтение | валидация: `check {at}` — находки узла страницами; `check {}` — вердикт workspace и группы диагностик страницами; на большом дереве — async-задача |
 | `unica.run {op, args, dryRun}` | действие | сборка/ИБ: `push` (force, full), `pull` (force), `launch`, `download`, `infobase.create/dump/restore`, `extensions.list/set`; `make` запрещён (инвариант 9). Аргументы операции — ВЛОЖЕННО в `args` (плоская форма отвергается); `dryRun: true\|false` обязателен явно; платформенные операции — async: ответ = задача, результат через `unica.task.result` (waitMs ≤ 7000). `upload`, `apply`, `reset` недоступны (#1246) — загрузка `.cf`/`.cfe` через ibcmd. Верхнеуровневый `infobase` — только `origin` |
+| `unica.dependencies.install` | действие | установка выбранных закреплённых зависимостей (`components`, например `yaxunit`) в управляемый кэш; точный вызов — из `unica.view` и `data.dependencies`, результат — версии, пути и sha256 установленного |
 | `unica.task.*` | — | durable-задачи: get/result/cancel (долгие вызовы) |
+
+Каталог Unica: 12 инструментов в legacy-режиме (согласование `2025-11-25`,
+плагин его форсирует) — 9 базовых, включая `dependencies.install`, и 3
+`task.*`. Клиент `2026-07-28` без Tasks получает те же 12 с квитанцией
+долгого вызова, с Tasks — 9 без `task.*`. `fetch`/`fetch.accept`/`fetch.drop`
+— операции `unica.run`, а не инструменты каталога. `readOnlyHint` —
+аннотация MCP-каталога Unica, в определения инструментов DSH не
+пробрасывается.
 
 Канон правки (сценарий S159): `search → view → apply (план) → apply (запись) →
 view/check/diff (перепроверка)`. План `apply` не меняет байты — пиши через

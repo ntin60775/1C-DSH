@@ -3,7 +3,7 @@ node_type: reference
 title: Unica: установка, версии, скиллы и MCP
 service: _platform
 status: active
-updated: 2026-12-07
+updated: 2026-12-17
 links:
   relates_to: [dsh-install.md, dsh-gates.md]
   implemented_by: [../unica.yaml, ../scripts/unica_bundle.py, ../scripts/unica_ping.py]
@@ -62,7 +62,7 @@ Bootstrap качает рантаймы в кэш сам, при первом с
    или полный SHA, поэтому пин на версию — прямым JSON-адресом.
 2. Установить и включить `unica` в профиле; перезапустить DSH — открытые
    сессии держат прежний состав инструментов до перезапуска.
-3. Сверить: `/1c-doctor` (манифест бандла ↔ `unica.yaml`, 11 инструментов,
+3. Сверить: `/1c-doctor` (манифест бандла ↔ `unica.yaml`, 12 инструментов,
    кэш) и `python3 scripts/unica_ping.py --profile <профиль>`.
 
 Пакет версий — `unica.yaml`; манифест бандла — факт установки. Расхождение
@@ -85,9 +85,19 @@ doctor называет кодом `mcp.unica-version`. Обновление —
 `mcp__unica__<глагол>_<12 hex>`, гейты отбрасывают хвост и видят глагол
 (`src/contour.ts`).
 
-- Handshake — `2025-11-25` (плагин форсирует legacy), `serverInfo` версии
-  из манифеста бандла, 11 инструментов: `view`, `apply`, `resolve`,
-  `search`, `check`, `diff`, `run`, `docs`, `task.get/result/cancel`.
+- Handshake — `2025-11-25` (плагин форсирует legacy-режим), `serverInfo`
+  версии из манифеста бандла, 12 инструментов: 9 базовых — `view`, `apply`,
+  `resolve`, `search`, `check`, `diff`, `run`, `docs`,
+  `dependencies.install` — и 3 `task.*`: `get/result/cancel`.
+- Клиент `2026-07-28` без Tasks получает те же 12 инструментов с
+  квитанцией долгого вызова; клиент с Tasks — 9 без `task.*`.
+- `readOnlyHint` — аннотация MCP-каталога Unica; в определения инструментов
+  DSH она не пробрасывается.
+- Операции `fetch`/`fetch.accept`/`fetch.drop` — операции `unica.run`, не
+  инструменты каталога, поэтому счёт 12 не меняют: `fetch` снимает
+  состояние, `fetch.accept` сверяет снимок (`dryRun: true`) или принимает
+  его как базу сравнения раннера (`dryRun: false`), `fetch.drop` удаляет
+  ожидающий снимок и оставляет принятую базу.
 - Воркспейс передаётся на каждый вызов через
   `_meta["pro.ingvar/unica-dsh-workspace"].cwd` — это cwd сессии агента;
   env-канала привязки нет.
@@ -95,8 +105,7 @@ doctor называет кодом `mcp.unica-version`. Обновление —
   ответ приходит задачей, итог — `unica.task.result` (`waitMs ≤ 7000`).
 - Соседние записи доставки: `1c-testpilot`, `1c-db` (с инстансами
   мультистенда), `1c-kd`.
-- Плагин требует DSH с фиксом `mcp-client` (0.2.2-rc.2 и новее): на
-  стоковом 0.2.2-rc.1 ответы Юники приходят в сессию пустыми. Бандл пинит
+- Плагин требует DSH `0.3.0-rc.2+`. Бандл пинит
   `@deepseek-ai/dsh-mcp-client` под конкретный хост — апгрейд DSH отдельная
   задача.
 
@@ -355,10 +364,10 @@ printf '%s\n' \
   | "$DSH_HOME/profiles/<профиль>/node_modules/@ingvarconsulting/unica/bootstrap/bin/<платформа>/unica-bootstrap" run --plugin-root "<бандл>"
 ```
 
-Ожидание — `serverInfo` версии из `unica.yaml` и 11 инструментов.
-Современный режим `2026-07-28` без Tasks отдаёт те же 11 инструментов с
-квитанцией долгого вызова; клиент с Tasks — восемь. Плагин всегда
-договаривается на `2025-11-25`.
+Ожидание — `serverInfo` версии из `unica.yaml` и 12 инструментов.
+Современный режим `2026-07-28` без Tasks отдаёт те же 12 инструментов с
+квитанцией долгого вызова; клиент с Tasks — 9 (без `task.*`). Плагин
+всегда договаривается на `2025-11-25`.
 
 ## Работа в git-ворктри
 

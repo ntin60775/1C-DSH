@@ -3,7 +3,7 @@ node_type: runbook
 title: Ежедневное слежение за апстримами контура
 service: _platform
 status: active
-updated: 2026-12-07
+updated: 2026-12-17
 links:
   part_of: [README.md]
   depends_on:
@@ -62,8 +62,9 @@ python3 scripts/unica_ping.py --timeout=300             # первый стар�
 
 Exit `unica_ping.py`: 0 — жив и совместим, 1 — не стартует или не
 совместим (называет недостающие глаголы), 2 — таймаут, повтори позже.
-Обязательные глаголы — 11: `run`, `apply`, `docs`, `view`, `check`,
-`search`, `resolve`, `diff`, `task.get`, `task.result`, `task.cancel`.
+Обязательные глаголы — 12: `run`, `apply`, `docs`, `view`, `check`,
+`search`, `resolve`, `diff`, `dependencies.install`, `task.get`,
+`task.result`, `task.cancel`.
 
 Рассинхрон бандла называет `/1c-doctor` (коды и лечение —
 [UNICA.md](../UNICA.md)). После смены пина рассинхрон артефактов
@@ -102,9 +103,14 @@ Exit `unica_ping.py`: 0 — жив и совместим, 1 — не старт�
    доступна глаголами юники, своего обходного канала
    `1c-bsl-search` не заводить (решение оператора).
 6. **Каталог инструментов по протоколу.** Плагин договаривается на
-   `2025-11-25` — 11 инструментов с `task.*`. Клиент `2026-07-28` без
-   Tasks получает те же 11 с квитанцией долгого вызова, с Tasks — восемь
-   без `task.*`. Наблюдать `LATEST_PROTOCOL_VERSION` в MCP-SDK хоста DSH:
+   `2025-11-25` (legacy-режим) — 12 инструментов: 9 базовых, включая
+   `dependencies.install`, и 3 `task.*`. Клиент `2026-07-28` без Tasks
+   получает те же 12 с квитанцией долгого вызова, с Tasks — 9 без
+   `task.*`. Операции `fetch`/`fetch.accept`/`fetch.drop` определены как
+   операции `unica.run`, не как инструменты каталога, поэтому счёт 12 не
+   меняют. `readOnlyHint` — аннотация MCP-каталога Unica, в определения
+   инструментов DSH не пробрасывается. Наблюдать
+   `LATEST_PROTOCOL_VERSION` в MCP-SDK хоста DSH:
    смена версии у хоста меняет ожидания скиллов (появится `needsHuman`
    там, где ждали `task.result`) — это находка доклада, не правка на
    бегу.

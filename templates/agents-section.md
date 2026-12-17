@@ -49,6 +49,16 @@ dryRun: true|false}` (аргументы операции — ВЛОЖЕННО �
 Интерактивный `launch` показывает окна лицензии и входа человеку
 (`/DisableStartupDialogs` не передаётся).
 
+Каталог — 12 инструментов в legacy-режиме (согласование `2025-11-25`,
+плагин его форсирует): 9 базовых (`search`, `view`, `diff`, `resolve`,
+`docs`, `check`, `apply`, `run`, `dependencies.install`) и 3 `task.*`;
+клиент `2026-07-28` без Tasks получает те же 12 с квитанцией долгого
+вызова, с Tasks — 9 без `task.*`. `fetch`/`fetch.accept`/`fetch.drop` —
+операции `unica.run`, не инструменты каталога. `readOnlyHint` — аннотация
+MCP-каталога Unica, в определения инструментов DSH не пробрасывается.
+Зависимости (`yaxunit`, Vanessa Automation) ставятся
+`unica.dependencies.install`, точный вызов — из `unica.view`.
+
 ### Инварианты
 
 1. Исходники 1С (`src/{cf,cfe}`) правятся только через Unica — прямая
