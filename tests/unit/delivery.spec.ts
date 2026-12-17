@@ -316,6 +316,45 @@ describe('readProject и mcpRows', () => {
     }
   })
 
+  it('helper testpilot: form_details включён, TC1C_CODE_EPF — только из окружения хоста', () => {
+    // spec: docs/plans/unica-018-dsh-030.md, Г9 — доставка testpilot 1.10
+    // открывает helper; tickets/unica-018-dsh-030/03-testpilot-110-helper.md, К3.3:
+    // form_details включён, TC1C_CODE_EPF пробрасывается из окружения хоста,
+    // CODE_EXECUTION/QUERY_EXECUTION/METADATA/FUNCTIONS остаются false.
+    const tree = tempTree({ '.dsh/1c/contour.json': '{}' })
+    try {
+      const reading = readProject(join(tree.root, '.dsh', '1c'), (path) => {
+        try {
+          return readFileSync(path, 'utf8')
+        } catch {
+          return null
+        }
+      })
+      const stateDir = join(tree.root, 'state')
+      const decision = resolveDb(project(tree.root), reading, stateDir)
+      const env = { DSH_1C_STATE_DIR: stateDir }
+      const withEpf = mcpRows(project(tree.root), reading, {
+        packageRoot: '/pkg',
+        home: '/home/tester',
+        env: { ...env, TC1C_CODE_EPF: '/opt/testpilot/Testpilot.epf' },
+      }, decision)
+      expect(withEpf[0]?.config.env?.['TC1C_CODE_EPF']).toBe('/opt/testpilot/Testpilot.epf')
+      const withoutEpf = mcpRows(project(tree.root), reading, {
+        packageRoot: '/pkg',
+        home: '/home/tester',
+        env,
+      }, decision)
+      expect(withoutEpf[0]?.config.env?.['TC1C_CODE_EPF']).toBeUndefined()
+      const flags = ['TC1C_CODE_EXECUTION', 'TC1C_QUERY_EXECUTION', 'TC1C_METADATA', 'TC1C_FUNCTIONS']
+      for (const rows of [withEpf, withoutEpf]) {
+        expect(rows[0]?.config.env?.['TC1C_FORM_DETAILS']).toBe('true')
+        for (const flag of flags) expect(rows[0]?.config.env?.[flag]).toBe('false')
+      }
+    } finally {
+      tree.cleanup()
+    }
+  })
+
   it('битый db-instances не роняет доставку, проблема названа', () => {
     const tree = tempTree({ '.dsh/1c/db-instances.yaml': 'instances:\n  Bad Name:\n' })
     try {

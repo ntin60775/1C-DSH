@@ -32,3 +32,33 @@ PDF-extra; `src/delivery/config.ts` задаёт `TC1C_FORM_DETAILS: 'true'` и
 
 Пины и канон Unica (T2), профиль DSH и живой смоук (T4), установка
 extra `[pdf]`, изменение `TC1C_CODE_EXECUTION`/остальных флагов.
+
+## Отчёт прохода
+
+Сделано: дефолт `TESTPILOT_PIN` в `scripts/install_testpilot.sh` — `v1.10.0`;
+после запуска установщика установлен `1c-testpilot 1.10.0`; `skills/1c-testpilot/SKILL.md`
+описывает апстрим 1.10.0 (краткие описания по умолчанию и
+`TC1C_MCP_DESCRIPTIONS=full`, HTML-поля с `Testpilot.epf`, PDF-отчёт с extra
+`[pdf]` без установки extra контуром, сравнение файлов) отдельно от 1.9.2,
+обход кнопок командной панели через `Client.call` сохранён по тегу `v1.10.0`;
+`src/delivery/config.ts` добавляет `TC1C_FORM_DETAILS: 'true'` и пробрасывает
+`TC1C_CODE_EPF` из окружения хоста, только когда он задан; четыре флага
+исполнения остаются `false`. Доказательства — в `03-evidence/`.
+
+Проверки: `pnpm test` exit 0 (25 файлов, 540 тестов); `pnpm typecheck` exit 0;
+`pnpm build` exit 0 (`lib/` содержит helper); линт скиллов и KB `lint --strict`
+чисто; `tests/test_unica_versions.py` exit 0; проверка `.forbidden-names.txt`
+чисто; установленная версия проверена `importlib.metadata`/`pip show` —
+`1.10.0`. Механические гейты паков: паков нет, гейтов ноль.
+Расхождений ожидание/факт не было. Краснота новых проверок на базе 1ce929b
+показана фактическими прогонами (`delivery-test.log`).
+
+Панель: reviewer-spec → cash-plan-high, high (первая проба — сбой сервера, повторная проба — принять с находками); reviewer-tests → cash-plan-high, high (первая проба — сбой сервера, повторная проба — принять с находками); reviewer-code → cash-plan-high, high (принять с находками); reviewer-kb → cash-plan-high, high (принять с находками).
+Находки: P1 нет. P2: невоспроизводимые grep-команды в доказательствах
+(исправлено: пересобраны с `grep -E`); нет красного прогона на базе
+(`delivery-test.log` — фактический прогон helper-теста на старом `config.ts`;
+`skill-testpilot.txt` — проба скилла на 1.9.2); трассировка helper-теста
+вела на target, а не на spec Г9/К3.3 — исправлено в `967f72e`; P3: дублирование
+проверок флагов в delivery-тестах — убрано в `967f72e`. Доработок воркера: 1.
+
+sync: origin настроен, push целевой ветки — после merge.

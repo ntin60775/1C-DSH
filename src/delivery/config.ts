@@ -652,6 +652,9 @@ export function mcpRows(
   // ~/.local/bin (systemd user service), команда по имени не стартует.
   // Подмена команды — DSH_1C_TESTPILOT.
   const testpilot = processEnv['DSH_1C_TESTPILOT'] ?? join(home, '.local', 'bin', '1c-testpilot')
+  // Helper HTML-полей testpilot: путь Testpilot.epf задаёт только окружение
+  // хоста; исполнение кода, запросов, метаданных и функций остаётся выключенным.
+  const codeEpf = processEnv['TC1C_CODE_EPF']
   const db = decision.url
   const kd = kdUrl(reading.contour)
   const profiles = join(reading.dataDir, 'testpilot', 'profiles.yaml')
@@ -673,6 +676,8 @@ export function mcpRows(
           TC1C_QUERY_EXECUTION: 'false',
           TC1C_METADATA: 'false',
           TC1C_FUNCTIONS: 'false',
+          TC1C_FORM_DETAILS: 'true',
+          ...(codeEpf ? { TC1C_CODE_EPF: codeEpf } : {}),
         },
         startupTimeoutMs: 15_000,
       },
