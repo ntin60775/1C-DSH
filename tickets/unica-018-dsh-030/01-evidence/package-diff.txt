@@ -1,0 +1,103 @@
+К1.1 — package.json, pnpm-lock.yaml и проверки T1 (unica-018-dsh-030)
+
+Источник: ветка unica-018-dsh-030-t1, база ddf0b3f; изменения тикета — коммиты f182aa4, ceb406b; доказательства добавлены следующим коммитом.
+Рабочий каталог: .agents/worktrees/unica-018-dsh-030-t1.
+
+## package.json — diff базы и вершины
+
+$ git diff ddf0b3f..HEAD -- package.json
+diff --git a/package.json b/package.json
+index 298e237..98fc6db 100644
+--- a/package.json
++++ b/package.json
+@@ -34,6 +34,9 @@
+       "patch": "./cordis.patch.yml"
+     }
+   },
++  "engines": {
++    "dsh": "^0.3.0-rc.2"
++  },
+   "scripts": {
+     "build": "tsc -p tsconfig.json",
+     "typecheck": "tsc -p tsconfig.json --noEmit",
+@@ -42,11 +45,11 @@
+     "test:parity": "vitest run tests/parity"
+   },
+   "devDependencies": {
+-    "@deepseek-ai/cordis": "4.1.0",
+-    "@deepseek-ai/dsh-agent": "0.2.2-rc.1",
+-    "@deepseek-ai/dsh-session": "0.2.2-rc.1",
+-    "@deepseek-ai/dsh-tools": "0.2.2-rc.1",
+-    "@deepseek-ai/dsh-working-directory": "0.2.2-rc.1",
++    "@deepseek-ai/cordis": "4.2.0",
++    "@deepseek-ai/dsh-agent": "0.3.0-rc.2",
++    "@deepseek-ai/dsh-session": "0.3.0-rc.2",
++    "@deepseek-ai/dsh-tools": "0.3.0-rc.2",
++    "@deepseek-ai/dsh-working-directory": "0.3.0-rc.2",
+     "@types/node": "^24.10.1",
+     "typescript": "^5.9.3",
+     "vitest": "^3.2.4"
+
+## pnpm-lock.yaml — обновлён
+
+$ git diff --stat ddf0b3f..HEAD -- pnpm-lock.yaml
+ pnpm-lock.yaml | 469 ++++++++++++++++++++++++++++++---------------------------
+ 1 file changed, 250 insertions(+), 219 deletions(-)
+
+$ sed -n '6,30p' pnpm-lock.yaml
+importers:
+
+  .:
+    devDependencies:
+      '@deepseek-ai/cordis':
+        specifier: 4.2.0
+        version: 4.2.0
+      '@deepseek-ai/dsh-agent':
+        specifier: 0.3.0-rc.2
+        version: 0.3.0-rc.2(49e561ebf7029c0d2413213aae4186e5)
+      '@deepseek-ai/dsh-session':
+        specifier: 0.3.0-rc.2
+        version: 0.3.0-rc.2(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-llm@0.3.0-rc.2(@deepseek-ai/cordis@4.2.0)(@deepseek-ai/dsh-error@0.3.0-rc.2(@deepseek-ai/cordis@4.2.0)))
+      '@deepseek-ai/dsh-tools':
+        specifier: 0.3.0-rc.2
+        version: 0.3.0-rc.2(e87f0017715d241c003567cd2bacb003)
+      '@deepseek-ai/dsh-working-directory':
+        specifier: 0.3.0-rc.2
+        version: 0.3.0-rc.2(b80e9a7ad1f433511775ffde406e9aa9)
+      '@types/node':
+        specifier: ^24.10.1
+        version: 24.19.2
+
+## База ddf0b3f — критерий красный
+
+$ git show ddf0b3f:package.json (фрагмент devDependencies и отсутствие engines)
+  "scripts": { ... },
+  "devDependencies": {
+    "@deepseek-ai/cordis": "4.1.0",
+    "@deepseek-ai/dsh-agent": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-session": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-tools": "0.2.2-rc.1",
+    "@deepseek-ai/dsh-working-directory": "0.2.2-rc.1",
+    "@types/node": "^24.10.1",
+    "typescript": "^5.9.3",
+    "vitest": "^3.2.4"
+  }
+(поля engines нет; версии не 0.3.0-rc.2 / не 4.2.0)
+
+## Проверки
+
+$ pnpm install
+Already up to date
+Done in 399ms using pnpm v11.15.1
+[exit 0]
+
+$ pnpm typecheck
+$ tsc -p tsconfig.json --noEmit
+[exit 0]
+
+$ pnpm test
+ Test Files  25 passed (25)
+      Tests  538 passed (538)
+   Start at  16:38:19
+   Duration  3.94s (transform 1.38s, setup 0ms, collect 3.63s, tests 5.12s, environment 6ms, prepare 2.27s)
+[exit 0]

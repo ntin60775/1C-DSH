@@ -1,0 +1,27 @@
+К1.3 — требование DSH 0.3.0-rc.2+ (T1, unica-018-dsh-030)
+
+Источник: ветка unica-018-dsh-030-t1, база ddf0b3f; изменения тикета — коммиты f182aa4, ceb406b; доказательства добавлены следующим коммитом.
+
+## Вершина — требование 0.3.0-rc.2+
+
+$ grep -n "0.3.0-rc.2+" README.md docs/dsh-install.md
+README.md:17:1. **Требования.** DSH 0.3.0-rc.2+, Node.js и pnpm, python3 (stdlib),
+docs/dsh-install.md:24:| DSH | 0.3.0-rc.2+ — минимальный хост, на котором контур собирается и проходит проверки; объявлен в `engines.dsh: ^0.3.0-rc.2` (package.json) |
+[exit 0]
+
+## Старый минимум 0.2.2-rc.2+ в вершине отсутствует
+
+$ grep -rn "0.2.2-rc.2+" README.md docs/dsh-install.md
+(совпадений нет)
+[exit 1]
+
+$ grep -rn "0.2.2-rc.2" README.md docs/dsh-install.md
+(совпадений нет)
+[exit 1]
+
+## База ddf0b3f — критерий красный
+
+$ git grep -n "0.2.2-rc.2" ddf0b3f -- README.md docs/dsh-install.md
+ddf0b3f:README.md:17:1. **Требования.** DSH 0.2.2-rc.2+ (фикс `mcp-client`,
+ddf0b3f:docs/dsh-install.md:24:| DSH | 0.2.2-rc.2+ — нужен фикс `mcp-client` (ntin60775/deepseek-harness#1): без него MCP-инструменты отдают пустой результат |
+[exit 0]

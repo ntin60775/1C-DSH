@@ -1,0 +1,29 @@
+К1.2 — сборка lib/ (T1, unica-018-dsh-030)
+
+Источник: ветка unica-018-dsh-030-t1, база ddf0b3f; изменения тикета — коммиты f182aa4, ceb406b; доказательства добавлены следующим коммитом.
+Рабочий каталог: .agents/worktrees/unica-018-dsh-030-t1.
+
+$ pnpm build
+$ tsc -p tsconfig.json
+[exit 0]
+
+## Соответствие lib/ изменённому src/
+
+$ ls -la lib | head -8
+итого 124
+drwxrwxr-x  5 prog7 prog7  4096 дек 17 16:37 .
+drwxrwxr-x 17 prog7 prog7  4096 дек 17 16:37 ..
+-rw-rw-r--  1 prog7 prog7  4354 дек 17 16:38 command.js
+-rw-rw-r--  1 prog7 prog7 17917 дек 17 16:38 contour.js
+-rw-rw-r--  1 prog7 prog7   596 дек 17 16:38 contract.js
+drwxrwxr-x  2 prog7 prog7  4096 дек 17 16:37 delivery
+drwxrwxr-x  2 prog7 prog7  4096 дек 17 16:37 gates
+-rw-rw-r--  1 prog7 prog7 11519 дек 17 16:38 index.js
+-rw-rw-r--  1 prog7 prog7 15395 дек 17 16:38 lock.js
+
+$ find lib -type f | wc -l
+56
+
+Сборка выполнена после последней правки src/ (tsc -p tsconfig.json, exit 0);
+`lib/` в .gitignore и в коммит не входит (сборка воспроизводима командой
+`pnpm build`).
