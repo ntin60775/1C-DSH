@@ -1,7 +1,7 @@
 {
   "schema": "ontoship-upgrade-journal/1",
   "base0": "076472683db025d4273f91e62505feae8b2d7bee",
-  "head": "4607debb2f422743fb68c40abd21b4c3366f26e1",
+  "head": "49c8657b5b235e82359e616e3ae57bbfa1e3db76",
   "target": "v3.1.0",
   "packages": [
     {
@@ -113,13 +113,13 @@
       "package": "operator-text-rule",
       "index": 1,
       "type": "run",
-      "status": "pending"
+      "status": "done"
     },
     {
       "package": "operator-text-rule",
       "index": 2,
       "type": "check",
-      "status": "pending"
+      "status": "done"
     }
   ],
   "drift_skills": [
@@ -134,23 +134,6 @@
     "to-tickets"
   ],
   "supply_channel": "copy",
-  "touched": [
-    "docs/plans/1c-db-multistand-stage1.md",
-    "docs/plans/1c-db-tools-recovery.md",
-    "docs/plans/agent-display-sandbox.md",
-    "docs/plans/bsp-api-index.md",
-    "docs/plans/bsp-v017-contour.md",
-    "docs/plans/build-out-canon.md",
-    "docs/plans/dap-debugging.md",
-    "docs/plans/dsh-contour.md",
-    "docs/plans/e2e-client-lifecycle.md",
-    "docs/plans/execute-fragment-limits.md",
-    "docs/plans/external-epf-loop.md",
-    "docs/plans/ibcmd-delivery-supply.md",
-    "docs/plans/org-regulations-delivery.md",
-    "docs/plans/team-delivery-preset-ids.md",
-    "docs/plans/tree-base-isolation.md"
-  ],
   "failed": "шаг kb-plan-format:3 (check) не выполнен: exit status 1",
   "finished": false
 }
