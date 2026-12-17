@@ -1,0 +1,216 @@
+К2.3 — doctor и unit-тест знают 12 инструментов и dependencies.install (T2, unica-018-dsh-030)
+
+Источник: ветка unica-018-dsh-030-t2, база 554c56c; изменения тикета — коммиты e9980f2, c900990.
+
+## python3 tests/test_doctor.py
+
+  OK  здоровая установка — exit 0
+  OK  --json валиден и без человеческих строк
+  OK  --json содержит поле bundle
+  OK  --json содержит поле delivery
+  OK  --json содержит поле skills
+  OK  --json содержит поле mcp
+  OK  --json содержит поле layout
+  OK  --json содержит поле project
+  OK  --json: bundle ok с профилем и одной хост-строкой
+  OK  --json: доставка хостом, умолчание standard не требуется
+  OK  --json: скиллов 16 из 16
+  OK  --json: бандл Unica — манифест по yaml и 50 скиллов
+  OK  --no-ping не запускает bootstrap бандла
+  OK  mcp.db-down называет бюджет реконнекта, ложного обещания нет
+  OK  --json: раскладка .dsh/1c
+  OK  здоровая установка — ни одного FAIL
+  OK  реестр: запись совпадает с фактом — project ok
+  OK  реестр: doctor дописал свой вердикт
+  OK  здоровая установка — человеческий вывод без FAIL
+  OK  testpilot только в PATH — резолвится, без FAIL mcp
+  OK  профиль testpilot — битый относительный: FAIL mcp.testpilot-base
+  OK  профиль testpilot — битый относительный: поля профиля согласованы
+  OK  профиль testpilot — битый относительный: имя и сырой base в тексте
+  OK  профиль testpilot — битый с inline-комментарием: FAIL mcp.testpilot-base
+  OK  профиль testpilot — битый с inline-комментарием: поля профиля согласованы
+  OK  профиль testpilot — битый с inline-комментарием: имя и сырой base в тексте
+  OK  профиль testpilot — два битых профиля: FAIL mcp.testpilot-base
+  OK  профиль testpilot — два битых профиля: поля профиля согласованы
+  OK  профиль testpilot — два битых профиля: имя и сырой base в тексте
+  OK  профиль testpilot — правильный относительный: rc 0 и не FAIL
+  OK  профиль testpilot — правильный абсолютный: rc 0 и не FAIL
+  OK  профиль testpilot — server: true: rc 0 и не FAIL
+  OK  профиль testpilot — серверная строка: rc 0 и не FAIL
+  OK  профиль testpilot — без base: rc 0 и не FAIL
+  OK  T2 desktop — нет ключа: FAIL mcp.testpilot-desktop
+  OK  T2 desktop — desktop: default: FAIL mcp.testpilot-desktop
+  OK  T2 desktop — desktop: isolated: не FAIL
+  OK  T2 desktop — server без ключа: не FAIL
+  OK  T2 display — мёртвый адрес: FAIL mcp.display-visible с адресом
+  OK  T2 display — ключа нет: WARN, не FAIL
+  OK  T2 display — ключ в contour.json: WARN о переносе и FAIL мёртвого
+  OK  T2 display — нечитаемый local: fail-closed mcp.records, не трейсбек
+  OK  T2 display — адрес не :N: FAIL mcp.display-visible
+  OK  профиль testpilot — нечитаемый файл: WARN, не трейсбек
+  OK  doctor не импортирует deploy_recon (критерий приёмки)
+  OK  doctor не знает project.bsp-missing (пак выведен)
+  OK  пресет-копия — exit 1
+  OK  пресет-копия — код delivery.preset-copy
+  OK  пресет-копия — FAIL только в разделе delivery
+  OK  пресет-копия — bundle.rows не считает вложенные id конфига
+  OK  пресет-копия — причина в человеческом выводе
+  OK  MCP не поднялся — exit 1
+  OK  MCP не поднялся — код mcp.testpilot-missing
+  OK  MCP не поднялся — FAIL только в разделе mcp
+  OK  MCP не поднялся — причина в человеческом выводе
+  OK  MCP не поднялся — message раздела соответствует коду
+  OK  скиллов ноль — exit 1
+  OK  скиллов ноль — код skills.none
+  OK  скиллов ноль — FAIL только в разделе skills
+  OK  скиллов ноль — причина в человеческом выводе
+  OK  три фикстуры — три разных кода причин
+  OK  умолчание 1c — exit 0 (WARN, не FAIL)
+  OK  умолчание 1c — код delivery.stale-default
+  OK  home-слой перекрывает профиль: selectedDefault 1c
+  OK  профильный слой не перебивает home: ok, default standard
+  OK  --profile с пробелом применяется, exit 0
+  OK  неизвестный флаг — exit 2 и причина в stderr
+  OK  входы контура не найдены — WARN layout.missing, exit 0
+  OK  T4: локальная база без маркера — контур test (locality), не prod
+  OK  T4 P1: doctor маскирует Usr/Pwd в контуре
+  OK  T4 P2.4: не-UTF8 маркер — prod/marker, exit 0
+  OK  T4 P3.8: цикл ссылок в File= — prod/locality, doctor жив
+  OK  T4/T5: цикл ссылок в db-share — FAIL share, свой контур, doctor жив
+  OK  неизвестный профиль — bundle.no-profile
+  OK  bundle в зависимостях, но не в bundles — bundle.not-enabled
+  OK  v8project 0.15: builder отвергнут — project.schema
+  OK  нет пинов ibcmd — WARN project.providers-pins
+  OK  чужой исполнитель — FAIL project.providers-policy
+  OK  полные пины ibcmd — project ok
+  OK  неполная топология — FAIL с ритуалом 1c-project-layout
+  OK  корень состояния взят из DSH_1C_STATE_DIR
+  OK  инстансы: дубль канала и дисплея — FAIL mcp.instances
+  OK  канал без клиента — WARN mcp.db-no-client
+  OK  канал без клиента — названы канал из contour.json и ожидание
+  OK  канал без клиента — --json несёт канал и last_seen_at
+  OK  свежий last_seen_at — WARN mcp.db-no-client нет
+  OK  свежий last_seen_at — --json несёт значение канала
+  OK  эндпоинт 404 — liveness жив, WARN канала и mcp.db-down нет
+  OK  канал инстанса без клиента — WARN с именем канала
+  OK  реестра нет — WARN project.registry-missing, exit 0
+  OK  реестра нет — запись не создана
+  OK  реестр разошёлся: раскладка — WARN project.registry-diverged
+  OK  битый реестр — WARN project.registry-unreadable, exit 0
+  OK  контур не развёрнут: запись none подтверждена (registry ok)
+  OK  бандла Unica нет — exit 1 и FAIL mcp.unica-plugin-missing
+  OK  бандла Unica нет — FAIL только в разделе mcp
+  OK  битый манифест бандла — FAIL mcp.unica-plugin-missing
+  OK  битый манифест бандла — FAIL только в разделе mcp
+  OK  манифест расходится с yaml — FAIL mcp.unica-version
+  OK  манифест расходится с yaml — названы ключ и оба значения
+  OK  тег манифеста расходится с yaml — release.tag и оба значения
+  OK  скиллов бандла не 50 — WARN mcp.unica-skills, exit 0
+  OK  скиллов бандла не 50 — счёт назван
+  OK  кэша рантаймов нет — WARN mcp.unica-runtimes-missing, exit 0
+  OK  кэша рантаймов нет — назван первый вызов
+  OK  бандл на прежней версии — FAIL mcp.unica-version
+  OK  бандл на прежней версии — причина называет yaml и обе версии
+  OK  живой ping запускает bootstrap бандла
+  OK  живая версия ядра совпадает с yaml — mcp не fail
+  OK  живой ping отвечает ok
+  OK  живой ping без dependencies.install — FAIL mcp.unica-ping
+  OK  отбор: DESIGNER с путём проекта отобран
+  OK  отбор: чужой путь не отобран
+  OK  отбор: ENTERPRISE не отобран
+  OK  отбор: относительный File= не утверждается
+  OK  отбор: не-1cv8 не отобран
+  OK  отбор: база origin вне build отобрана
+  OK  --fix дописывает недостающие пины ibcmd
+  OK  --fix действие fix.providers названо
+  OK  --fix rc 0 (недостающие пины были WARN)
+  OK  --fix повтор идемпотентен (actions пусты)
+  OK  --fix повтор не меняет файл
+  OK  --fix чужой провайдер не перетирается
+  OK  --fix конфликт назван (код и conflicts)
+  OK  --fix конфликт даёт rc 1
+  OK  без --fix файлы не меняются
+  OK  без --fix поля fix нет
+  OK  --fix просроченный замок убран
+  OK  --fix живой замок остался
+  OK  --fix действие fix.ib-locks названо
+  OK  --help показывает --fix
+  OK  пин платформы — install-root: project ok
+  OK  пин платформы — bin-dir: project ok
+  OK  пин платформы — shim-dir: fail project.platform-pin-shape
+  OK  пин платформы — version-mismatch: fail project.platform-pin-version
+  OK  пин платформы — no-strict: warn project.platform-pin-strict
+  OK  пин платформы — путь на файл: FAIL project.platform-pin-shape
+  OK  T5 local — чужой root в ворктри: FAIL contour.foreign-local
+  OK  T5 local — чужой root: оба пути и рецепт в тексте
+  OK  T5 local — --json: чужой root и verified false
+  OK  T5 local — ворктри без root: FAIL contour.local-no-root
+  OK  T5 local — ворктри без root: «унаследованная копия» и рецепт
+  OK  T5 local — основное дерево без root: WARN contour.local-no-root, rc 0
+  OK  T5 local — основное без root: перезапуск стенда и желаемый url
+  OK  T5 local — основное без root: --json local root null, verified false
+  OK  T5 миграция — строка «ждут перезапуска стенда (local без root): 1»
+  OK  T5 local — свой root: verified true и root дерева в --json
+  OK  T5 local — свой root: ok-строка, FAIL local нет
+  OK  T5 --json: локальная без маркера — контур test/locality
+  OK  T5 --fix — унаследованный local ворктри удалён
+  OK  T5 --fix — строка отчёта на файл с абсолютным путём
+  OK  T5 --fix — первый прогон диагностирует FAIL (rc 1)
+  OK  T5 --fix — второй прогон: FAIL исчез, действий нет
+  OK  T5 --fix — чужой root в ворктри тоже унаследован и удалён
+  OK  T5 --fix — local основного дерева автоматически не удалён
+  OK  T5 --fix — в отчёте нет удаления local основного дерева
+  OK  T5 --fix — причина бездействия в основном дереве названа
+  OK  T5 share — валидный: rc 0, FAIL contour.db-share* нет
+  OK  T5 share — --json: владелец realpath, файл в git-ignore
+  OK  T5 share — владелец не проект 1С: FAIL contour.db-share-owner
+  OK  T5 share — путь через симлинк валиден по realpath
+  OK  T5 share — не в git-ignore: WARN contour.db-share-not-ignored
+  OK  T5 share — WARN несёт готовую строку .dsh/1c/db-share
+  OK  T5 share — файл уже в git: FAIL contour.db-share-tracked
+  OK  T5 share — битый (многострочный): FAIL contour.db-share-broken
+  OK  T5 share — битый (относительный): FAIL contour.db-share-broken
+  OK  T5 share — битый (не-UTF8): FAIL contour.db-share-broken
+  OK  T5 share — битый (каталог вместо файла): FAIL contour.db-share-broken
+  OK  T5 P1 --fix — local за симлинком раскладки не удалён
+  OK  T5 P1 --fix — отказ назван: файл вне дерева и корень
+  OK  T5 P2 share — не-UTF8 yaml владельца: FAIL contour.db-share-broken, JSON без traceback
+  OK  T5 P3.3 — NUL в local.root: FAIL contour.foreign-local, verified false, без traceback
+  OK  T5 миграция — ветка «ждущих нет»: строка с «нет»
+  OK  T5 миграция — N>1 ждут и нечитаемый local посчитаны раздельно
+  OK  T5 share — владелец резолвит свой факт (own): не FAIL
+  OK  T5 share — local владельца чужой: FAIL contour.db-share-owner
+  OK  T5 share — пустой файл: FAIL contour.db-share-broken
+  OK  T5 share — цикл ссылок: FAIL contour.db-share-broken
+  OK  T5 share — владельца нет: FAIL contour.db-share-owner
+
+все проверки прошли
+[exit 0]
+
+## pnpm test (включая tests/unit/unica-name.spec.ts)
+
+
+ Test Files  25 passed (25)
+      Tests  538 passed (538)
+   Start at  16:54:22
+   Duration  3.97s (transform 1.34s, setup 0ms, collect 3.75s, tests 5.16s, environment 6ms, prepare 2.37s)
+
+[exit 0]
+
+## Изменения тестов
+
+$ git diff 554c56c..HEAD --stat -- tests/test_doctor.py tests/test_unica_ping.py tests/unit/unica-name.spec.ts
+
+## База 554c56c — новые проверки красные
+
+$ git show 554c56c:tests/test_doctor.py | grep -n "UNICA_VERBS" -A2
+226:UNICA_VERBS = ("view", "apply", "resolve", "search", "check", "diff", "run",
+227-               "docs", "task.get", "task.result", "task.cancel")
+228-
+--
+232:	tools = ",".join(json.dumps({"name": f"unica.{verb}"}) for verb in UNICA_VERBS)
+233-	line1 = ('{"jsonrpc":"2.0","id":1,"result":{"serverInfo":{"version":"'
+234-	         + version + '"}}}')
+
+$ git show 554c56c:tests/unit/unica-name.spec.ts | grep -n "dependencies"
+[exit 1 — в базе dependencies.install не покрыт]
