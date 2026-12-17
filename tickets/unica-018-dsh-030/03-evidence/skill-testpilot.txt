@@ -1,0 +1,53 @@
+К3.2 — скилл testpilot 1.10.0 и сверка тел релизов (T3, unica-018-dsh-030)
+
+Источник: ветка unica-018-dsh-030-t3, база 1ce929b; изменения тикета — коммиты bd2a06f, 43e20ae, 79ccaa4.
+
+## Маркеры в скилле
+
+$ grep -n "1.10.0|TC1C_MCP_DESCRIPTIONS=full|The Element selects its own target|[pdf]|compare_files|1.9.2" skills/1c-testpilot/SKILL.md
+6:  upstream: "1c-testpilot 1.10.0 (https://github.com/ROCTUP/1c-testpilot) — справочник операций: docs/TOOLS.md; этот скилл — интерфейсная надстройка контура: поведение описано для пиннутой версии и перепроверяется при каждом обновлении апстрима"
+15:## Версия 1.10.0: MCP-описания, HTML-поля, PDF и сравнение файлов
+18:  полная справка по действию — `describe_action`; `TC1C_MCP_DESCRIPTIONS=full`
+28:  `[pdf]` (reportlab); установщик контура `scripts/install_testpilot.sh` ставит
+29:  пакет с `[allure]` и extra `[pdf]` не ставит.
+30:- **Сравнение файлов и эталонов:** `compare_files` (эталон и факт), сравнение
+33:Скриншоты, чтение и сравнение форм, запись файлов уже были в 1.9.2 — это не
+34:новинки 1.10.0.
+186:| Нажать кнопку командной панели, если `click()` падает | raw-вызов действия на клиенте от свеженайденного элемента: `адрес = кнопка.address; testpilot.call("click", key=адрес["key"], handle=адрес["handle"])` | причина сохраняется и в 1.10.0: `Element.call` адрес не принимает — `TypeError` «The Element selects its own target» до обращения к `_live_object`, поэтому обход — `Client.call` (фикстура `testpilot`). Адрес — только у свежего `Element`; «нажал» — наблюдаемая реакция, не код возврата; библиотека не патчится — обход на стороне теста |
+
+## Сверка тел релизов v1.10.0 и v1.9.2 (ROCTUP/1c-testpilot)
+
+$ gh release view v1.10.0 -R ROCTUP/1c-testpilot --json body -q .body | grep -n "Краткие описания|TC1C_MCP_DESCRIPTIONS|PDF-отчёт|HTML-поля|сравнен"
+4:- **Краткие описания инструментов по умолчанию.** Полную справку по конкретному действию можно запросить через `describe_action`. Чтобы сразу получать полные описания, задайте `TC1C_MCP_DESCRIPTIONS=full`.
+5:- **Скриншоты, файлы и отчёты.** Скриншоты можно сохранять напрямую в PNG, а созданные файлы и завершённые журналы — скачивать по временным HTTP-ссылкам. В журнал вызовов добавлен PDF-отчёт.
+7:### HTML-поля в тонком клиенте
+9:- С подключённой `Testpilot.epf` можно читать структуру HTML-поля, искать элементы по тексту, роли и атрибутам, нажимать кнопки и ссылки, заполнять поля и ждать результата. Добавлены чтение и замена HTML, выбор файлов, скачивание ресурсов и снимки отдельных элементов.
+14:- **Чтение форм.** Добавлены профили и выбор свойств, постраничное чтение снимков и сравнение двух сохранённых состояний. Поиск умеет учитывать видимость, проверять однозначность и подсказывать близкие совпадения. Можно проверить доступность элемента с учётом его группы и страницы.
+24:- Эталон формы с полями и таблицами можно сохранить в файл и проверять в следующих прогонах. Добавлено сравнение MXL и выгруженных файлов.
+
+$ gh release view v1.9.2 -R ROCTUP/1c-testpilot --json body -q .body | grep -n "Краткие описания|TC1C_MCP_DESCRIPTIONS|PDF-отчёт|HTML-поля|сравнен"
+5:- **Уточнён формат условий `find_rows`.** В документацию и описание MCP добавлены примеры, а ошибка Python API теперь подсказывает ожидаемый формат и допустимые режимы сравнения.
+[в v1.9.2 названных новинок нет; есть старое «сравнения» в find_rows]
+
+## Extra [pdf] в pyproject.toml тега v1.10.0
+
+$ git -C <клон ROCTUP/1c-testpilot> show v1.10.0:pyproject.toml | grep -n "allure|pdf|reportlab"
+34:allure = ["pytest>=8,<10", "allure-pytest>=2.13,<3"]
+35:pdf = ["reportlab>=4.5.1,<5"]
+установщик контура ставит 1c-testpilot[allure], extra [pdf] не ставит (scripts/install_testpilot.sh).
+
+## Обход кнопок: причина в app/testpilot.py тега v1.10.0
+
+$ git -C <клон ROCTUP/1c-testpilot> grep -n "The Element selects its own target" v1.10.0 -- app/testpilot.py
+v1.10.0:app/testpilot.py:52:        error = dict(ok=False, code='invalid_arguments', error='The Element selects its own target.')
+v1.10.0:app/testpilot.py:240:                    C.fail('invalid_arguments','The Element selects its own target.')
+v1.10.0:app/testpilot.py:823:                    R._ui_operations.fail('invalid_arguments','The Element selects its own target.')
+v1.10.0:app/testpilot.py:838:                    R._checks.fail('invalid_arguments','The Element selects its own target.')
+v1.10.0:app/testpilot.py:867:                        raise ActionError(action, dict(ok=False, code='invalid_arguments', error='The Element selects its own target.'))
+v1.10.0:app/testpilot.py:907:                raise TypeError('The Element selects its own target.')
+
+## Линт фронтматтера
+
+$ python3 scripts/lint_skill_frontmatter.py
+ок: 19 скилл(ов)/команд без замечаний
+[exit 0]
