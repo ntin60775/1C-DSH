@@ -6,13 +6,14 @@
 Проверка берёт bootstrap бандла (`unica-bootstrap run --plugin-root ...`) —
 это и есть MCP-сервер — и прогоняет тот же handshake, что DSH при старте
 сессии: initialize 2025-11-25 → initialized → tools/list. Плагин форсирует
-legacy-согласование, поэтому каталог — 11 инструментов, включая `task.*`.
+legacy-согласование, поэтому каталог — 12 инструментов: 9 базовых,
+включая `dependencies.install`, и `task.*`.
 На stdin EOF сервер корректно завершается — это ожидаемо.
 
 Проверяет:
   - бандл найден в профиле (`--profile`, `DSH_PROFILE` или единственном);
   - сервер отвечает и называет версию из serverInfo;
-  - набор глаголов tools/list содержит все 11 обязательных.
+  - набор глаголов tools/list содержит все 12 обязательных.
 
 Exit: 0 — жив и совместим; 1 — бандла нет/не стартует/не совместим;
 2 — таймаут (по умолчанию 120 с; первый старт качает рантаймы — минуты,
@@ -38,7 +39,7 @@ HANDSHAKE = (
 # Весь каталог бандла: task.* есть только у legacy-согласования 2025-11-25.
 REQUIRED_VERBS = {
 	"view", "apply", "resolve", "search", "check", "diff", "run", "docs",
-	"task.get", "task.result", "task.cancel",
+	"dependencies.install", "task.get", "task.result", "task.cancel",
 }
 
 

@@ -40,6 +40,9 @@
         расходится с unica.yaml — FAIL `mcp.unica-version`, скиллов не 50 —
         WARN `mcp.unica-skills`, живой ping сверяет версию ядра с unica.yaml,
         `--no-ping` не запускает bootstrap.
+  spec: tickets/unica-018-dsh-030/02-unica-018-catalog.md — каталог 12
+        инструментов (9 базовых, включая `dependencies.install`, и 3
+        `task.*`); doctor проверяет тот же набор через ping;
   spec: tickets/1c-db-tools-recovery/02-doctor-channel.md — проба канала
         `GET /1c/status`: 200 с `last_seen_at: null` → WARN `mcp.db-no-client`
         с именем канала, свежий — без WARN, не прокси тулкита (404) — пропуск
@@ -224,12 +227,14 @@ def write_unica(fx: Fixture, *, skills: int = 50, versions=None,
 
 
 UNICA_VERBS = ("view", "apply", "resolve", "search", "check", "diff", "run",
-               "docs", "task.get", "task.result", "task.cancel")
+               "docs", "dependencies.install", "task.get", "task.result",
+               "task.cancel")
 
 
-def handshake(fx: Fixture, version: str, marker: str = "") -> str:
+def handshake(fx: Fixture, version: str, marker: str = "",
+              verbs=UNICA_VERBS) -> str:
 	"""Bootstrap бандла, отвечающий на MCP-handshake названной версией."""
-	tools = ",".join(json.dumps({"name": f"unica.{verb}"}) for verb in UNICA_VERBS)
+	tools = ",".join(json.dumps({"name": f"unica.{verb}"}) for verb in verbs)
 	line1 = ('{"jsonrpc":"2.0","id":1,"result":{"serverInfo":{"version":"'
 	         + version + '"}}}')
 	line2 = f'{{"jsonrpc":"2.0","id":2,"result":{{"tools":[{tools}]}}}}'
@@ -1373,6 +1378,23 @@ def main() -> int:
 		      any("MCP unica жив" in item
 		          for item in (live_data.get("mcp", {}).get("messages") or [])),
 		      json.dumps(live_data.get("mcp", {}), ensure_ascii=False)[:500])
+
+		fx_no_dep = Fixture(Path(tmp) / "unica-no-dependencies")
+		make_testpilot(fx_no_dep)
+		write_install(fx_no_dep, make_package(Path(tmp) / "unica-no-dependencies" / "pkgsrc"),
+		              unica_bootstrap=handshake(
+		                  fx_no_dep, expected_version, "ping-ran",
+		                  verbs=tuple(verb for verb in UNICA_VERBS
+		                              if verb != "dependencies.install")))
+		write_project(fx_no_dep)
+		no_dep = fx_no_dep.run_argv(str(fx_no_dep.project), "--json", "--profile=web")
+		no_dep_data = json.loads(no_dep.stdout or "{}")
+		no_dep_mcp = no_dep_data.get("mcp", {})
+		check("живой ping без dependencies.install — FAIL mcp.unica-ping",
+		      no_dep.returncode == 1
+		      and no_dep_mcp.get("code") == "mcp.unica-ping"
+		      and "dependencies.install" in str(no_dep_mcp.get("message")),
+		      no_dep.stdout[-500:])
 
 		# ── 14. --fix: механическая конвергенция к эталону чистой установки ──
 		# spec: решение оператора — doctor --fix закрывает мешающее состояние

@@ -1,0 +1,58 @@
+К2.2 — каталог 12 инструментов в scripts/unica_ping.py (T2, unica-018-dsh-030)
+
+Источник: ветка unica-018-dsh-030-t2, база 554c56c; изменения тикета — коммиты e9980f2, c900990.
+
+## REQUIRED_VERBS (9 базовых, включая dependencies.install, и 3 task.*)
+
+$ sed -n "39,43p" scripts/unica_ping.py
+# Весь каталог бандла: task.* есть только у legacy-согласования 2025-11-25.
+REQUIRED_VERBS = {
+	"view", "apply", "resolve", "search", "check", "diff", "run", "docs",
+	"dependencies.install", "task.get", "task.result", "task.cancel",
+}
+
+## python3 tests/test_unica_ping.py
+
+  OK  бандла нет — код 1
+  OK  бандла нет — текст называет бандл
+  OK  бандла нет — подсказка docs/UNICA.md
+  OK  обязательных глаголов ровно 12
+  OK  handshake несёт протокол 2025-11-25
+  OK  единственный профиль — код 0
+  OK  единственный профиль — версия из serverInfo
+  OK  12 глаголов проходят
+  OK  в handshake ушёл протокол 2025-11-25
+  OK  cwd — каталог проекта
+  OK  bootstrap запущен через run --plugin-root
+  OK  handoff: хост-контекст обязателен
+  OK  handoff: кэш рантаймов под DSH_HOME
+  OK  handoff: состояние провайдеров под DSH_HOME
+  OK  несколько профилей без выбора — код 1
+  OK  несколько профилей — названы оба
+  OK  --profile выбирает бандл
+  OK  DSH_PROFILE выбирает бандл
+  OK  без unica.task.cancel — код 1
+  OK  без unica.task.cancel — глагол назван
+  OK  без unica.dependencies.install — код 1
+  OK  без unica.dependencies.install — глагол назван
+  OK  bootstrap упал без вывода — код 1 с кодом выхода
+  OK  --json: код 0
+  OK  --json: поля code/message/version/verbs
+  OK  --json: 12 глаголов
+  OK  --json: handoff ушёл в процесс
+  OK  неверный --timeout — код 2, а не трейсбек
+
+все проверки прошли
+[exit 0]
+
+## База 554c56c — 11 инструментов и тест «ровно 11»
+
+$ git show 554c56c:scripts/unica_ping.py | sed -n "39,43p"
+REQUIRED_VERBS = {
+	"view", "apply", "resolve", "search", "check", "diff", "run", "docs",
+	"task.get", "task.result", "task.cancel",
+}
+
+
+$ git show 554c56c:tests/test_unica_ping.py | grep -n "ровно 11"
+114:			check("обязательных глаголов ровно 11",
