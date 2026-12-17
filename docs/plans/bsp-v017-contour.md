@@ -4,7 +4,7 @@ title: Граница БСП v0.17 в контуре 1C-DSH
 service: _platform
 status: active
 unit: done
-updated: 2026-11-22
+updated: 2026-12-17
 tags: [plan, bsp, contour, skills]
 links:
   part_of: [README.md]
@@ -12,13 +12,6 @@ links:
 ---
 
 # Спека: граница БСП v0.17 в контуре 1C-DSH
-
-> Гейт 1 (22.11): скоуп сужен оператором — «задача только привести в порядок
-> 1C-DSH». Зеркало `1c-ssl-skills` и вендоринг в проекты из юнита исключены.
->
-> Гейт 2 (22.11): правки по триажу проекций — линтер меряет декодированное
-> значение, тексты скиллов получают границу v0.17, док-гниль про пресет `1c`
-> снимается, носители доказательств падающие.
 
 ## Цель
 
@@ -31,12 +24,10 @@ links:
 
 ## Критерии готовности
 
-| # | Работа | Носитель доказательства |
-|---|---|---|
-| 1 | `scripts/lint_skill_frontmatter.py`: helper `field_text` декодирует double-quoted YAML-скаляр; длина `description` и триггерные слова считаются по нему | `tests/test_lint_frontmatter.py` (1098/736 проходит, 1100 падает, `""` в `whenToUse` = отсутствие), `tests/test_process_skills.py` |
-| 2 | Граница v0.17 в текстах: `skills/1c-contour/SKILL.md` (строка маршрутизации `bsp`), `skills/1c-bsl-review-standards/SKILL.md` (раздел «Границы») | `grep -n "платформенная задача"` в обоих файлах; линт фронтматтера; приёмка формулировки оператором |
-| 3 | Док-гниль про пресет `1c` снята: `AGENTS.md` (вход и блок «Бандл»), `docs/reference/contour-components.md` (строки про `src/preset/`, `skillDirs`, `mcpRows`), `docs/KD-RULES.md` (архитектура), комментарий в `scripts/install_unica_skills.py` | `git grep -n "пресет"`, где рядом не «снят»/«0.2.0»; KB `lint --strict` |
-| 4 | Прогоны: `pnpm test`, `pnpm typecheck`, линт фронтматтера по `skills/` и `commands/`, `tests/test_process_skills.py`, `tests/test_lint_frontmatter.py`, проверка `.forbidden-names.txt`, KB-линт | вывод прогонов |
+- **Г1 — `scripts/lint_skill_frontmatter.py`: helper `field_text` декодирует double-quoted YAML-скаляр; длина `description` и триггерные слова считаются по нему** — `tests/test_lint_frontmatter.py` (1098/736 проходит, 1100 падает, `""` в `whenToUse` = отсутствие), `tests/test_process_skills.py`
+- **Г2 — Граница v0.17 в текстах: `skills/1c-contour/SKILL.md` (строка маршрутизации `bsp`), `skills/1c-bsl-review-standards/SKILL.md` (раздел «Границы»)** — `grep -n "платформенная задача"` в обоих файлах; линт фронтматтера; приёмка формулировки оператором
+- **Г3 — Док-гниль про пресет `1c` снята: `AGENTS.md` (вход и блок «Бандл»), `docs/reference/contour-components.md` (строки про `src/preset/`, `skillDirs`, `mcpRows`), `docs/KD-RULES.md` (архитектура), комментарий в `scripts/install_unica_skills.py`** — `git grep -n "пресет"`, где рядом не «снят»/«0.2.0»; KB `lint --strict`
+- **Г4 — Прогоны: `pnpm test`, `pnpm typecheck`, линт фронтматтера по `skills/` и `commands/`, `tests/test_process_skills.py`, `tests/test_lint_frontmatter.py`, проверка `.forbidden-names.txt`, KB-линт** — вывод прогонов
 
 ## Рамки
 
@@ -56,7 +47,7 @@ links:
   `cordis.patch.yml`), а не по историческим записям.
 - Правка канона (`1c-contour`, `1c-bsl-review-standards`) требует прохода по
   `docs/TEXT-STYLE.md` и приёмки формулировки оператором.
-- Полный python-набор долгий (`tests/test_stale_lock_orphans.py` ≈ 2м11с);
+- Полный python-набор долгий (`tests/test_stale_lock_orphans.py` ≈2м11с);
   гоняется перед коммитом, а не в каждом шаге.
 
 ## Контекст

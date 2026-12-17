@@ -4,7 +4,7 @@ title: "Песочница агента: невидимый экран по ум
 service: _platform
 status: active
 unit: done
-updated: 2026-12-04
+updated: 2026-12-17
 tags: [plan, display, xvfb, sandbox, e2e]
 links:
   part_of: [README.md]
@@ -12,15 +12,6 @@ links:
 ---
 
 # Спека: песочница агента
-
-> План-гейт: утверждена оператором 04.12. Правки после гейта проекций —
-> решением оператора 04.12 по отчёту
-> `tickets/agent-display-sandbox/00-projection-report.md`.
-
-Повод — сессии открывают 1С на видимом экране владельца вне ритуала первой
-базы; стенд без второй базы жёстко садится на `:97`; пул номеров — три;
-финальная приёмка — 8 одновременных стендов на одном ПК, 12 клиентов железо
-не тянет.
 
 ## Цель
 
@@ -36,106 +27,98 @@ links:
 
 ### Этап 1 — невидимый экран и аренда
 
-1. **Стартер невидим по умолчанию (Linux).** `start_1c_db.sh` без флагов
-   поднимает клиент на арендованном Xvfb; `--visible` требует
-   `1c.display.visible` из `.dsh/1c/contour.local.json`, иначе exit 2;
-   `$DISPLAY` источником не является; `--display N` — только аренда;
-   `--headless` принимается как совместимый флаг; Windows-ветка
-   (`DBMODE=embedded`) не меняется. — носители:
-   `scripts/start_1c_db.sh`, `tests/test_start_1c_db.py`,
-   `skills/1c-db-data/SKILL.md`, `skills/1c-test-contour/SKILL.md`,
-   `skills/1c-unica-worktree/SKILL.md`,
-   `skills/1c-project-layout/templates/e2e/test_contour_basics.py`,
-   `src/gates/anon.ts`, `scripts/install_1c_mcp_proxy.sh`,
-   `templates/contour.json`, `skills/1c-project-bootstrap/SKILL.md`.
-   Доказательство: юнит-тесты флагов; на видимом дисплее нет окна 1С
-   (`xdotool`/`wmctrl`); `--visible` без адреса — exit 2; embedded-ветка не
-   требует Xvfb.
-2. **Аренда номеров.** Вместо пула 97–99 — диапазон 90–189; номер
-   занимается flock-файлом в
-   `${DSH_1C_STATE_DIR:-~/.dsh/state/1c}/display-leases/` (не в
-   `ib-locks/`); свободен = нет аренды и нет живого X (сокет + соединение),
-   чужой живой — пропуск, не `rm`; владелец — pid Xvfb и корень дерева; fd
-   открыт перед спавном Xvfb и закрыт у стартера сразу после, WM и клиент
-   спавнятся с закрытым fd; `--stop` и смерть Xvfb освобождают аренду;
-   `--status` показывает номер и владельца. — носители:
-   `scripts/start_1c_db.sh`, `scripts/contour_paths.py`,
-   `scripts/db_status.py`, `tests/test_start_1c_db.py`,
-   `tests/test_db_status.py`, `tests/test_multistand.py`,
-   `templates/db-instances.example.yaml`, `skills/1c-db-data/SKILL.md`.
-   Доказательство: 12 одновременных аренд на фейковом Xvfb с наследованием
-   fd; тест вывода `--status`; два mono-стенда в разных воркспейсах —
-   разные номера; остановка одного не трогает второй.
-3. **Mono из аренды.** Стенд без инстансов не садится на `:97`, а берёт
-   номер; остановка одного не трогает другой. — носители:
-   `scripts/start_1c_db.sh`, процессные тесты.
-4. **Владение явным номером и видимый путь.** `display: N` / `--display N`:
-   свободен — занять; свой по аренде — переиспользовать; чужой или живой —
-   exit 2 без `rm` сокета; `--visible` аренду не берёт, адресует живой экран
-   владельца. — носители: `scripts/start_1c_db.sh`, тесты; регресс:
-   `display: 0` при живом X не удаляет `/tmp/.X11-unix/X0`; положительное
-   доказательство — окно на `--visible`-дисплее.
-5. **Профили e2e и `run_e2e`.** doctor FAIL `mcp.testpilot-desktop` для
-   профиля с `base` без `desktop: isolated`; `run_e2e` проверяет профиль до
-   pytest (нет ключа — exit 2); гейт `mcp` считает эффективный desktop
-   (аргумент > профиль > `default`) и отказывает при ≠ isolated; нечитаемый
-   или отсутствующий профиль при вызове через профиль — deny; doctor
-   проверяет живость `1c.display.visible`. — носители:
-   `scripts/doctor.py`, `tests/test_doctor.py`, `scripts/run_e2e.sh`,
-   `tests/test_run_e2e.py`, `skills/1c-project-bootstrap/SKILL.md`,
-   `src/gates/mcp.ts`, `tests/vectors/mcp.json`.
-   Доказательство: профиль без ключа → `run_e2e` exit 2; `tc_session` с
-   `desktop=default` и с явным аргументом → deny; нечитаемый профиль —
-   deny; врач ловит неверный адрес.
-6. **Возврат стенда после GUI-теста.** `solo_base` восстанавливает клиент с
-   `--headless`; пакет `1c-onec-db` — новый релиз, пин в
-   `scripts/install_testpilot.sh`; после GUI-модуля на видимом экране нет
-   окна 1С; явный флаг — страховка смешанного окна версий (новый плагин в
-   общем venv + старый стартер в проекте), этап 1 не блокируется. —
-   носители: PR в `1c-onec-db`, пин, живая проба; тест argv вызова.
-7. **Гейт видимого запуска.** Новый гейт `visible-launch`: прямой
-   `1cv8`/`1cv8c` (включая `.exe`, путь к платформе, обёртки
-   env/timeout/distrobox) вне стартера — deny, независимо от токена режима;
-   `v8-runner launch` не-designer — deny; `ibcmd` — allow;
-   `start_1c_db.sh … --visible` — allow; deny профиля — в п.5. — носители:
-   `src/contract.ts` (ReasonCode `visible-launch`), `src/gates/` (модуль
-   гейта), `src/index.ts`, `tests/parity/corpus.spec.ts`,
-   `tests/parity/classify.ts`, `tests/vectors/`, `docs/dsh-gates.md`,
-   `skills/1c-testpilot/SKILL.md` (attach → стартер); счётчики гейтов в
-   `README.md` и `docs/ops/continue.md`.
-   Доказательство: векторы `1cv8c ENTERPRISE`, `1cv8 /F` без токена,
-   `DEBUG`, `v8-runner launch` → deny; `--visible`, `ibcmd` → allow; гейт
-   зарегистрирован и корпус зелёный.
-8. **Канон после дефолта.** Тексты `1c-test-contour`, `1c-db-data`,
-   `1c-unica-worktree`, `anon.ts`, `test_contour_basics.py` называют новый
-   дефолт; `--headless` — принятый, не обязательный; старый пул 97–99 убран
-   из шаблона и скилла. — носители: перечисленные файлы;
-   `templates/db-instances.example.yaml`.
-   Доказательство: грепы ключевых фраз; `lint_skill_frontmatter`; живой
-   запуск по обновлённому канону.
-9. **Приёмка 8.** 8 одновременных стендов на одном ПК (8 разных баз — копии
-   или инстансы): у каждого свой номер; на видимом экране ни одного окна;
-   остановка одного не влияет на остальные; `--status` показывает 8 аренд. —
-   носители: протокол живой пробы в тикете.
+- **Г1 — Стартер невидим по умолчанию (Linux).** `start_1c_db.sh` без флагов
+  поднимает клиент на арендованном Xvfb; `--visible` требует
+  `1c.display.visible` из `.dsh/1c/contour.local.json`, иначе exit 2;
+  `$DISPLAY` источником не является; `--display N` — только аренда;
+  `--headless` принимается как совместимый флаг; Windows-ветка
+  (`DBMODE=embedded`) не меняется. — носители:
+  `scripts/start_1c_db.sh`, `tests/test_start_1c_db.py`,
+  `skills/1c-db-data/SKILL.md`, `skills/1c-test-contour/SKILL.md`,
+  `skills/1c-unica-worktree/SKILL.md`,
+  `skills/1c-project-layout/templates/e2e/test_contour_basics.py`,
+  `src/gates/anon.ts`, `scripts/install_1c_mcp_proxy.sh`,
+  `templates/contour.json`, `skills/1c-project-bootstrap/SKILL.md`.
+  Доказательство: юнит-тесты флагов; на видимом дисплее нет окна 1С
+  (`xdotool`/`wmctrl`); `--visible` без адреса — exit 2; embedded-ветка не
+  требует Xvfb.
+- **Г2 — Аренда номеров.** Вместо пула 97–99 — диапазон 90–189; номер
+  занимается flock-файлом в
+  `${DSH_1C_STATE_DIR:-~/.dsh/state/1c}/display-leases/` (не в
+  `ib-locks/`); свободен = нет аренды и нет живого X (сокет + соединение),
+  чужой живой — пропуск, не `rm`; владелец — pid Xvfb и корень дерева; fd
+  открыт перед спавном Xvfb и закрыт у стартера сразу после, WM и клиент
+  спавнятся с закрытым fd; `--stop` и смерть Xvfb освобождают аренду;
+  `--status` показывает номер и владельца. — носители:
+  `scripts/start_1c_db.sh`, `scripts/contour_paths.py`,
+  `scripts/db_status.py`, `tests/test_start_1c_db.py`,
+  `tests/test_db_status.py`, `tests/test_multistand.py`,
+  `templates/db-instances.example.yaml`, `skills/1c-db-data/SKILL.md`.
+  Доказательство: 12 одновременных аренд на фейковом Xvfb с наследованием
+  fd; тест вывода `--status`; два mono-стенда в разных воркспейсах —
+  разные номера; остановка одного не трогает второй.
+- **Г3 — Mono из аренды.** Стенд без инстансов не садится на `:97`, а берёт
+  номер; остановка одного не трогает другой. — носители:
+  `scripts/start_1c_db.sh`, процессные тесты.
+- **Г4 — Владение явным номером и видимый путь.** `display: N` / `--display N`:
+  свободен — занять; свой по аренде — переиспользовать; чужой или живой —
+  exit 2 без `rm` сокета; `--visible` аренду не берёт, адресует живой экран
+  владельца. — носители: `scripts/start_1c_db.sh`, тесты; регресс:
+  `display: 0` при живом X не удаляет `/tmp/.X11-unix/X0`; положительное
+  доказательство — окно на `--visible`-дисплее.
+- **Г5 — Профили e2e и `run_e2e`.** doctor FAIL `mcp.testpilot-desktop` для
+  профиля с `base` без `desktop: isolated`; `run_e2e` проверяет профиль до
+  pytest (нет ключа — exit 2); гейт `mcp` считает эффективный desktop
+  (аргумент > профиль > `default`) и отказывает при ≠ isolated; нечитаемый
+  или отсутствующий профиль при вызове через профиль — deny; doctor
+  проверяет живость `1c.display.visible`. — носители:
+  `scripts/doctor.py`, `tests/test_doctor.py`, `scripts/run_e2e.sh`,
+  `tests/test_run_e2e.py`, `skills/1c-project-bootstrap/SKILL.md`,
+  `src/gates/mcp.ts`, `tests/vectors/mcp.json`.
+  Доказательство: профиль без ключа → `run_e2e` exit 2; `tc_session` с
+  `desktop=default` и с явным аргументом → deny; нечитаемый профиль —
+  deny; врач ловит неверный адрес.
+- **Г6 — Возврат стенда после GUI-теста.** `solo_base` восстанавливает клиент с
+  `--headless`; пакет `1c-onec-db` — новый релиз, пин в
+  `scripts/install_testpilot.sh`; после GUI-модуля на видимом экране нет
+  окна 1С; явный флаг — страховка смешанного окна версий (новый плагин в
+  общем venv + старый стартер в проекте), этап 1 не блокируется. —
+  носители: PR в `1c-onec-db`, пин, живая проба; тест argv вызова.
+- **Г7 — Гейт видимого запуска.** Новый гейт `visible-launch`: прямой
+  `1cv8`/`1cv8c` (включая `.exe`, путь к платформе, обёртки
+  env/timeout/distrobox) вне стартера — deny, независимо от токена режима;
+  `v8-runner launch` не-designer — deny; `ibcmd` — allow;
+  `start_1c_db.sh … --visible` — allow; deny профиля — в п.5. — носители:
+  `src/contract.ts` (ReasonCode `visible-launch`), `src/gates/` (модуль
+  гейта), `src/index.ts`, `tests/parity/corpus.spec.ts`,
+  `tests/parity/classify.ts`, `tests/vectors/`, `docs/dsh-gates.md`,
+  `skills/1c-testpilot/SKILL.md` (attach → стартер); счётчики гейтов в
+  `README.md` и `docs/ops/continue.md`.
+  Доказательство: векторы `1cv8c ENTERPRISE`, `1cv8 /F` без токена,
+  `DEBUG`, `v8-runner launch` → deny; `--visible`, `ibcmd` → allow; гейт
+  зарегистрирован и корпус зелёный.
+- **Г8 — Канон после дефолта.** Тексты `1c-test-contour`, `1c-db-data`,
+  `1c-unica-worktree`, `anon.ts`, `test_contour_basics.py` называют новый
+  дефолт; `--headless` — принятый, не обязательный; старый пул 97–99 убран
+  из шаблона и скилла. — носители: перечисленные файлы;
+  `templates/db-instances.example.yaml`.
+  Доказательство: грепы ключевых фраз; `lint_skill_frontmatter`; живой
+  запуск по обновлённому канону.
+- **Г9 — Приёмка 8.** 8 одновременных стендов на одном ПК (8 разных баз — копии
+  или инстансы): у каждого свой номер; на видимом экране ни одного окна;
+  остановка одного не влияет на остальные; `--status` показывает 8 аренд. —
+  носители: протокол живой пробы в тикете.
 
 ### Этап 2 — обмен двумя базами
 
-10. **Рецепт и проверка.** Два инстанса одного проекта, два изолированных
-    клиента, действие в каждой базе, чтение журналов обеих; шаблон теста;
-    `run_e2e` адресует второй канал, `workflows/1c-e2e-run.dwf.ts` сканирует
-    оба канала и красит прогон при ошибке в любом. Демо «положили в А —
-    увидели в Б»; красный при ошибке в журнале любой базы. — носители:
-    `skills/1c-test-contour/SKILL.md`, шаблон в `tests/e2e` проекта,
-    `scripts/run_e2e.sh`, `scripts/e2e_sweep.py`,
-    `workflows/1c-e2e-run.dwf.ts`, демо-прогон.
-
-## Порядок
-
-- 1, 2 и 3 — один тикет или явные рёбра «2 → 1 → 3»: невидимый дефолт без
-  аренды оставляет mono на общем `:97`, критерий п.1 проверяется только
-  вместе с арендой.
-- 4 — после 2; 5 — после 1; 7 — после 1 и 5; 6 — независимо; 8 — вместе с 1;
-  9 — после 1–7; 10 — после 1.
+- **Г10 — Рецепт и проверка.** Два инстанса одного проекта, два изолированных
+  клиента, действие в каждой базе, чтение журналов обеих; шаблон теста;
+  `run_e2e` адресует второй канал, `workflows/1c-e2e-run.dwf.ts` сканирует
+  оба канала и красит прогон при ошибке в любом. Демо «положили в А —
+  увидели в Б»; красный при ошибке в журнале любой базы. — носители:
+  `skills/1c-test-contour/SKILL.md`, шаблон в `tests/e2e` проекта,
+  `scripts/run_e2e.sh`, `scripts/e2e_sweep.py`,
+  `workflows/1c-e2e-run.dwf.ts`, демо-прогон.
 
 ## Рамки
 
@@ -168,6 +151,13 @@ links:
   прогона.
 
 ## Контекст
+
+### Повод
+
+Повод — сессии открывают 1С на видимом экране владельца вне ритуала первой
+базы; стенд без второй базы жёстко садится на `:97`; пул номеров — три;
+финальная приёмка — 8 одновременных стендов на одном ПК, 12 клиентов железо
+не тянет.
 
 - Стартер: `HEADLESS=0` по умолчанию (`scripts/start_1c_db.sh:129`),
   `--headless` — опция (`:165`), видимая ветка `DISPLAY=${DISPLAY:-:0}`
@@ -216,9 +206,9 @@ links:
 
 | # | Решение | Источник |
 |---|---|---|
-| 1 | Невидимый экран — дефолт стартера на Linux (`DBMODE=proxy`); видимый — только `--visible`; адрес — только `1c.display.visible` из `.dsh/1c/contour.local.json`; `$DISPLAY` и `--display` для видимого не используются | оператор 04.12 + правки G4/G17/G19 |
+| 1 | Невидимый экран — дефолт стартера на Linux (`DBMODE=proxy`); видимый — только `--visible`; адрес — только `1c.display.visible` из `.dsh/1c/contour.local.json`; `$DISPLAY` и `--display` для видимого не используются | оператор + правки G4/G17/G19 |
 | 2 | Пул — аренда номеров, ёмкость не меньше 12; диапазон 90–189; свободен = нет аренды и нет живого X; владелец — pid Xvfb + корень дерева; каталог `display-leases/` | оператор «не менее 12» + правки G6/G7/G12/G20 |
-| 3 | Финальная приёмка — 8 одновременных стендов на одном ПК; 12 номеров — запас, 12 клиентов одновременно не запускаем | оператор, 04.12: «финальный тест — 8 машин, 12 не потянет ПК» |
+| 3 | Финальная приёмка — 8 одновременных стендов на одном ПК; 12 номеров — запас, 12 клиентов одновременно не запускаем | оператор: «финальный тест — 8 машин, 12 не потянет ПК» |
 | 4 | Mono-стенд берёт номер из той же аренды, не жёсткий `:97` | следствие решений 1–2 |
 | 5 | Явный номер (`display: N` / `--display N`) — только аренда: свободный или свой; чужой живой — отказ без `rm`; `--visible` аренду не берёт и адресует живой экран владельца | правки G4/G5 |
 | 6 | Профиль с `base` без `desktop: isolated` — отказ запуска; эффективный desktop = аргумент > профиль > `default`, не isolated — deny; нечитаемый профиль — deny; `run_e2e` проверяет профиль до pytest; deny профиля — только гейт `mcp` | правки G1/G13/G14 |
