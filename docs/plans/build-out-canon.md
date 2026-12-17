@@ -38,26 +38,6 @@ doctor-WARN), чтобы агенты больше не изобретали к�
    PreToolUse видит только строку команды, парсинг путей хрупкий.
 5. Уборка свалки `build/out` project-bp — в объём юнита.
 
-## Контекст (факты, проверены 07.11)
-
-- Сессия sess_c902e02d-d925 (тикет 50-1 project-bp): оба пилотных `.cfe`
-  сложены в `build/out/pilot-50/` — каталог по имени тикета, при живом
-  прецеденте `build/out/cfe/<Имя>_<ГГГГ-ММ-ДД>.cfe` в том же проекте
-  (файлы 2026-09-25/29) и в «Фактах поставки» mozen-тикета
-  (`build/out/cfe/СофтСайд_ИнтеграцияСБанками_2026-09-29.cfe`).
-- Канон-дыра: `1c-project-layout` закрепляет только `src/{cf,cfe,epf,erf}`
-  (обязательный минимум: scaffold check exit 1, doctor FAIL) и `build/ib`
-  (канон тест-контура); `build/out` не регулируется нигде — ни в скиллах,
-  ни в доке layout, ни в scaffold/doctor. Весь `build/` gitignored.
-- Свалка `build/out` project-bp (снимок 07.11): 17 `va*.log`, 8 `yax*.log`,
-  каталоги `va-data`, `verification`, `screenshots`, `allure`, `cucumber`,
-  `yaxunit`, `06-1-acceptance`, `pilot-50`, `junit`, файл `probe_t30.py`,
-  `yaxunit-run-2026-09-20.log` — вперемешку с товарными `.cfe` в `cfe/`.
-  (`va-shot.png`, `va-shot2.png`, `va-params.launch.json` лежат в корне
-  `build/`, не в `out` — вне скоупа уборки.)
-- Вывод прогонов project-bp пишется мимо правила: `tools/VAParams.template.json`
-  целит `junit`, `screenshots`, `allure`, `cucumber` в корень `build/out/*`.
-
 ## Правило (канон контура)
 
 ```
@@ -97,7 +77,7 @@ reports: отчёты предыдущего прогона той же сцен
 | `skills/1c-ibcmd-delivery/SKILL.md` | Раздел «Сборка `.cfe` из базы — `config save`» называет цель `build/out/cfe/` |
 | `skills/1c-test-contour/SKILL.md` | Артефакты прогонов va/yax → `build/out/reports/`; junit и скриншоты e2e-контура остаются в `test-results/` (контракт workflow) |
 
-## Тикеты
+## Критерии готовности
 
 ### Т1 — канон в контуре (1c-zcode)
 
@@ -140,7 +120,11 @@ reports: отчёты предыдущего прогона той же сцен
 `.cfe` перезаписаны при том же имени); признак незавершённости — хеши
 меняются между инвентаризацией и переносом, тогда стоп.
 
-## Ограничения (точки остановки)
+## Рамки
+
+- Только канон `build/out` в контуре (перечисленные «Посадочные места») и уборка свалки `build/out` project-bp; юника-скиллы не правятся.
+
+## Ограничения
 
 - `build/ib` и сервисные каталоги стенда (`log`, `logs`, `ibsrv-data`,
   `temp`, `hash-storages`, `tools`) не трогаются.
@@ -152,3 +136,25 @@ reports: отчёты предыдущего прогона той же сцен
   `va-params.launch.json` в корне) — в отчёт уборки, решение оператора.
 - vendor-скиллы юники (epf/erf-вывод) не правятся: правило живёт в наших
   скиллах, юника следует канону контура через agents-section.
+
+## Контекст
+
+- Сессия sess_c902e02d-d925 (тикет 50-1 project-bp): оба пилотных `.cfe`
+  сложены в `build/out/pilot-50/` — каталог по имени тикета, при живом
+  прецеденте `build/out/cfe/<Имя>_<ГГГГ-ММ-ДД>.cfe` в том же проекте
+  (файлы от 25.09 и 29.09) и в «Фактах поставки» mozen-тикета
+  (`build/out/cfe/СофтСайд_ИнтеграцияСБанками_<дата>.cfe`; в имени дата 29.09.2026).
+- Канон-дыра: `1c-project-layout` закрепляет только `src/{cf,cfe,epf,erf}`
+  (обязательный минимум: scaffold check exit 1, doctor FAIL) и `build/ib`
+  (канон тест-контура); `build/out` не регулируется нигде — ни в скиллах,
+  ни в доке layout, ни в scaffold/doctor. Весь `build/` gitignored.
+- Свалка `build/out` project-bp (снимок 07.11): 17 `va*.log`, 8 `yax*.log`,
+  каталоги `va-data`, `verification`, `screenshots`, `allure`, `cucumber`,
+  `yaxunit`, `06-1-acceptance`, `pilot-50`, `junit`, файл `probe_t30.py`,
+  лог yaxunit с датой 20.09.2026 — вперемешку с товарными `.cfe` в `cfe/`.
+  (`va-shot.png`, `va-shot2.png`, `va-params.launch.json` лежат в корне
+  `build/`, не в `out` — вне скоупа уборки.)
+- Вывод прогонов project-bp пишется мимо правила: `tools/VAParams.template.json`
+  целит `junit`, `screenshots`, `allure`, `cucumber` в корень `build/out/*`.
+
+## Решения
