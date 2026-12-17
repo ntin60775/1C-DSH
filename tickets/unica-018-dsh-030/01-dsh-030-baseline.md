@@ -30,3 +30,25 @@
 
 Правка `docs/UNICA.md` о минимуме DSH и каталоге Unica (T2), установка
 testpilot и скилл (T3), доставка helper (T3), живой смоук (T4).
+
+## Отчёт прохода
+
+Сделано: контур собран и проверен на DSH `0.3.0-rc.2` — devDependencies
+`@deepseek-ai/cordis 4.2.0` и `dsh-agent|dsh-session|dsh-tools|dsh-working-directory`
+`0.3.0-rc.2`, объявлен `engines.dsh: ^0.3.0-rc.2`, `pnpm-lock.yaml` обновлён;
+`README.md` и `docs/dsh-install.md` требуют DSH `0.3.0-rc.2+`.
+Доказательства — в `01-evidence/` (`package-diff.txt`, `build.log`,
+`dsh-requirement.txt`).
+
+Проверки: `pnpm install` exit 0; `pnpm typecheck` exit 0; `pnpm test`
+exit 0 (25 файлов, 538 тестов); `pnpm build` exit 0 (`lib/`, 56 файлов);
+`python3 tests/test_unica_versions.py`, линт скиллов, KB `lint --strict`
+и проверка `.forbidden-names.txt` — чисто. Механические гейты паков:
+паков нет (`.agents/packs` отсутствует), гейтов ноль.
+
+Панель: reviewer-spec → cash-plan-high, high; reviewer-tests → cash-plan-high, high; reviewer-code → cash-plan-high, high; reviewer-kb → cash-plan-high, high.
+Находки: P1/P2 нет. P3: `docs/dsh-install.md:24` — причина минимума не названа
+(исправлено в `da33933`); три P3 о устаревшем хэше вершины в `01-evidence/*`
+(исправлено: названы коммиты изменений тикета). Доработок воркера: 0.
+
+sync: origin настроен, push целевой ветки — после merge.
