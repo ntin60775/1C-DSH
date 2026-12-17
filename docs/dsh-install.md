@@ -21,7 +21,7 @@ links:
 
 | Что | Версия / место |
 |---|---|
-| DSH | 0.2.2-rc.2+ — нужен фикс `mcp-client` (ntin60775/deepseek-harness#1): без него MCP-инструменты отдают пустой результат |
+| DSH | 0.3.0-rc.2+ — минимальный хост контура |
 | Node.js + pnpm | сборка плагина TS → `lib/` |
 | python3 | stdlib, без зависимостей: doctor, стартеры, замки |
 | Unica | бандл `@ingvarconsulting/unica` в профиль DSH, версии — `unica.yaml` контура — [UNICA.md](UNICA.md) |

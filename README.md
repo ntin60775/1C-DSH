@@ -14,8 +14,7 @@
 
 Подробная процедура — [docs/dsh-install.md](docs/dsh-install.md). Коротко:
 
-1. **Требования.** DSH 0.2.2-rc.2+ (фикс `mcp-client`,
-   ntin60775/deepseek-harness#1), Node.js и pnpm, python3 (stdlib),
+1. **Требования.** DSH 0.3.0-rc.2+, Node.js и pnpm, python3 (stdlib),
    Unica — бандлом upstream-плагина в профиль DSH (версии —
    `unica.yaml`, [docs/UNICA.md](docs/UNICA.md)).
 2. **Сборка.** `pnpm install && pnpm build` — TypeScript собирается в
