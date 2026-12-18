@@ -1,0 +1,89 @@
+# T6 K6.1 — юнит-тесты локали демона Unica
+SUT: unica-018-dsh-030-t6 @ f6ba775; база 645868f; 2026-12-18
+
+$ pnpm test tests/unit/unica-daemon.spec.ts
+$ vitest run tests/unit/unica-daemon.spec.ts
+
+ RUN  v3.2.7 /home/prog7/home/dev/personal/1C-DSH/.agents/worktrees/unica-018-dsh-030-t6
+
+ ✓ tests/unit/unica-daemon.spec.ts (33 tests) 17ms
+
+ Test Files  1 passed (1)
+      Tests  33 passed (33)
+   Start at  13:22:18
+   Duration  697ms (transform 388ms, setup 0ms, collect 433ms, tests 17ms, environment 0ms, prepare 89ms)
+
+
+$ pnpm test
+$ vitest run
+
+ RUN  v3.2.7 /home/prog7/home/dev/personal/1C-DSH/.agents/worktrees/unica-018-dsh-030-t6
+
+ ✓ tests/unit/no-legacy.spec.ts (2 tests) 39ms
+ ✓ tests/unit/delivery-mount.spec.ts (15 tests) 30ms
+ ✓ tests/unit/delivery-corpus.spec.ts (8 tests) 30ms
+ ✓ tests/unit/delivery.spec.ts (45 tests) 51ms
+ ✓ tests/unit/layout-t6.spec.ts (24 tests) 44ms
+ ✓ tests/parity/unica-source.spec.ts (63 tests) 54ms
+ ✓ tests/unit/gates-t4.spec.ts (25 tests) 201ms
+ ✓ tests/unit/plugin.spec.ts (14 tests) 117ms
+ ✓ tests/unit/gate.spec.ts (17 tests) 28ms
+ ✓ tests/unit/gates-t3.spec.ts (53 tests) 299ms
+ ✓ tests/unit/bash-writes.spec.ts (53 tests) 33ms
+ ✓ tests/unit/gates-t5.spec.ts (16 tests) 26ms
+ ✓ tests/unit/lock.spec.ts (13 tests) 17ms
+ ✓ tests/parity/no-designer.spec.ts (22 tests) 28ms
+ ✓ tests/unit/unica-daemon.spec.ts (33 tests) 28ms
+ ✓ tests/unit/tree.spec.ts (5 tests) 10ms
+ ✓ tests/unit/paths.spec.ts (13 tests) 16ms
+ ✓ tests/unit/no-agents-packs.spec.ts (1 test) 18ms
+ ✓ tests/parity/corpus.spec.ts (4 tests) 15ms
+ ✓ tests/unit/no-designer.spec.ts (5 tests) 7ms
+ ✓ tests/unit/unica-name.spec.ts (5 tests) 10ms
+ ✓ tests/parity/gates.spec.ts (74 tests) 590ms
+ ✓ tests/unit/bsl-style-split.spec.ts (5 tests) 7ms
+ ✓ tests/unit/visible-launch.spec.ts (18 tests) 6ms
+ ✓ tests/unit/outcomes.spec.ts (3 tests) 4ms
+ ✓ tests/parity/rest-gates.spec.ts (37 tests) 3254ms
+   ✓ kd-session-start/kd-no-station > станции нет на машине — молчим  1002ms
+   ✓ kd-session-start/kd-no-url > 1c-kd не разведён — будить нечего  1002ms
+   ✓ kd-session-start/kd-no-script > стартовый скрипт недоступен — молчим  1006ms
+
+ Test Files  26 passed (26)
+      Tests  573 passed (573)
+   Start at  13:30:37
+   Duration  3.85s (transform 1.19s, setup 0ms, collect 3.34s, tests 4.96s, environment 6ms, prepare 2.25s)
+
+
+# Краснота на базе 645868f: новый тест, положенный в базовый tests/unit, падает до появления src/unica-daemon.ts
+$ cp <T6>/tests/unit/unica-daemon.spec.ts tests/unit/ && pnpm test tests/unit/unica-daemon.spec.ts
+$ vitest run tests/unit/unica-daemon.spec.ts
+
+ RUN  v3.2.7 /home/prog7/home/dev/personal/1C-DSH
+
+ ✓ .agents/worktrees/unica-018-dsh-030-t6/tests/unit/unica-daemon.spec.ts (33 tests) 18ms
+
+⎯⎯⎯⎯⎯⎯ Failed Suites 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/unica-daemon.spec.ts [ tests/unit/unica-daemon.spec.ts ]
+Error: Cannot find module '../../src/unica-daemon.js' imported from '/home/prog7/home/dev/personal/1C-DSH/tests/unit/unica-daemon.spec.ts'
+ ❯ tests/unit/unica-daemon.spec.ts:19:1
+     17| 
+     18| import type { DaemonProbe, ProcessSnapshot } from '../../src/unica-dae…
+     19| import {
+       | ^
+     20|   createUnicaDaemonKeeper,
+     21|   daemonEnv,
+
+Caused by: Error: Failed to load url ../../src/unica-daemon.js (resolved id: ../../src/unica-daemon.js) in /home/prog7/home/dev/personal/1C-DSH/tests/unit/unica-daemon.spec.ts. Does the file exist?
+ ❯ loadAndTransform node_modules/.pnpm/vite@7.3.7_@types+node@24.19.2/node_modules/vite/dist/node/chunks/config.js:22907:33
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed | 1 passed (2)
+      Tests  33 passed (33)
+   Start at  13:22:19
+   Duration  572ms (transform 258ms, setup 0ms, collect 260ms, tests 18ms, environment 0ms, prepare 118ms)
+
+[ELIFECYCLE] Test failed. See above for more details.

@@ -3,10 +3,10 @@ node_type: reference
 title: Unica: установка, версии, скиллы и MCP
 service: _platform
 status: active
-updated: 2026-12-17
+updated: 2026-12-18
 links:
   relates_to: [dsh-install.md, dsh-gates.md]
-  implemented_by: [../unica.yaml, ../scripts/unica_bundle.py, ../scripts/unica_ping.py]
+  implemented_by: [../unica.yaml, ../scripts/unica_bundle.py, ../scripts/unica_ping.py, ../src/unica-daemon.ts]
 ---
 
 # Unica: установка, версии, скиллы и MCP
@@ -108,6 +108,45 @@ doctor называет кодом `mcp.unica-version`. Обновление —
 - Плагин требует DSH `0.3.0-rc.2+`. Бандл пинит
   `@deepseek-ai/dsh-mcp-client` под конкретный хост — апгрейд DSH отдельная
   задача.
+
+## Демон Unica и UTF-8 локаль
+
+Плагин Unica отдаёт своему MCP-процессу окружение без `LANG`/`LC_ALL`:
+демон Unica и запускаемые им `v8-runner`/`ibcmd` наследуют его, и с
+кириллическим пользователем базы `ibcmd` не проходит аутентификацию
+(`Authentication in the infobase is required`, `Invalid seek`) — операция
+`unica.run fetch` отвечает `provider_unavailable`. Это дефект плагина
+Unica; контур его обходит, не правя ни плагин, ни его пакеты.
+
+На Linux перед вызовом инструмента Unica (`mcp__unica__*`,
+`mcp__plugin_unica_unica__*`) и на старте сессии (`agent/created`) контур
+проверяет общий демон Unica:
+
+- находит живой MCP-процесс Unica — прямой ребёнок процесса хоста с
+  бинарём Unica в cmdline и `UNICA_RUNTIME_MANIFEST` в окружении;
+- берёт бинарь из его cmdline, `core-identity` — вызовом
+  `<бинарь> --print-core-identity` с окружением этого же MCP-процесса,
+  корень состояния — из `UNICA_PROVIDER_STATE_DIR`;
+- ищет демоны Unica с тем же `--state-root` и `--core-identity`;
+- демон с UTF-8 локалью не трогает; без неё — останавливает (`SIGTERM`,
+  при необходимости `SIGKILL`) и запускает заново с теми же
+  `--state-root`, `--core-identity`, `--idle-grace-ms`; отсутствующий
+  демон запускает с `--daemon --state-root … --core-identity …`
+  (`--idle-grace-ms` — из демона того же state-root, если он есть, иначе
+  дефолт Unica);
+- новому демону передаёт окружение MCP-процесса (`UNICA_*` и остальные
+  переменные сохраняются) и UTF-8 локаль: `LANG` хоста, если он UTF-8,
+  иначе `C.UTF-8`; уже заданная UTF-8 локаль не перетирается.
+
+Эффективная локаль — непустой `LC_ALL`, иначе непустой `LC_CTYPE`, иначе
+`LANG`. Запуск detached (`stdio: ignore`, `unref`), готовность
+подтверждается появлением процесса за ограниченное время; проверка идёт
+перед каждым вызовом, но демон с UTF-8 локалью не получает сигналов и не
+перезапускается. На других платформах проверка — no-op. Если MCP-процесс,
+рантайм, манифест, `core-identity` или демон недоступны, контур не падает:
+предупреждение в лог хоста с причиной
+(`dsh-1c-contour: демон Unica с UTF-8 локалью не обеспечен…`), вызов
+инструмента идёт как обычно.
 
 ## Поверхность Unica
 

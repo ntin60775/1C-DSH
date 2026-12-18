@@ -8,11 +8,12 @@
  * сессии: скиллы, команды и MCP монтируются в область агента, когда каталог
  * сессии резолвится в проект 1С. Отдельного пресета контура нет.
  *
- * - `agent/created` — состояние агента, уборка состояния, контекст старта и
- *   пробуждение станции kd (побочные эффекты, не чистые гейты; субагентам
- *   стартовые действия не нужны);
+ * - `agent/created` — состояние агента, уборка состояния, контекст старта,
+ *   пробуждение станции kd и локаль демона Unica (побочные эффекты, не
+ *   чистые гейты; субагентам стартовые действия не нужны);
  * - `tools/pre-execute` — решения до вызова: правка исходников, изменяющие
- *   вызовы тест-контура, требование сверки с документацией;
+ *   вызовы тест-контура, требование сверки с документацией; перед вызовом
+ *   Unica — локаль её общего демона;
  * - `tools/post-execute` — решения после вызова: флаг сверки, стиль BSL,
  *   контракт носителя, освобождение замка инфобазы;
  * - `tools/result` — наблюдаемый финальный исход, вход гейта повторов.
@@ -28,6 +29,7 @@ import type { PostToolDecision, PreToolDecision, ToolExecution, ToolExecutionRes
 import type {} from '@deepseek-ai/dsh-working-directory'
 
 import type { ExecutedCall, GateCall, GateState, PostDecision, PreDecision } from './contract.js'
+import { unicaServerName } from './contour.js'
 import { applyDelivery } from './delivery/index.js'
 import { evaluatePre as evaluateAnonPre } from './gates/anon.js'
 import { evaluatePost as evaluateModulePost } from './gates/bsl-module.js'
@@ -47,6 +49,8 @@ import { resolveProject } from './paths.js'
 import { observeResult, sessionStateOf } from './session.js'
 import { createGateState, defaultStateDir } from './state.js'
 import { createStyleChecker } from './style-checker.js'
+import type { UnicaDaemonKeeper } from './unica-daemon.js'
+import { createUnicaDaemonKeeper, isUnicaTool } from './unica-daemon.js'
 
 /** Имя плагина в профиле. */
 export const name = 'dsh-1c-contour'
@@ -96,12 +100,21 @@ function failedResult(result: Readonly<ToolExecutionResult>): boolean {
   return KILLED_BY_SIGNAL_RE.test(text)
 }
 
+/** Шов тестов: готовый сторож демона Unica вместо штатного. */
+export interface ApplyOptions {
+  readonly unicaDaemon?: UnicaDaemonKeeper
+}
+
 /**
  * Подключить гейты контура к хосту.
  * @param ctx - контекст плагина.
+ * @param options - шов тестов: готовый сторож демона Unica.
  */
-export function apply(ctx: Context): void {
+export function apply(ctx: Context, options: ApplyOptions = {}): void {
   const styleChecker = createStyleChecker()
+  const unicaDaemon = options.unicaDaemon ?? createUnicaDaemonKeeper({
+    warn: (message) => ctx.logger.warn(message),
+  })
 
   const directoryOf = (agent: Agent | undefined): string =>
     agent === undefined ? process.cwd() : ctx.workingDirectory.get(agent.session)
@@ -151,6 +164,11 @@ export function apply(ctx: Context): void {
     } catch (error: unknown) {
       ctx.logger.warn(`dsh-1c-contour: станция 1c-kd не поднята: ${String(error)}`)
     }
+    try {
+      await unicaDaemon.ensure()
+    } catch (error: unknown) {
+      ctx.logger.warn(`dsh-1c-contour: демон Unica не проверен: ${String(error)}`)
+    }
   })
 
   ctx.on('tools/pre-execute', async (exec, next): Promise<PreToolDecision> => {
@@ -172,6 +190,13 @@ export function apply(ctx: Context): void {
         return { kind: 'deny', reason: decision.reason, info: { name: 'ContourDeniedError', code: DENIED_CODE } }
       }
       if (decision.kind === 'ask') return { kind: 'ask', reason: decision.reason }
+    }
+    if (isUnicaTool(exec.name, unicaServerName(project))) {
+      try {
+        await unicaDaemon.ensure()
+      } catch (error: unknown) {
+        ctx.logger.warn(`dsh-1c-contour: демон Unica не проверен: ${String(error)}`)
+      }
     }
     return next()
   })
