@@ -3,7 +3,7 @@ node_type: reference
 title: Гейты контура 1С на DSH
 service: _platform
 status: active
-updated: 2026-12-08
+updated: 2026-12-18
 links:
   relates_to: [dsh-install.md, plans/dsh-contour.md]
   implemented_by: [../src/contract.ts, ../src/index.ts, ../src/gates/, ../tests/parity/corpus.spec.ts]
@@ -22,7 +22,7 @@ links:
 
 | Событие DSH | Режим | Что делает контур |
 |---|---|---|
-| `agent/created` | serial, до первого хода | стартовые гейты: уборка состояния, контекст сессии, станция КД; субагенты стартовые действия пропускают |
+| `agent/created` | serial, до первого хода | стартовые гейты: уборка состояния, контекст сессии, станция КД, локаль демона Unica; субагенты стартовые действия пропускают |
 | `tools/pre-execute` | waterfall | решения до вызова: `allow`, `deny{reason}`, `ask{reason}`; первый deny/ask останавливает цепочку |
 | `tools/post-execute` | waterfall | решения после вызова: `accept`, `block{feedback, additionalContexts}`; блоки собираются в один feedback, заметки — в additionalContexts |
 | `tools/result` | emit | наблюдение финального исхода включая ошибку: вход счётчика повторов |
@@ -48,6 +48,7 @@ MCP-имена нормализованы под контракт function-name
 | `session_clean` | — | created | выметание просроченных замков инфобаз и файлов состояния старше 7 дней |
 | `session_context` | — | created | контекст старта: проект, раскладка, ворктри — сообщением в сессию |
 | `kd_session_start` | — | created | станция `1c-kd`: станции нет — подъём; станция есть — pid не меняется |
+| `unica_daemon_locale` | — | created + pre (`mcp__unica__*`) | общий демон Unica с UTF-8 локалью: отсутствующий запускается, без UTF-8 локали перезапускается; MCP-процесс/рантайм/манифест/демон недоступны — предупреждение, вызов идёт как обычно (`src/unica-daemon.ts`) |
 
 Колонка «Правило в журнале» — значение поля `rule` в
 `logs/rule-audit.jsonl` (`RULE` в модуле гейта). Имя модуля и имя правила
