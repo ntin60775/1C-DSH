@@ -1,0 +1,370 @@
+# К4.2 — живой смоук Unica 0.18.0
+
+Среда: сессия проекта `/home/prog7/home/dev/work/erp-demo`, MCP `unica` из профиля
+`web` (бандл `@ingvarconsulting/unica` 0.18.0, `dsh-mcp-client 0.2.2-rc.5`).
+Все вызовы MCP — через инструменты `mcp__unica__unica_*` этой сессии.
+
+## 1. `unica_ping.py`
+
+```sh
+cd /home/prog7/home/dev/work/erp-demo
+python3 /home/prog7/home/dev/personal/1C-DSH/.agents/worktrees/unica-018-dsh-030-t4/scripts/unica_ping.py --profile=web --timeout=300
+```
+
+Вывод и код:
+
+```text
+unica 0.18.0 жив: 12 глаголов
+EXIT=0
+```
+
+Повтор с `--json`:
+
+```json
+{"code": 0, "message": "unica 0.18.0 жив: 12 глаголов", "version": "0.18.0",
+ "verbs": ["apply", "check", "dependencies.install", "diff", "docs", "resolve",
+           "run", "search", "task.cancel", "task.get", "task.result", "view"]}
+```
+
+Ожидание: exit 0, версия из `unica.yaml` (`0.18.0`), 12 инструментов; exit 2 на
+первом вызове при докачке рантаймов — повтор. Факт: первый вызов сразу exit 0,
+12 глаголов, exit 2 не возникал.
+
+Повтор 2026-12-18 после рестарта хоста (10:00) и сборки контура: тот же вывод
+`unica 0.18.0 жив: 12 глаголов`, `code: 0`, exit 0.
+
+## 2. `unica.view` и `fetch`/`fetch.accept`/`fetch.drop`
+
+### `unica.view`
+
+`unica.view {}` вернул workspace:
+
+```text
+workspaceRoot: /home/prog7/home/dev/work/erp-demo
+sourceSets: main (src/cf), ОбменСБитриксУправлениеСайтомERP,
+  ВнешниеПечатныеФормы, Тесты, ПечатнаяФормаЗаказКлиента
+effectiveSourceSet: main
+dependencies: vanessa missing, yaxunit missing
+```
+
+`unica.view {at: "main:Configuration"}` вернул узел конфигурации
+(`1С:ERP Управление предприятием 2`, version `2.5.27.81`, 22314 объектов,
+`support.editable: false`, `configurationReadOnly`); `unica.view` проходит.
+
+### `fetch`
+
+Словарь `unica.run {}` содержит операции `fetch` / `fetch.accept` / `fetch.drop`
+с `support.state: "supported"` (адаптер `v8-runner/0.19.14`), `dryRunRequired: true`.
+
+Вызов:
+
+```json
+unica.run {op: "fetch", args: {}, dryRun: false}
+```
+
+Ответ — async task `0a944028-689b-477c-86ff-d4f5ce61b029`; `unica.task.result`:
+
+```json
+{"ok": false, "at": "fetch",
+ "summary": "snapshot operations require the compatible bundled v8-runner",
+ "diagnostics": [{"code": "unsupported_operation", "outcome": "goElsewhere"}]}
+```
+
+Причина на тот момент: в `$DSH_HOME/unica/runtimes/v8-runner/` был только
+`0.19.2--f1d601...`, а манифест бандла требует `0.19.14--80099c...`. После вызова
+`unica.dependencies.install` (п. 3) в кэше появился
+`v8-runner/0.19.14--80099cb84fee21860500c2c1917ff823a50b4b25c90a1601baca5204a40145c4`
+(mtime `2026-12-17 18:36:46`, `.ready.json` совпадает с манифестом).
+
+Повтор `fetch` после остановки клиента `1c-db` (освобождена файловая база) — new task
+`680603eb-0266-4b99-aa30-f4259a05b3fb`; `unica.task.result`:
+
+```json
+{"ok": false, "at": "fetch",
+ "summary": "dump failed for source-set 'main' with exit code 255; stdout: Authentication in the infobase is required to perform the operation\nPassword <redacted>; stderr: Invalid seek",
+ "diagnostics": [{"code": "provider_unavailable", "outcome": "needsHuman"}]}
+```
+
+Ранее, при работающем клиенте `1c-db`, была та же ошибка
+(`task ff04ed0b-c13a-473a-9a19-e9bdf29a8b30`, `provider_unavailable`,
+`Authentication in the infobase is required to perform the operation`, `Invalid seek`).
+
+### Повтор 2026-12-18 после рестарта хоста и сборки контура
+
+В кэше уже был `v8-runner 0.19.14` (`0.19.14--80099cb84fee...`). Вызов
+`unica.run {op: "fetch", args: {}, dryRun: false}` 2026-12-18 дважды дал ту же
+ошибку:
+
+- task `a8902164-118b-49aa-a167-e95c0f58f56b` (10:09) → `ok: false`,
+  `summary: "dump failed for source-set 'main' with exit code 255; stdout:
+  Authentication in the infobase is required to perform the operation\nPassword
+  <redacted>; stderr: Invalid seek"`, `diagnostics[0].code: "provider_unavailable"`,
+  `outcome: "needsHuman"`;
+- task `787a3337-0ad7-4d66-aede-9f8e79962fe9` (10:17–10:20) → точно такой же
+  результат (`terminalEpochMs 1797582007028`).
+
+### Диагноз причины `fetch` (18.12)
+
+1. `v8project.local.yaml` содержит для `infobases.origin`:
+   `connection: 'File=build/ib'`, `user: АгентРазраб`, поле `password` задано
+   (значение в протокол не вывожу). Файл прочитан `v8-runner`.
+2. `v8-runner` читает именно этот local-слой и передаёт реквизиты в `ibcmd`.
+   Подтверждение — лог действий `build/logs/mcp/actions.log` от ручного
+   воспроизведения с `--log-level debug` (2026-12-18 08:14–08:16 UTC):
+
+   ```text
+   DEBUG running process command="/opt/1cv8/x86_64/8.3.27.1859/ibcmd infobase --data /home/prog7/home/dev/work/erp-demo/build/ibcmd-data --db-path /home/prog7/home/dev/work/erp-demo/build/ib config export --user *** --password *** --force /tmp/t4-runner-stage-nw8tajvq"
+   DEBUG process finished ... exit_code=0 stdout_bytes=143 stderr_bytes=0
+   ```
+
+   Ручной запуск `v8-runner --config v8project.yaml --infobase origin --log-level debug
+   --json-message pull main --force --publication-stdio /tmp/t4-runner-stage-nw8tajvq
+   --snapshot-only --snapshot-platform-from-sources --prepare-merge-baseline` с
+   ответами протокола `selected → continue`, `ready → rejected` (как делает Unica
+   для `fetch`) выбрал провайдера `ibcmd` (`/opt/1cv8/x86_64/8.3.27.1859/ibcmd`),
+   выполнил выгрузку (`duration_ms: 146432`, stage 8.9 ГБ, `ibcmd exit_code=0`,
+   `config generation-id` также `exit_code=0`); `exit 2` только из-за намеренного
+   `ready → rejected` в моём протокольном скрипте. Ручной stage удалён
+   (`rm -rf /tmp/t4-runner-stage-nw8tajvq`). То есть в окружении с нормальной
+   локалью `v8-runner` и `ibcmd` работают и credentials передаются.
+3. `v8-runner infobase check` (read-only) → `ok: true`,
+   `platform_version: "8.3.27.1859"`, exit 0. `status --deep` на живой базе с
+   клиентом `1c-db` завис (>120 с, отменён), как отдельный тест не использован.
+4. Воспроизведение `ibcmd` с разным окружением (команда
+   `ibcmd infobase --data .../build/ibcmd-data --db-path .../build/ib config
+   generation-id --user <user> --password <password>`, значения маскированы):
+
+   ```text
+   no LANG (как у демона Unica) rc=255
+     stdout: Authentication in the infobase is required to perform the operation
+             Password for <нечитаемые байты кириллицы>:
+     stderr: Invalid seek
+   LANG=ru_RU.UTF-8        rc=0  stdout: 294d04421ebbc84a92d9f2a4eb40a2bc00000000
+   LANG=C.UTF-8            rc=0  stdout: 294d04421ebbc84a92d9f2a4eb40a2bc00000000
+   LC_ALL=ru_RU.UTF-8      rc=0  stdout: 294d04421ebbc84a92d9f2a4eb40a2bc00000000
+   ```
+
+5. Причина: MCP-процесс Unica (pid 1052545, окружение только
+   `HOME`, `LOGNAME`, `PATH`, `SHELL`, `USER` + `UNICA_*`, без `LANG`/`LC_ALL`) и
+   демон Unica (pid 752939) не имеют UTF-8 локали; `v8-runner` и запускаемый им
+   `ibcmd` наследуют это окружение. При кириллическом имени пользователя
+   (`АгентРазраб`) `ibcmd` без `LANG`/`LC_ALL` не читает имя, запрашивает пароль
+   (`Password for ...:`) и падает с `Invalid seek`; с `LANG=C.UTF-8` или
+   `ru_RU.UTF-8` всё работает. Это не ошибка `fetch.rs` (он передаёт `--config`,
+   `--publication-stdio`, `--snapshot-only`, `--snapshot-platform-from-sources`,
+   `--prepare-merge-baseline`) и не ошибка передачи credentials в `v8-runner`:
+   пробел — отсутствие `LANG`/`LC_ALL` в окружении MCP-процесса Unica/демона
+   (хост DSH имеет `LANG=ru_RU.UTF-8`, но MCP-процесс Unica его не получает).
+   Исправление — оператором/поставщиком (передать `LANG`/`LC_ALL` в env
+   MCP-процесса Unica либо использовать ASCII-имя пользователя); я код и конфиги
+   не патчил.
+
+### Работа через окружение: демон Unica под UTF-8 и успешный `fetch` (18.12)
+
+Локальный патч Unica запрещён, поэтому проверен путь через окружение демона:
+
+1. Остановлен старый демон `752939` (`kill -TERM 752939`; вышел, endpoint.json
+   остался со старым pid).
+2. Запущен новый демон той же командной строкой, с добавленной локалью:
+
+   ```sh
+   cd /home/prog7/.dsh/unica/provider-state
+   setsid env -i HOME=/home/prog7 LOGNAME=prog7 USER=prog7 SHELL=/usr/bin/zsh \
+     LANG=ru_RU.UTF-8 LANGUAGE= \
+     PATH=... UNICA_ARTIFACT_CACHE=/home/prog7/.dsh/unica/runtimes \
+     UNICA_HOST_CONTEXT_REQUIRED=1 \
+     UNICA_PROVIDER_STATE_DIR=/home/prog7/.dsh/unica/provider-state \
+     UNICA_RUNTIME_CACHE_DIR=/home/prog7/.dsh/unica/runtimes \
+     UNICA_RUNTIME_MANIFEST=/home/prog7/.dsh/profiles/web/node_modules/@ingvarconsulting/unica/runtime-manifest.json \
+     /home/prog7/.dsh/unica/runtimes/unica/0.18.0--cdf3340c25fbb87e88d02905469f5d7cb9802c657f5193a1cfb73d4f2a3daf18/linux-x64/bin/linux-x64/unica \
+     --daemon --state-root /home/prog7/.dsh/unica/provider-state \
+     --core-identity d1494f9ef097f3ef48a381390fd7f910d9631e8c712c8cb30a4cfb2925ac48ba \
+     --idle-grace-ms 900000
+   ```
+
+   Новый демон: pid `1074912` (ppid 1626 после отсоединения от
+   bash-обёртки), `/proc/1074912/environ` содержит `LANG=ru_RU.UTF-8`.
+   `endpoint.json` обновлён: `pid: 1074912`, `port: 34373`.
+   Лог запуска `/tmp/t4-unica-daemon-lang.log`:
+   `unica daemon: previous v5 history remains unpublished (permission denied)`
+   (не остановило запуск).
+3. MCP-процесс `unica` `1052545` (ребёнок хоста `1052526`) переподключился к
+   новому демону: после рестарта `unica.view {at: "main:Configuration"}` →
+   `ok: true`; повторный `unica.view` на
+   `ПечатнаяФормаЗаказКлиента:ExternalDataProcessor` → `ok: true`;
+   `python3 scripts/unica_ping.py --profile=web --timeout=300 --json` →
+   `{"code":0,"message":"unica 0.18.0 жив: 12 глаголов",...}`, exit 0.
+   Демонов Unica в `ps` один — `1074912`; MCP-процесс один — `1052545`.
+   Автоматического пересоздания демона без `LANG` не произошло (новый демон —
+   запущенный мной с `LANG`).
+
+4. Протокол `fetch` через MCP после этого:
+
+   **`unica.run {op:"fetch", args:{}, dryRun:false}`** → task
+   `f0feb0ac-3285-4463-9baf-56723f4e7a64`; `unica.task.result`:
+
+   ```json
+   {"ok": true,
+    "summary": "fetch exported source set `main` of the infobase into .build/unica/fetch/0b81f6a54864430abbb8f24a73ee15f0; the sources, the runner's memory and the infobase are unchanged",
+    "data": {"op": "fetch", "dryRun": false,
+             "snapshotId": "0b81f6a54864430abbb8f24a73ee15f0",
+             "snapshot": ".build/unica/fetch/0b81f6a54864430abbb8f24a73ee15f0",
+             "sourceSet": "main", "extension": null, "target": "src/cf",
+             "performedMode": "full",
+             "sourceFingerprint": "sha256:cd4111a45e13bbb2ef11df3aae603978358ba6be42319ea9d0f78786aa8fc404",
+             "generation": "294d04421ebbc84a92d9f2a4eb40a2bc00000000"},
+    "changed": [{"path": ".build/unica/fetch/0b81f6a54864430abbb8f24a73ee15f0", "kind": "created"}]}
+   ```
+
+   **`unica.run {op:"fetch.accept", args:{"snapshotId":"0b81f6a54864430abbb8f24a73ee15f0"}, dryRun:true}`**
+   → task `8a8c569b-75bf-41e9-89d3-6a0a18296e7d`; `unica.task.result`:
+
+   ```json
+   {"ok": true,
+    "summary": "fetch.accept verified that the snapshot still matches the infobase generation",
+    "data": {"op": "fetch.accept", "dryRun": true,
+             "snapshotId": "0b81f6a54864430abbb8f24a73ee15f0",
+             "sourceSet": "main", "extension": null,
+             "generation": "294d04421ebbc84a92d9f2a4eb40a2bc00000000",
+             "ready": true, "accepted": false}}
+   ```
+
+   Принятая база не менялась (`accepted: false`), сверка генерации успешна.
+
+   **`unica.run {op:"fetch.drop", args:{"snapshotId":"0b81f6a54864430abbb8f24a73ee15f0"}, dryRun:false}`**
+   → task `8334dedc-bfd4-49b4-bb06-ad9911b4ab19`; `unica.task.result`:
+
+   ```json
+   {"ok": true,
+    "summary": "fetch.drop deleted the snapshot .build/unica/fetch/0b81f6a54864430abbb8f24a73ee15f0",
+    "data": {"op": "fetch.drop", "dryRun": false,
+             "snapshotId": "0b81f6a54864430abbb8f24a73ee15f0",
+             "snapshot": ".build/unica/fetch/0b81f6a54864430abbb8f24a73ee15f0",
+             "removed": true},
+    "changed": [{"path": ".build/unica/fetch/0b81f6a54864430abbb8f24a73ee15f0", "kind": "deleted"}]}
+   ```
+
+   После `fetch.drop` в `.build/unica/fetch` осталась только пустая служебная
+   `.fetch-cleanup`; она и `.build/unica/fetch` удалены `rmdir` (exit 0), каталога
+   нет. `git status` `erp-demo` не изменился (`?? .agents/upgrade/lock`,
+   HEAD `c9f230803401f98522500ce9820d3a37932f9c6c`).
+
+**Статус LANG-пробела:** это дефект окружения/upstream-плагина Unica (плагин
+отдаёт транспорту только свой extra-набор env, SDK добавляет allowlist без
+`LANG`), не нашего кода. После рестарта DSH новый MCP-процесс и демон снова
+стартуют без `LANG`, и `fetch` опять упадёт с той же ошибкой; демон сейчас
+работает только потому, что я перезапустил его с `LANG=ru_RU.UTF-8` вручную.
+
+Итог `fetch` (исторический, до работы через окружение): снимок не был создан.
+`fetch.accept` с `{snapshotId, dryRun: true}` и `fetch.drop` с
+`{snapshotId, dryRun: false}` **не вызывались** (нет `snapshotId`). После ошибок
+остался пустой каталог `.build/unica/fetch/.fetch-cleanup`; он удалён (`rmdir`
+успешен, `fetch` отсутствует). Временные lock-файлы `src/.dump-*.lock` появились
+на время dump и исчезли сами; в итоговом `git status` их нет.
+
+## 3. `unica.dependencies.install {components: ["yaxunit"]}`
+
+```json
+unica.dependencies.install {"components": ["yaxunit"]}
+```
+
+Ответ — async task `9e28f301-d6cb-41b3-bdc9-c4360e94278a`; `unica.task.result`:
+
+```json
+{"ok": true, "summary": "pinned dependencies are ready",
+ "data": {"components": [{"component": "yaxunit", "version": "25.12",
+   "asset": "YAxUnit-25.12.cfe",
+   "assetSha256": "805a2277c997a3c24be0b0d080696479e91e4a15ed7e27aaf3991a7346522d70",
+   "path": "/home/prog7/.dsh/unica/provider-state/dependencies/tools/pinned-v1/c221438c78d1a90f270c73a24cf9b2a485b206733f9d0f368997dfd301fa8ed8/YAxUnit.cfe",
+   "reused": false}]}}
+```
+
+Ожидание: успешный результат, кэш остаётся штатным состоянием. Факт: успех;
+файл `YAxUnit.cfe` лежит в штатном кэше `provider-state/dependencies/tools/pinned-v1/...`,
+`provider-state/dependencies/yaxunit-25.12-805a....json` записан; в git пилота
+ничего не изменилось.
+
+## 4. `unica.apply`: EPF-реквизит и отказ `right.add`
+
+### 4.1. Правка реквизита EPF `ПечатнаяФормаЗаказКлиента`
+
+Сверка перед структурной правкой (непустая): `unica.docs` с запросом
+`"реквизит внешней обработки attribute.add"`, `ok: true`, три секции с
+совпадениями (`platform-syntax-help` syntax-context returned 2/total 15488,
+platform-guides 2/271, `v8std` 1/11; `searchComplete: true`).
+
+`unica.view {at: "ПечатнаяФормаЗаказКлиента:ExternalDataProcessor.ПечатнаяФормаЗаказКлиента"}`
+показал ветки и `can`: `props.set`, `attribute.add`, `tabularSection.add`,
+`form.add`, `form.set`, `template.add`; контракт `Can.attribute.add` прочитан.
+
+План:
+
+```json
+unica.apply {
+  at: "ПечатнаяФормаЗаказКлиента:ExternalDataProcessor.ПечатнаяФормаЗаказКлиента",
+  ops: [{"op": "attribute.add", "args": {"items": [{
+    "name": "Т4СмоукРеквизит",
+    "synonym": "ru = 'Т4 смоук'; en = 'T4 smoke'",
+    "type": {"variants": [{"kind": "string", "length": 50, "allowedLength": "variable"}]}
+  }]}}]
+}
+```
+
+Результат: `ok: true`, `mode: "preview"`, `executionToken: "3dca4ddf-7266-4fcb-8ab8-da27338ef7d6"`,
+`changedFiles: ["ПечатнаяФормаЗаказКлиента.xml"]`.
+`unica.diff` по токену показал до/после: добавлен
+`<Attribute uuid="a975d915-be58-4b1c-85cb-d83000994414">` с `Name Т4СмоукРеквизит`.
+Запись токеном: `ok: true`, `mode: "published"`, `metadata apply published atomically`,
+`changedFiles: ["ПечатнаяФормаЗаказКлиента.xml"]`.
+Пост-чтение `unica.view` ветки `Attribute`: `total: 1`, элемент
+`Т4СмоукРеквизит` с `synonym` и типом string(50, variable). `git diff` пилота:
+1 файл, +42 строки, только `ПечатнаяФормаЗаказКлиента.xml`.
+
+### 4.2. `right.add` на узле роли с перечислением — ожидаемый отказ
+
+Перед вызовом снова непустая сверка: `unica.docs` с запросом
+`"права роли перечисление right.add"` (`ok: true`, три секции с совпадениями,
+например `platform-syntax-help` 2/1725, `platform-guides` 2/311, `v8std` 1/54).
+
+`unica.view {at: "main:Role.ПолныеПрава"}`:
+`can`: `right.add` с `blocked: {"reason": "configurationReadOnly"}` (узел роли в
+основной конфигурации на поддержке/read-only), а также список `Right` count 2945.
+`unica.view {at: "main:Enum"}` отдал, в частности, `main:Enum.ВидыЦенностей`.
+
+Вызов плана:
+
+```json
+unica.apply {
+  at: "main:Role.ПолныеПрава",
+  ops: [{"op": "right.add", "args": {"items": [
+    {"object": "Enum.ВидыЦенностей", "rights": {"View": true}}
+  ]}}]
+}
+```
+
+Фактический отказ:
+
+```json
+Error: {"summary": "metadata object `Enum.ВидыЦенностей` has no role rights",
+        "diagnostics": [{"code": "bad_value", "outcome": "fixCall",
+                         "message": "metadata object `Enum.ВидыЦенностей` has no role rights"}]}
+```
+
+Ожидание: операция `right.add` на узле роли/перечисления ожидает отказ. Факт:
+отказ получен; диагностика `bad_value` — у перечисления нет прав роли (платформенное
+правило; отдельный отказ `configurationReadOnly` на этом вызове не сработал,
+поскольку сначала проверяется отсутствие прав у перечисления).
+
+## Замечание о базе T4
+
+Пункт критерия «на базе T4 живой профиль 0.17.0 и новых операций в нём нет, хотя
+код/канон из T2 уже есть» относится к состоянию до визита; в живой проверке после
+визита профиль уже `0.18.0`, новые операции (`fetch*`, `dependencies.install`)
+в словаре присутствуют. До визита это состояние в данной сессии не перепроверялось.
+
+Итог К4.2: ping/view/dependencies.install/apply EPF/отказ `right.add` — выполнены;
+`fetch` до рестарта демона под `LANG` падал (`unsupported_operation` до появления
+v8-runner 0.19.14; затем `provider_unavailable` — `ibcmd` не аутентифицирует
+кириллического пользователя без UTF-8 локали). После перезапуска демона с
+`LANG=ru_RU.UTF-8` полный протокол `fetch → fetch.accept (dryRun:true) →
+fetch.drop` прошёл через MCP; снимок убран, `git status` пилота не изменился.
