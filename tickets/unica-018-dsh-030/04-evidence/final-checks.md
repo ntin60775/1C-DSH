@@ -1,8 +1,9 @@
 # К4.6 — финальные проверки контура (T4, unica-018-dsh-030)
 
-Проверка выполнена 2026-12-18 (Europe/Kaliningrad) в worktree
+Проверка выполнена повторно 2026-12-18 (Europe/Kaliningrad) в worktree
 `.agents/worktrees/unica-018-dsh-030-t4` (ветка `unica-018-dsh-030-t4`,
-база `3199a5a`; T1–T3 влиты в `main`, T4 добавляет отчёт тикета
+HEAD `7d43d58` = `main` `1795531` с T6, смерженный в T4; T1–T3 и T6 уже
+влиты в `main`; T4 добавляет отчёт тикета
 `tickets/unica-018-dsh-030/04-erp-demo-smoke.md` и шесть протоколов
 в `tickets/unica-018-dsh-030/04-evidence/`).
 
@@ -10,8 +11,8 @@
 
 ```text
 $ pnpm test
- Test Files  25 passed (25)
-      Tests  540 passed (540)
+ Test Files  26 passed (26)
+      Tests  573 passed (573)
 [exit 0]
 
 $ pnpm typecheck
@@ -23,11 +24,12 @@ $ tsc -p tsconfig.json
 [exit 0]
 ```
 
-Собранный `lib/`: 56 файлов (в `.gitignore`, не коммитится).
+Собранный `lib/`: 58 файлов (в `.gitignore`, не коммитится).
 
 Полный python-набор `for t in tests/test_*.py; do python3 "$t"; done` —
 35 файлов, все exit 0, `все проверки прошли` (все три `fix_runner` /
-`no_designer` / `topology_fix` — `всё зелёное`).
+`no_designer` / `topology_fix` — `всё зелёное`; `tests/test_start_1c_db.py`
+— rc 0, `все проверки прошли`).
 
 ```text
 $ python3 scripts/lint_skill_frontmatter.py
@@ -39,7 +41,7 @@ $ python3 scripts/lint_skill_frontmatter.py .agents/skills
 [exit 0]
 
 $ python3 .agents/skills/kb-search/gitmark.py lint --strict
-✓ чисто  (265 файлов)
+✓ чисто  (270 файлов)
 [exit 0]
 ```
 
@@ -50,17 +52,34 @@ $ python3 .agents/skills/kb-search/gitmark.py lint --strict
 
 ## Границы diff
 
-`git diff --name-only ddf0b3f..HEAD` (база юнита — коммит спеки `ddf0b3f`,
-версии T1–T3 в `main`): только репозиторий `1C-DSH`; изменены
-`README.md`, `docs/UNICA.md`, `docs/dsh-install.md`, `docs/ops/unica-watch.md`,
-`package.json`, `pnpm-lock.yaml`, `scripts/install_testpilot.sh`,
-`scripts/unica_ping.py`, `skills/1c-contour/SKILL.md`,
-`skills/1c-testpilot/SKILL.md`, `skills/1c-unica-artifacts/SKILL.md`,
-`src/delivery/config.ts`, `templates/agents-section.md`,
-`tests/test_doctor.py`, `tests/test_unica_ping.py`,
-`tests/unit/delivery.spec.ts`, `tests/unit/unica-name.spec.ts`, `unica.yaml`
-и протоколы/evidence юнита в `tickets/unica-018-dsh-030/`. Других
-репозиториев нет.
+`git diff --name-only ddf0b3f` (база юнита — коммит спеки `ddf0b3f`,
+HEAD `7d43d58` + рабочее дерево перед финальным коммитом T4; 52 файла):
+только репозиторий `1C-DSH`, других репозиториев нет.
+
+В диапазон входят:
+
+- **T1–T3** (уже в `main`, канон/код/протоколы юнита до T4): `README.md`,
+  `docs/UNICA.md`, `docs/dsh-install.md`, `docs/ops/unica-watch.md`,
+  `package.json`, `pnpm-lock.yaml`, `scripts/install_testpilot.sh`,
+  `scripts/unica_ping.py`, `skills/1c-contour/SKILL.md`,
+  `skills/1c-testpilot/SKILL.md`, `skills/1c-unica-artifacts/SKILL.md`,
+  `src/delivery/config.ts`, `templates/agents-section.md`,
+  `tests/test_doctor.py`, `tests/test_unica_ping.py`,
+  `tests/unit/delivery.spec.ts`, `tests/unit/unica-name.spec.ts`,
+  `unica.yaml` и протоколы `01–03` в `tickets/unica-018-dsh-030/`;
+- **T6** (пришли из `main` `1795531` при merge `7d43d58`; это не вклад T4):
+  `src/index.ts`, `src/unica-daemon.ts`, `tests/unit/unica-daemon.spec.ts`,
+  `docs/README.md`, `docs/UNICA.md`, `docs/dsh-gates.md`,
+  `docs/plans/unica-018-dsh-030.md`, `docs/reference/contour-components.md`,
+  `issues/01-worktree-ignored-inputs.md`, `issues/README.md`,
+  `skills/1c-contour/SKILL.md`, `tickets/unica-018-dsh-030/06-unica-daemon-locale.md`,
+  `tickets/unica-018-dsh-030/06-evidence/{daemon-locale-tests.log,final-checks.md,pilot-fetch.md}`
+  и `tickets/unica-018-dsh-030/04-erp-demo-smoke.md` (правка блокера T6).
+  Живой `fetch`-протокол T6 — в `06-evidence/pilot-fetch.md`; его повтор
+  после merge — в `04-evidence/unica-smoke.md`;
+- **собственный вклад T4** — только протоколы/отчёт: `04-erp-demo-smoke.md`
+  и `04-evidence/{preconditions,unica-smoke,testpilot-smoke,contour-smoke,rollback,final-checks}.md`;
+  исходников/кода T4 не добавляет.
 
 После коммита протоколов `git status --short` в worktree — пусто
 (`git status --porcelain` без изменений; `lib/` в `.gitignore`).

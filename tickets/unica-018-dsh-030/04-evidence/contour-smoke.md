@@ -142,12 +142,33 @@ d1494f9ef097f3ef48a381390fd7f910d9631e8c712c8cb30a4cfb2925ac48ba`,
   `LANG` не произошло.
 - Демон один, версия `0.18.0`, `--idle-grace-ms 900000` (15 мин).
 
-**LANG-пробел:** MCP-процесс Unica стартует с окружением только
-`HOME/LOGNAME/PATH/SHELL/USER + UNICA_*` (без `LANG`/`LC_ALL`), хотя у хоста
-`LANG=ru_RU.UTF-8`. Это дефект окружения/upstream-плагина Unica (не нашего
-кода): после рестарта DSH новый MCP-процесс и демон снова получат окружение без
-`LANG`, и `fetch` опять упадёт на кириллическом пользователе `ibcmd`. Сейчас
-демон жив только потому, что перезапущен с `LANG=ru_RU.UTF-8` вручную.
+**LANG-пробел (исторический факт):** MCP-процесс Unica стартует с окружением
+только `HOME/LOGNAME/PATH/SHELL/USER + UNICA_*` (без `LANG`/`LC_ALL`), хотя у
+хоста `LANG=ru_RU.UTF-8`. До T6 это был дефект окружения/upstream-плагина
+Unica: демон наследовал окружение без локали, и `fetch` падал на кириллическом
+пользователе `ibcmd`; ручной перезапуск демона с `LANG=ru_RU.UTF-8` был
+обходом. T6 закрывает дефект штатно.
+
+### Штатный запуск после T6 (18.12, хост 1240267, демон 1240477)
+
+После обычного рестарта DSH (13:09) контур сам поднял демон Unica с локалью;
+ручного вмешательства не было. Факт на момент повторного `fetch`-протокола T4
+(18.12 13:33–13:45):
+
+```text
+$ ps -eo pid,ppid,args | grep 'unica/runtimes/unica' | grep -v grep
+1240288 1240267 /home/prog7/.dsh/unica/runtimes/unica/0.18.0--cdf3340c25fbb87e88d02905469f5d7cb9802c657f5193a1cfb73d4f2a3daf18/linux-x64/bin/linux-x64/unica
+1240477 1240267 /home/prog7/.dsh/unica/runtimes/unica/0.18.0--cdf3340c25fbb87e88d02905469f5d7cb9802c657f5193a1cfb73d4f2a3daf18/linux-x64/bin/linux-x64/unica --daemon --state-root /home/prog7/.dsh/unica/provider-state --core-identity d1494f9ef097f3ef48a381390fd7f910d9631e8c712c8cb30a4cfb2925ac48ba --idle-grace-ms 900000
+```
+
+- хост `1240267` (ppid `1240266`): `LANG=ru_RU.UTF-8`, `LANGUAGE=`;
+- MCP-процесс `1240288` (ребёнок хоста): `LANG`/`LC_*`/`LANGUAGE` отсутствуют;
+- демон `1240477` (ребёнок хоста): `/proc/1240477/environ` →
+  `LANG=ru_RU.UTF-8`; `unica --daemon` — одна строка; версия `0.18.0`,
+  `--core-identity d1494f9e…`, `--idle-grace-ms 900000` (15 мин);
+- `fetch → fetch.accept → fetch.drop` через MCP прошли (`snapshotId
+  f346c0368f054a669a2883773a2bdd55`), снимок удалён, `git status` пилота —
+  только `?? .agents/upgrade/lock`; стенд `1c-db` и testpilot не поднимались.
 
 ## Кэш рантаймов
 

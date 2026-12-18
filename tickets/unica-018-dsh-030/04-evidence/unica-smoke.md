@@ -249,11 +249,56 @@ unica.run {op: "fetch", args: {}, dryRun: false}
    нет. `git status` `erp-demo` не изменился (`?? .agents/upgrade/lock`,
    HEAD `c9f230803401f98522500ce9820d3a37932f9c6c`).
 
-**Статус LANG-пробела:** это дефект окружения/upstream-плагина Unica (плагин
-отдаёт транспорту только свой extra-набор env, SDK добавляет allowlist без
-`LANG`), не нашего кода. После рестарта DSH новый MCP-процесс и демон снова
-стартуют без `LANG`, и `fetch` опять упадёт с той же ошибкой; демон сейчас
-работает только потому, что я перезапустил его с `LANG=ru_RU.UTF-8` вручную.
+### Штатный протокол после T6 (18.12, хост 1240267, демон 1240477)
+
+T6 (`1795531` в `main`, `main` смержен в T4 `7d43d58`) закрыл дефект штатно:
+после обычного рестарта DSH контур сам поднял демон Unica с UTF-8 локалью,
+ручного перезапуска не было. Стенд `1c-db` и testpilot-клиент при этом не
+поднимались; `erp-demo` оставался в исходном состоянии.
+
+Процессы и окружение:
+
+- хост DSH `1240267` (ppid `1240266`), `/proc/1240267/environ`:
+  `LANG=ru_RU.UTF-8`, `LANGUAGE=`;
+- демон Unica: один процесс `1240477 1240267 .../unica --daemon --state-root
+  /home/prog7/.dsh/unica/provider-state --core-identity d1494f9ef...`;
+  `/proc/1240477/environ` содержит `LANG=ru_RU.UTF-8`; `unica --daemon` —
+  одна строка;
+- MCP-процесс Unica `1240288 1240267 .../unica`; в его `/proc/1240288/environ`
+  `LANG`/`LC_*`/`LANGUAGE` отсутствуют — остаётся только extra-набор
+  `UNICA_*` + `HOME/LOGNAME/PATH/SHELL/USER`;
+- `unica.run`-вызовы шли через MCP в сессии `erp-demo`; руками демон не
+  перезапускался.
+
+Протокол:
+
+1. **`unica.run {op:"fetch", args:{}, dryRun:false}`** → task
+   `d1ae3f1b-c629-4d12-b24a-3b08c7d5c119`: `ok: true`,
+   `snapshotId: f346c0368f054a669a2883773a2bdd55`, `summary`:
+   ``fetch exported source set `main` of the infobase into .build/unica/fetch/f346c0368f054a669a2883773a2bdd55; the sources, the runner's memory and the infobase are unchanged``.
+   `data`: `sourceSet: main`, `performedMode: full`,
+   `sourceFingerprint: sha256:cd4111a45e13bbb2ef11df3aae603978358ba6be42319ea9d0f78786aa8fc404`,
+   `generation: 294d04421ebbc84a92d9f2a4eb40a2bc00000000`; `changed: created`.
+2. **`unica.run {op:"fetch.accept", args:{"snapshotId":"f346c0368f054a669a2883773a2bdd55"}, dryRun:true}`**
+   → task `98bf8646-ea32-451b-a85b-b424058c0c10`: `ok: true`,
+   `summary: fetch.accept verified that the snapshot still matches the infobase generation`,
+   `ready: true`, `accepted: false`,
+   `generation: 294d04421ebbc84a92d9f2a4eb40a2bc00000000`.
+3. **`unica.run {op:"fetch.drop", args:{"snapshotId":"f346c0368f054a669a2883773a2bdd55"}, dryRun:false}`**
+   → task `4dd1af26-6c38-4e71-b0f6-72036ee10324`: `ok: true`,
+   `summary: fetch.drop deleted the snapshot .build/unica/fetch/f346c0368f054a669a2883773a2bdd55`,
+   `removed: true`, `changed: deleted`.
+
+После drop в `.build/unica/fetch` осталась только пустая `.fetch-cleanup`;
+удалена `rmdir .build/unica/fetch/.fetch-cleanup .build/unica/fetch` (exit 0).
+`git -C /home/prog7/home/dev/work/erp-demo status --porcelain=v1` →
+`?? .agents/upgrade/lock`; `git diff --stat` пуст, `git diff --quiet` — exit 0.
+
+**Статус LANG-пробела (история и закрытие):** старый факт выше (MCP-процесс
+Unica и демон без `LANG`, `fetch` → `provider_unavailable` на кириллическом
+пользователе `ibcmd`; ручной перезапуск демона с `LANG` как обход) сохранён как
+база. После T6 контур сам обеспечивает демону `LANG=ru_RU.UTF-8`, MCP-процесс
+по-прежнему без локали; штатный `fetch` проходит без вмешательства.
 
 Итог `fetch` (исторический, до работы через окружение): снимок не был создан.
 `fetch.accept` с `{snapshotId, dryRun: true}` и `fetch.drop` с
@@ -416,3 +461,6 @@ v8-runner 0.19.14; затем `provider_unavailable` — `ibcmd` не аутен
 кириллического пользователя без UTF-8 локали). После перезапуска демона с
 `LANG=ru_RU.UTF-8` полный протокол `fetch → fetch.accept (dryRun:true) →
 fetch.drop` прошёл через MCP; снимок убран, `git status` пилота не изменился.
+После T6 тот же штатный протокол прошёл без ручного перезапуска: демон `1240477`
+запущен контуром с `LANG=ru_RU.UTF-8`, MCP-процесс `1240288` — без локали,
+`fetch`/`fetch.accept`/`fetch.drop` — `ok`, снимок удалён, пилот чист.
