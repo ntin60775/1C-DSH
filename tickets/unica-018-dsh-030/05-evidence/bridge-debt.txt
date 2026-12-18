@@ -1,0 +1,130 @@
+К5.1 — долг плагин-моста Unica (T5, unica-018-dsh-030)
+
+Обновлено после публикации ишью (18.12.2026): ссылка на ишью —
+https://github.com/IngvarConsulting/unica/issues/3742; текст долга — по
+состоянию docs/UNICA.md на HEAD.
+
+Источник: ветка unica-018-dsh-030-t5, база 1795531; изменения тикета — коммит
+a833cdb (docs/UNICA.md); доказательства добавлены следующим коммитом.
+
+Критерий: в docs/UNICA.md без литерала текущей версии Unica названо:
+текущая версия пинит @deepseek-ai/dsh-mcp-client 0.2.2-rc.5, импортирует
+снятый в DSH 0.3.0 resolveReconnectPolicy, работает на своей копии пакета,
+исправление у поставщика, локального патча нет; python3
+tests/test_unica_versions.py exit 0; на базе текста нет.
+
+## docs/UNICA.md — раздел «Долг плагин-моста Unica»
+
+$ grep -n "## Долг плагин-моста Unica" docs/UNICA.md
+54:## Долг плагин-моста Unica
+
+$ sed -n '54,75p' docs/UNICA.md
+## Долг плагин-моста Unica
+
+Плагин-мост — `dsh/tools.mjs` пакета `@ingvarconsulting/unica`: он поднимает
+MCP-процесс Unica и регистрирует её инструменты в DSH. Текущая версия
+плагина (из `unica.yaml`) в `package.json` пинит
+`@deepseek-ai/dsh-mcp-client` `0.2.2-rc.5`, а её мост импортирует из корня
+пакета `resolveReconnectPolicy` — экспорт, снятый в DSH `0.3.0` (его
+оставили внутренним; типы `ReconnectConfig` и `ResolvedReconnectPolicy`
+экспортируются по-прежнему). У плагина своя копия пакета: профиль ставит
+`0.2.2-rc.5` в дерево зависимостей плагина, импорт разрешается в неё, а не
+в хостовый пакет `0.3.0-rc.2`; поэтому на DSH `0.3.0-rc.2` плагин
+загружается, но хост и бандл живут на разных версиях пакета.
+
+Исправление — у поставщика Unica: убрать value-импорт `resolveReconnectPolicy`,
+заменить вызов явным объектом политики по умолчанию из upgrade guide DSH
+`0.3.0` (публичная копия — в форке DSH; `enabled: true`, `initialDelayMs: 500`, `maxDelayMs: 30000`,
+`maxAttempts: 10`), поднять `@deepseek-ai/dsh-mcp-client` до `0.3.0-rc.2` и
+проверить `createMcpToolDefinition` (в `0.3.0-rc.2` он по-прежнему
+экспортируется из корня с той же формой опций). Локального патча, подмены
+пакета и форка Unica у контура нет.
+
+Ишью поставщику: https://github.com/IngvarConsulting/unica/issues/3742
+
+## Грепы по docs/UNICA.md
+
+$ grep -nE "0\.2\.2-rc\.5|resolveReconnectPolicy|своя копия пакета|Исправление — у поставщика|Локального патча|ingvarconsulting/unica/issues/3742" docs/UNICA.md
+59:`@deepseek-ai/dsh-mcp-client` `0.2.2-rc.5`, а её мост импортирует из корня
+60:пакета `resolveReconnectPolicy` — экспорт, снятый в DSH `0.3.0` (его
+62:экспортируются по-прежнему). У плагина своя копия пакета: профиль ставит
+63:`0.2.2-rc.5` в дерево зависимостей плагина, импорт разрешается в неё, а не
+67:Исправление — у поставщика Unica: убрать value-импорт `resolveReconnectPolicy`,
+72:экспортируется из корня с той же формой опций). Локального патча, подмены
+75:Ишью поставщику: https://github.com/IngvarConsulting/unica/issues/3742
+
+## python3 tests/test_unica_versions.py
+
+  OK  yaml читается, все ключи на месте
+  OK  тег и версия ядра согласованы
+  OK  doctor без литерала UNICA_MIN
+  OK  doctor читает тот же yaml
+  OK  версии артефактов не дублируются вне unica.yaml
+  OK  битый yaml — ошибка
+
+все проверки прошли
+[exit 0]
+
+## База 1795531 — текста о долге моста нет
+
+$ git show 1795531:docs/UNICA.md | grep -nE "0\.2\.2-rc\.5|resolveReconnectPolicy|Долг плагин-моста|ISSUE_URL"
+[exit 1 — совпадений нет]
+
+$ git show 1795531:docs/UNICA.md | grep -n "0.3.0-rc.2+"
+108:- Плагин требует DSH `0.3.0-rc.2+`. Бандл пинит
+
+## KB lint
+
+$ python3 .agents/skills/kb-search/gitmark.py index
+✓ index: 265 файлов · 2236 чанков · 164 ссылок · trigram=on → .gitmark/index.db
+
+$ python3 .agents/skills/kb-search/gitmark.py lint --strict
+✓ чисто  (265 файлов · —)
+[exit 0]
+
+## Сверка с установленным плагином и исходниками DSH (2026-12-18)
+
+Профиль web, установленный плагин:
+
+$ node -e "console.log(require('/home/prog7/.dsh/profiles/web/node_modules/@ingvarconsulting/unica/package.json').version)"
+0.18.0
+
+$ grep -n '"@deepseek-ai/dsh-mcp-client"' /home/prog7/.dsh/profiles/web/node_modules/@ingvarconsulting/unica/package.json
+  "@deepseek-ai/dsh-mcp-client": "0.2.2-rc.5",
+
+$ grep -nE "resolveReconnectPolicy|createMcpToolDefinition" /home/prog7/.dsh/profiles/web/node_modules/@ingvarconsulting/unica/dsh/tools.mjs
+3:import { createMcpToolDefinition, resolveReconnectPolicy } from '@deepseek-ai/dsh-mcp-client';
+63:      const definition = createMcpToolDefinition(ctx, {
+91:  const policy = resolveReconnectPolicy(undefined, 'Unica');
+
+$ node -e "console.log(require('/home/prog7/.dsh/profiles/web/node_modules/@deepseek-ai/dsh-mcp-client/package.json').version)"
+0.2.2-rc.5
+
+$ node -e "console.log(require('/home/prog7/home/dev/contrib/forks/deepseek-harness/packages/mcp/mcp-client/package.json').version)"
+0.3.0-rc.2
+
+Корневые экспорты 0.3.0-rc.2 (resolveReconnectPolicy отсутствует,
+createMcpToolDefinition есть):
+
+$ node -e "import('/home/prog7/home/dev/contrib/forks/deepseek-harness/packages/mcp/mcp-client/lib/index.js').then(m=>console.log(Object.keys(m).join(',')))"
+Config,McpClientHost,McpLocalError,McpToolError,apply,createMcpToolDefinition,inject,name
+
+Исходник 0.3.0-rc.2 (resolveReconnectPolicy остаётся внутренним, из корня
+экспортируется только createMcpToolDefinition):
+
+$ git -C /home/prog7/home/dev/contrib/forks/deepseek-harness show dsh-v0.3.0-rc.2:packages/mcp/mcp-client/src/index.ts | grep -nE "resolveReconnectPolicy|createMcpToolDefinition"
+21:import { resolveReconnectPolicy, startConnection } from './connection.ts'
+32:export { createMcpToolDefinition } from './tools.ts'
+161:  const reconnect = resolveReconnectPolicy(config.reconnect, `mcp-client(${config.serverName}): reconnect`)
+
+Опции createMcpToolDefinition в 0.2.2-rc.5 и 0.3.0-rc.2 совпадают:
+name, rawName, description, inputSchema, outputSchema?, taskRequired?, call.
+
+Upgrade guide DSH 0.3.0-rc.2
+(docs/upgrade-guide/v0.3.0-rc.2/mcp-client-reconnect-policy-export-removed/guide.md):
+«If you only needed the old defaults, replace the call with an explicit policy
+object: { enabled: true, initialDelayMs: 500, maxDelayMs: 30_000, maxAttempts: 10 }»
+— это явный литерал объекта, а не экспортируемая константа пакета
+(RECONNECT_DEFAULTS из корня 0.3.0-rc.2 не экспортируется). В upstream DSH
+этого гайда нет (gh api на upstream, 2026-12-18: 404); он лежит в публичном
+форке DSH.

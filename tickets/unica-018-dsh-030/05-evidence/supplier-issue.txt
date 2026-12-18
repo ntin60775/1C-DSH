@@ -1,0 +1,61 @@
+T5 K5.2 — ишью поставщику Unica
+Дата: 2026-12-18. Оператор утвердил текст и поручил публикацию агенту.
+
+Ишью: https://github.com/IngvarConsulting/unica/issues/3742
+Заголовок: DSH 0.3.0: плагин импортирует снятый resolveReconnectPolicy и закрепляет dsh-mcp-client 0.2.2-rc.5
+Комментарий-ссылка в issue #32: https://github.com/ntin60775/1C-DSH/issues/32#issuecomment-7839617045
+
+=== тело ишью ===
+## Проблема
+
+DSH-плагин Unica собирается с `@deepseek-ai/dsh-mcp-client` `0.2.2-rc.5`: зависимость закреплена в `plugins/unica/package.json`, а `plugins/unica/dsh/tools.mjs` импортирует из корня пакета `resolveReconnectPolicy` (строка 3) и вызывает его в `apply` (строка 91). На `0.18.0` и `main` пакет и импорт те же.
+
+В DSH `0.3.0-rc.2` корневой экспорт `resolveReconnectPolicy` у `@deepseek-ai/dsh-mcp-client` снят: функция осталась внутренней, типы `ReconnectConfig` и `ResolvedReconnectPolicy` экспортируются как раньше. Плагин на DSH `0.3.0-rc.2` пока загружается только потому, что его собственная зависимость приносит `0.2.2-rc.5` в дерево пакетов плагина: импорт разрешается в эту копию, а не в хостовую `0.3.0-rc.2`. При резолве в хостовый пакет импорт падает, а в хосте и плагине одновременно живут две версии `dsh-mcp-client`.
+
+## Предлагаемое изменение
+
+1. Убрать `resolveReconnectPolicy` из value-импорта `@deepseek-ai/dsh-mcp-client` в `plugins/unica/dsh/tools.mjs` (строка 3); в импорте остаётся только `createMcpToolDefinition`.
+2. Заменить вызов `resolveReconnectPolicy(undefined, 'Unica')` (строка 91) локальной константой с дефолтами, которые давал вызов с `undefined`: `{ enabled: true, initialDelayMs: 500, maxDelayMs: 30_000, maxAttempts: 10 }`. Поля `policy.*` ниже не менять: `maxAttempts`, `initialDelayMs`, `maxDelayMs` используются в цикле переподключения.
+3. Поднять `@deepseek-ai/dsh-mcp-client` в `plugins/unica/package.json` с `0.2.2-rc.5` до `0.3.0-rc.2` (соответственно обновить зависимость при сборке релиза).
+4. Проверить `createMcpToolDefinition`: в `0.3.0-rc.2` он по-прежнему экспортируется из корня, форма `McpToolDefinitionOptions` та же (`name`, `rawName`, `description`, `inputSchema`, `outputSchema?`, `taskRequired?`, `call`). В `dsh/tools.mjs` вызов уже передаёт эти поля, менять его не требуется.
+
+## Что проверить
+
+- плагин загружается на DSH `0.3.0-rc.2` без ошибки отсутствующего экспорта;
+- в разрешении импорта нет отдельной копии `0.2.2-rc.5`: используется `0.3.0-rc.2` (хост или та же версия в дереве плагина);
+- после замены политика реконнекта совпадает с прежней: включена, 500 мс, 30 с, 10 попыток;
+- `unica` по-прежнему регистрирует инструменты (`mcp__unica__*`) и отвечает на `tools/list` MCP-сервера;
+- MCP-клиент пакета `0.3.0-rc.2` не снял и не переименовал `createMcpToolDefinition` (сейчас он экспортирован из корня).
+
+## Обходные пути
+
+Сейчас на DSH `0.3.0-rc.2` плагин работает на собственной копии `@deepseek-ai/dsh-mcp-client` `0.2.2-rc.5`. Это не снимает расхождение версий и держит вторую копию пакета; подмена пакета в профиле не предлагается.
+
+## Ссылки
+
+- DSH 0.3.0-rc.2, release: https://github.com/deepseek-ai/deepseek-harness/releases/tag/dsh-v0.3.0-rc.2
+- DSH 0.3.0-rc.2, upgrade guide «resolveReconnectPolicy is removed from the root» (публичная копия): https://github.com/ntin60775/deepseek-harness/blob/master/docs/upgrade-guide/v0.3.0-rc.2/mcp-client-reconnect-policy-export-removed/guide.md
+- `@deepseek-ai/dsh-mcp-client` 0.3.0-rc.2, корневые экспорты: https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/mcp/mcp-client/src/index.ts
+
+=== ссылка в docs/UNICA.md ===
+75:Ишью поставщику: https://github.com/IngvarConsulting/unica/issues/3742
+
+=== gh auth status (аккаунт/протокол) ===
+  ✓ Logged in to github.com account ntin60775 (keyring)
+  - Active account: true
+  - Git operations protocol: ssh
+  - Token scopes: 'gist', 'read:org', 'repo'
+
+=== факт публикации (gh issue view) ===
+{"createdAt":"2026-12-18T11:55:02Z","number":3742,"state":"OPEN","title":"DSH 0.3.0: плагин импортирует снятый resolveReconnectPolicy и закрепляет dsh-mcp-client 0.2.2-rc.5","url":"https://github.com/IngvarConsulting/unica/issues/3742"}
+
+=== комментарий в #32 ===
+{"author":"ntin60775","createdAt":"2026-12-18T11:55:10Z","url":"https://github.com/ntin60775/1C-DSH/issues/32#issuecomment-7839617045"}
+
+=== на базе 1795531 ===
+$ git show 1795531:docs/UNICA.md | grep -n "Долг плагин-моста Unica"
+(совпадений нет, exit 1)
+$ git show 1795531:docs/UNICA.md | grep -n "ingvarconsulting/unica/issues/3742"
+(совпадений нет, exit 1)
+$ git show 1795531:docs/UNICA.md | grep -n "0.2.2-rc.5"
+(совпадений нет, exit 1)
