@@ -140,13 +140,13 @@ view/check/diff (перепроверка)`. План `apply` не меняет 
    исполняет ibcmd — пины `providers` в `v8project.local.yaml`
    (`push`, `pull`, `download`, `make`, `infobase.create`,
    `infobase.dump`, `infobase.restore`, `extensions`); scaffold пишет
-   их, doctor сверяет. **Применение расширения из исходников — только
-   `push`** (раннер ведёт загрузку и apply пакетным Конфигуратором);
-   прямой `ibcmd config import --extension` + `config apply` для
-   расширения не использовать — импорт XML не выравнивает контролируемые
-   свойства с расширяемой конфигурацией, apply падает (разбор —
-   `1c-ibcmd-delivery`, раздел «Расширение из исходников»). Перенос
-   расширения в ДРУГУЮ ИБ — `.cfe` из применённой конфигурации
+   их, doctor сверяет. **Поставка расширения из XML-исходников — цикл
+   `ibcmd`**: `config import --extension=<имя> <каталог>` →
+   `config apply --extension=<имя> --force --db-path=<ИБ>`; успех — смена
+   поколения (разбор — `1c-ibcmd-delivery`, раздел «Расширение из
+   исходников»). `unica.run {op: push}` для загрузки расширения и
+   `.cf`/`.cfe` не использовать. Перенос расширения в ДРУГУЮ ИБ — `.cfe`
+   из применённой конфигурации
    (`config save --db` → `config load` → `config apply`). Исключение —
    кластерная база (`Srvr=`):
    валидатор раннера не даёт ibcmd ни `push`/`pull`/`download`, ни
@@ -231,7 +231,7 @@ view/check/diff (перепроверка)`. План `apply` не меняет 
 | Сборка epf/erf из XML | `scripts/epf-load.sh` (ibcmd `config import --out`, без ИБ) |
 | Разбор epf/erf в XML | `scripts/epf-dump.sh` (ibcmd `config export --file`) |
 | Сборка `.cfe` | `ibcmd config save --extension=<имя>` из базы (для другой ИБ — с `--db`) |
-| Поставка исходников | `unica.run {op: push}` (расширение — только так); полный цикл ibcmd — `1c-ibcmd-delivery` |
+| Поставка исходников | цикл ibcmd (`config import --extension` → `config apply --extension --force`); полный цикл — `1c-ibcmd-delivery` |
 | `unica.run make` | запрещён: единственный исполнитель — Конфигуратор (гейт `no-designer`) |
 | Проверка конфигурации | `unica.check` (batch-проверка раннера — именованное исключение) |
 | Обновление контура в проекте, снятие выведенных компонентов (пак БСП) | `1c-project-bootstrap`, раздел «Снятие выведенного пака БСП» |
