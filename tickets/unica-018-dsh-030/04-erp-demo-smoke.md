@@ -40,3 +40,85 @@ v1.10.0, выставить `TC1C_CODE_EPF`, перезапустить DSH, п�
 Парк проектов, Bearer-аутентификация testpilot, 0.19, операции
 `unica.run` `upload`/`apply`/`reset`, PR к Unica, повторная установка
 Unica/testpilot после смоука (откат — решение оператора).
+
+## Отчёт прохода
+
+Живой смоук выполнен 17–18.12 на пилоте `erp-demo` после визита оператора:
+профиль `web` — Unica `0.18.0` (`runtime-manifest.json`), `dsh-mcp-client`
+`0.2.2-rc.5`; опубликован `Testpilot.epf` из релиза testpilot `v1.10.0`
+(`/home/prog7/.local/share/testpilot/Testpilot.epf`); `1c-testpilot 1.10.0`;
+`TC1C_CODE_EPF` был задан на время смоука и снят после него; хост
+перезапускался по ходу смоука. Протоколы — в `04-evidence/`
+(`preconditions.md`, `unica-smoke.md`, `testpilot-smoke.md`,
+`contour-smoke.md`, `rollback.md`, `final-checks.md`).
+
+Подтверждено живым протоколом: `unica_ping.py --profile=web --timeout=300`
+— exit 0, версия из `unica.yaml` (`0.18.0`), 12 инструментов; `unica.view`;
+`fetch` (снимок) → `fetch.accept` (`dryRun:true`, `accepted:false`) →
+`fetch.drop` (`removed:true`); `dependencies.install {components:["yaxunit"]}`
+— успех (YAxUnit 25.12 в `provider-state`); `unica.apply` EPF
+(`ПечатнаяФормаЗаказКлиента`, реквизит `Т4СмоукРеквизит`, план и запись
+токеном, затем `attribute.remove`); `right.add` на `main:Role.ПолныеПрава`
+отказан `bad_value` («no role rights»); testpilot — `launch_client profile=main`,
+`/Execute Testpilot.epf`, скриншот, чтение формы, HTML-поле `ТекстПисьма`
+через временный исходящий документ (`Т4 смоук HTML` прочитан; документ
+удалён), `tools/list` короткие/полные описания; прямая правка `src/cf/...`
+заблокирована гейтом (`decision: blocked` в аудите), `unica.view` проходит;
+один демон `--daemon` и один MCP-процесс 0.18.0 (ребёнок хоста), кэш —
+`0.17.0` и `0.18.0`, старого `~/.local/share/unica` нет; лог хоста без ошибок
+импорта; `doctor.py erp-demo` exit 0 (3 WARN); пилот возвращён
+(`HEAD c9f2308`, `git status` только `?? .agents/upgrade/lock`),
+`TC1C_CODE_EPF` снят, хост перезапущен без переменной. Финальные проверки Г6
+(`final-checks.md`, повтор после merge T6): `pnpm test` 573 теста (26 файлов),
+`pnpm typecheck`, `pnpm build`, 35 python-файлов, линт скиллов, KB
+`lint --strict`, запрещённые имена — exit 0; дифф юнита только в `1C-DSH`,
+исторические отчёты не изменены. **P1 закрыт T6**: `06-evidence/pilot-fetch.md`
+фиксирует штатный `fetch → fetch.accept → fetch.drop` после рестарта хоста
+без ручного перезапуска демона (`LANG` у демона, MCP-процесс без локали);
+повтор живого протокола после merge T6 в `main` и `main` в T4 —
+`04-evidence/unica-smoke.md` (18.12, демон `1240477`).
+
+Находки и отклонения: окружение MCP-процесса Unica не содержит `LANG`
+(upstream плагин передаёт транспорту только свой extra-набор, SDK без
+`LANG`/`LC_ALL`), из-за чего до T6 `ibcmd` с кириллическим пользователем базы
+отказывал в аутентификации при `fetch`; проверка в T4 выполнена после
+перезапуска демона Unica с `LANG=ru_RU.UTF-8` (демон затем остановлен),
+локальный патч пакета не делался — это находка окружения/поставщика. T6
+закрывает её штатно: контур сам держит демон Unica с UTF-8 локалью при
+MCP-процессе без неё. Собранный `lib/`
+контура отставал от `src/` (пересобран 17.12 18:55). Полный перезапуск с
+ярлыка один раз подхватил старую команду из кэша меню KDE
+(`ExecStart=/usr/bin/env TC1C_CODE_EPF=…`); после `kbuildsycoca6 --noincremental`
+хост поднят с чистым окружением. Гейт отказа блокирует правку и пишет аудит
+`unica-source-gate`, но модель-видимый текст не содержит литералов
+`CONTOUR_DENIED`/`source-edit`. HTML-поле на согласованной форме включается
+только у не-черновика; временный документ создан с разрешения оператора и
+удалён. Механические гейты паков: паков нет, гейтов ноль.
+
+Панель: reviewer-spec → cash-plan-high, high (вернуть, P1); reviewer-tests → cash-plan-high, high (принять с находками); reviewer-code — пропуск (нет кода в срезе); reviewer-kb — пропуск (нет документов KB в срезе)
+
+## Находки и закрытие
+
+- **P1 — закрыт T6.** Живой `fetch` на `erp-demo` до T6 падал на
+  аутентификации `ibcmd` из-за отсутствия `LANG` у MCP-процесса/демона
+  (`provider_unavailable`). T6 (`main` `1795531`, merge в T4 `7d43d58`)
+  штатно запускает демон Unica с `LANG=ru_RU.UTF-8`; живой протокол
+  `fetch → fetch.accept → fetch.drop` — в `06-evidence/pilot-fetch.md`
+  (демон `1240477`, MCP без локали, без ручного вмешательства). Повтор
+  после merge — в `04-evidence/unica-smoke.md` (snapshot
+  `f346c0368f054a669a2883773a2bdd55`, снимок удалён, пилот чист).
+- **P2/P3 — закрыты правками `32e67ef`.** В протоколах T4 добавлена
+  непустая сверка `unica.docs` перед каждой структурной правкой EPF
+  (`attribute.add` и `attribute.remove`, повтор цикла в `unica-smoke.md`);
+  зафиксирован отказ гейта `unica-source-gate` на обоих входах записи,
+  включая `edit` на `src/cf/Configuration.xml` (файл не изменён —
+  `contour-smoke.md`); закрыт HTML-сценарий: второе поле `ТекстПисьма`
+  проверено на временном исходящем документе, HTML прочитан через
+  `get_html_context`/`get_html`/`list_html_pages`, документ удалён и пилот
+  возвращён (`testpilot-smoke.md`, `rollback.md`); актуализированы база
+  проверки и предусловия (`final-checks.md`, `preconditions.md`).
+
+sync: origin = `git@github.com:ntin60775/1C-DSH.git`; ветка
+`unica-018-dsh-030-t4` не запушена и пока не влита в `main`; T6 влит в
+`main` (`1795531`), `main` смержен в T4 (`7d43d58`); правки протоколов T4
+закоммичены локально в эту ветку, push и merge — после команды оператора.
