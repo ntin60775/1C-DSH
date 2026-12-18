@@ -66,7 +66,7 @@ MCP-процесс Unica и регистрирует её инструменты
 
 Исправление — у поставщика Unica: убрать value-импорт `resolveReconnectPolicy`,
 заменить вызов явным объектом политики по умолчанию из upgrade guide DSH
-`0.3.0` (`enabled: true`, `initialDelayMs: 500`, `maxDelayMs: 30000`,
+`0.3.0` (публичная копия — в форке DSH; `enabled: true`, `initialDelayMs: 500`, `maxDelayMs: 30000`,
 `maxAttempts: 10`), поднять `@deepseek-ai/dsh-mcp-client` до `0.3.0-rc.2` и
 проверить `createMcpToolDefinition` (в `0.3.0-rc.2` он по-прежнему
 экспортируется из корня с той же формой опций). Локального патча, подмены

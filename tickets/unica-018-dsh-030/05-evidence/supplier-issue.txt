@@ -37,8 +37,6 @@ DSH-плагин Unica собирается с `@deepseek-ai/dsh-mcp-client` `0.
 - DSH 0.3.0-rc.2, upgrade guide «resolveReconnectPolicy is removed from the root» (публичная копия): https://github.com/ntin60775/deepseek-harness/blob/master/docs/upgrade-guide/v0.3.0-rc.2/mcp-client-reconnect-policy-export-removed/guide.md
 - `@deepseek-ai/dsh-mcp-client` 0.3.0-rc.2, корневые экспорты: https://github.com/deepseek-ai/deepseek-harness/blob/dsh-v0.3.0-rc.2/packages/mcp/mcp-client/src/index.ts
 
----
-
 === ссылка в docs/UNICA.md ===
 75:Ишью поставщику: https://github.com/IngvarConsulting/unica/issues/3742
 
@@ -55,5 +53,9 @@ DSH-плагин Unica собирается с `@deepseek-ai/dsh-mcp-client` `0.
 {"author":"ntin60775","createdAt":"2026-12-18T11:55:10Z","url":"https://github.com/ntin60775/1C-DSH/issues/32#issuecomment-7839617045"}
 
 === на базе 1795531 ===
-0
-0
+$ git show 1795531:docs/UNICA.md | grep -n "Долг плагин-моста Unica"
+(совпадений нет, exit 1)
+$ git show 1795531:docs/UNICA.md | grep -n "ingvarconsulting/unica/issues/3742"
+(совпадений нет, exit 1)
+$ git show 1795531:docs/UNICA.md | grep -n "0.2.2-rc.5"
+(совпадений нет, exit 1)

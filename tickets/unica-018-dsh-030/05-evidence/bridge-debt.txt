@@ -1,5 +1,9 @@
 К5.1 — долг плагин-моста Unica (T5, unica-018-dsh-030)
 
+Обновлено после публикации ишью (18.12.2026): ссылка на ишью —
+https://github.com/IngvarConsulting/unica/issues/3742; текст долга — по
+состоянию docs/UNICA.md на HEAD.
+
 Источник: ветка unica-018-dsh-030-t5, база 1795531; изменения тикета — коммит
 a833cdb (docs/UNICA.md); доказательства добавлены следующим коммитом.
 
@@ -30,24 +34,24 @@ MCP-процесс Unica и регистрирует её инструменты
 
 Исправление — у поставщика Unica: убрать value-импорт `resolveReconnectPolicy`,
 заменить вызов явным объектом политики по умолчанию из upgrade guide DSH
-`0.3.0` (`enabled: true`, `initialDelayMs: 500`, `maxDelayMs: 30000`,
+`0.3.0` (публичная копия — в форке DSH; `enabled: true`, `initialDelayMs: 500`, `maxDelayMs: 30000`,
 `maxAttempts: 10`), поднять `@deepseek-ai/dsh-mcp-client` до `0.3.0-rc.2` и
 проверить `createMcpToolDefinition` (в `0.3.0-rc.2` он по-прежнему
 экспортируется из корня с той же формой опций). Локального патча, подмены
 пакета и форка Unica у контура нет.
 
-Ишью поставщику: ISSUE_URL — подставить URL после публикации.
+Ишью поставщику: https://github.com/IngvarConsulting/unica/issues/3742
 
 ## Грепы по docs/UNICA.md
 
-$ grep -nE "0\.2\.2-rc\.5|resolveReconnectPolicy|своя копия пакета|Исправление — у поставщика|Локального патча|ISSUE_URL" docs/UNICA.md
+$ grep -nE "0\.2\.2-rc\.5|resolveReconnectPolicy|своя копия пакета|Исправление — у поставщика|Локального патча|ingvarconsulting/unica/issues/3742" docs/UNICA.md
 59:`@deepseek-ai/dsh-mcp-client` `0.2.2-rc.5`, а её мост импортирует из корня
 60:пакета `resolveReconnectPolicy` — экспорт, снятый в DSH `0.3.0` (его
 62:экспортируются по-прежнему). У плагина своя копия пакета: профиль ставит
 63:`0.2.2-rc.5` в дерево зависимостей плагина, импорт разрешается в неё, а не
 67:Исправление — у поставщика Unica: убрать value-импорт `resolveReconnectPolicy`,
 72:экспортируется из корня с той же формой опций). Локального патча, подмены
-75:Ишью поставщику: ISSUE_URL — подставить URL после публикации.
+75:Ишью поставщику: https://github.com/IngvarConsulting/unica/issues/3742
 
 ## python3 tests/test_unica_versions.py
 

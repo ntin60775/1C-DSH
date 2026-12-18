@@ -1,6 +1,6 @@
 # Черновик ишью в IngvarConsulting/unica
 
-Статус: утверждён оператором и опубликован 18.12.2026: https://github.com/IngvarConsulting/unica/issues/3742
+Статус: утверждён оператором и опубликован агентом по его поручению 18.12.2026: https://github.com/IngvarConsulting/unica/issues/3742
 
 ## Заголовок
 
