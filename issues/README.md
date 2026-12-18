@@ -23,3 +23,14 @@
 - [02 — Unica 0.18: bsl-analyzer не докачивается сам, doctor не сверяет артефакты с манифестом](02-unica-bsl-analyzer-doctor.md) — open; метки: bug
 - [03 — Ворктри 1С: прогон pytest требует venv тестпилота, команда не воспроизводится между агентами](03-worktree-test-python.md) — open; метки: bug
 - [04 — Поставка расширения: навыки вели на unica.run push, push падает на Form.xml](04-push-vs-ibcmd-extension.md) — open; метки: bug
+- [05 — Ворктри 1С: init_worktree оставляет профиль testpilot для неперенесённой базы](05-worktree-init-secondary-base-profile.md) — open; метки: bug
+- [06 — После мержа тикета основная тестовая ИБ остаётся со старой версией расширения](06-post-merge-main-infobase.md) — open; метки: enhancement
+- [07 — Unica не создаёт CommandModule.bsl команд объекта метаданных](07-unica-commandmodule-bsl.md) — open; метки: bug
+- [08 — Unica command.set не задаёт Group: команды раздела получают неверную группу](08-unica-command-group.md) — open; метки: bug
+- [09 — Unica не умеет включать видимость подсистемы расширения в командном интерфейсе](09-unica-subsystem-visibility.md) — open; метки: bug
+- [10 — Unica item.add не создаёт ProgressBarField (ПолеИндикатора)](10-unica-progressbar-field.md) — open; метки: bug
+- [11 — Unica: у CommonCommand нельзя задать Group/синоним и удалить команду](11-unica-commoncommand.md) — open; метки: bug
+- [12 — unica-source-gate блокирует чтение src через sed как запись](12-source-gate-blocks-sed-read.md) — open; метки: bug
+- [13 — Гейт visible-launch блокирует pgrep по тексту команды](13-visible-launch-gate-false-positive.md) — open; метки: bug
+- [14 — Ворктри до подъёма своего стенда смотрит 1c_db.url в основную ИБ](14-worktree-db-url-main.md) — open; метки: bug
+- [15 — Сессия стартует с погашенным 1c-db: MCP-инструменты не смонтированы до ручного подъёма](15-1c-db-proxy-not-started.md) — open; метки: enhancement
