@@ -121,6 +121,17 @@ def main():
 		base.mkdir(parents=True)
 		real_id = "4c0e1c86-1be6-4b40-9f78-0a8c9b3d2773"
 		(base / "DoNotCopy.txt").write_text(f"1С:Предприятие\n{real_id}\n", encoding="utf-8")
+		# config — только генерация конфига под базу (его зовёт init_worktree.sh,
+		# чтобы KB-ссылка на build/.ibsrv/ibases.json резолвилась без стенда).
+		r = sh(pub, proj, "config", str(base))
+		cfg_cmd = proj / "build" / ".ibsrv" / "ibases.json"
+		cfg_cmd_text = cfg_cmd.read_text(encoding="utf-8") if cfg_cmd.exists() else ""
+		_lib.check(
+			"config пишет ibases.json под базу и печатает путь",
+			r.returncode == 0 and str(cfg_cmd) in r.stdout
+			and f"path: {base}" in cfg_cmd_text and real_id in cfg_cmd_text,
+			f"rc={r.returncode}, out={r.stdout[:200]!r}, err={r.stderr[:200]!r}",
+		)
 		r = sh(pub, proj, "start")
 		cfg = (proj / "build" / ".ibsrv" / "ibases.json")
 		got_id = ""

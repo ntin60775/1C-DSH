@@ -89,11 +89,20 @@ view/check/diff (перепроверка)`. План `apply` не меняет 
    (TTL 20 мин). Файловая база изолируется сама: `File=` относительный путь
    от каталога `v8project.yaml` — у каждого ворктри своя; общая файловая
    база — только явный `db-share` (инвариант 7).
-5. **Ворктри инициализируется**
-   `"$DSH_1C_ROOT/scripts/init_worktree.sh" <ворктри>` — копирует
-   `v8project.local.yaml`, `build/tools/`, профили testpilot, инстансы,
-   свою файловую базу, паки `.agents/skills`; unica-вызов из
-   неинициализированного ворктри блокируется. `contour.local.json` init не
+5. **Ворктри создаётся и инициализируется одной командой** —
+   `"$DSH_1C_ROOT/scripts/worktree_new.sh" <путь> -b <ветка>` (внутри
+   `git worktree add` и `init_worktree.sh`; `--empty-ib` и `--share-base`
+   пробрасываются); существующий ворктри —
+   `"$DSH_1C_ROOT/scripts/init_worktree.sh" <ворктри>`. Init переносит
+   `v8project.local.yaml`, профили testpilot, `db-instances.yaml`,
+   `.agents/skills`, `.agents/packs`, `tools/` (только отсутствующие),
+   `build/tools/`, `build/hash-storages/` (по условию базы), свою файловую
+   базу и генерирует `build/.ibsrv/ibases.json` под базу ворктри; `vendor/`,
+   `.local/` и производное (`.gitmark`, `*-map.html`, `.scratch`,
+   `test-results`, `__pycache__`, данные `build/.ibsrv`) не переносятся.
+   В конце init проверяет входы и печатает точный список недостающего;
+   unica-вызов из неинициализированного ворктри блокируется.
+   `contour.local.json` init не
    копирует: факт url у дерева появляется только со своим стендом, без него
    строки базы не монтируются (скилл `1c-db-data`). Абсолютный `File=` в
    скопированном `v8project.local.yaml` (и `base` профилей testpilot)

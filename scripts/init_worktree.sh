@@ -18,21 +18,29 @@
 #   1б. Копирует машино-локальные входы (профили testpilot, инстансы) с той же
 #      нормализацией base профилей; contour.local.json не копируется — факт
 #      url у каждого дерева свой
-#   2. Копирует build/tools/ (артефакты инструментов v8-runner)
+#   1в. Дополняет .agents/skills, .agents/packs и tools/ только отсутствующими
+#      файлами (существующие не перезаписываются; в git эти входы не живут)
+#   2. Дополняет build/tools/ (артефакты инструментов v8-runner) так же, без
+#      перезаписи и без вложенной копии при повторном запуске
 #   3. Разбирается с базой (см. «База» ниже)
 #   4. Копирует build/hash-storages/ — только если состояние базы совпадает
 #      с основным деревом (иначе инкрементальное состояние невалидно)
+#   4б. Генерирует build/.ibsrv/ibases.json под базу ворктри (не копия из
+#      основного дерева: в файле путь базы, копия указывала бы на чужую)
 #   5. Legacy Vanessa-артефакты (tools/VAParams.*) — копирует, если есть,
 #      с предупреждением: старый тест-стек выведен из контура
 #   6. Маркер контура: test — только для локальной файловой базы внутри
 #      дерева; Srvr=/внешняя файловая база остаются prod без маркера
 #   7. --share-base: пишет .dsh/1c/db-share строкой realpath(корень) и
 #      предупреждает, если файл не покрыт git-ignore
-#   8. Проверяет результат
+#   8. Проверяет результат и при ошибке печатает точный список недостающего
 #
 # НЕ делает (в отличие от канона omp): не ставит плагины — контур живёт в
 # пакете DSH на машине ($DSH_1C_ROOT), проектные данные попадают в ворктри
 # checkout'ом; машино-локальные входы копируются шагом 1б, проверка — шаг 8.
+# НЕ переносит тяжёлое и производное: vendor/ (бинарники .cf/.cfe), .local/
+# (память раннера и хеши базы — у копии своя), build/.ibsrv/data, .gitmark,
+# *-map.html, .scratch, test-results, __pycache__.
 #
 # База:
 #   File=<относительный путь> — у каждого дерева своя файловая база.
@@ -277,42 +285,70 @@ for f in .dsh/1c/testpilot/profiles.yaml .dsh/1c/db-instances.yaml; do
 	fi
 done
 
-# 1в. Паки стандартов (.agents/skills) в git не живут: гейт пака и
-# стилевой чекер ищут их в дереве. Без копии в ворктри run_gates отвечает
-# «паков нет: гейтов 0», и проверка выглядит зелёной при выключенных гейтах.
-if [[ -d "$MAIN_TREE/.agents/skills" && ! -d "$WORKTREE/.agents/skills" ]]; then
-	mkdir -p "$WORKTREE/.agents"
-	cp -a "$MAIN_TREE/.agents/skills" "$WORKTREE/.agents/skills"
-	echo "✓ .agents/skills (паки, машино-локальный)"
+# Дополнить каталог ворктри отсутствующими файлами из основного дерева.
+# Существующее не перезаписывается. Копируется содержимое (`/.`), иначе
+# `cp -r` в уже существующий каталог создаёт вложенную копию.
+copy_missing_dir() { # $1 — относительный путь каталога, $2 — подпись
+	local rel="$1" label="${2:-$1}"
+	local src="$MAIN_TREE/$rel" dst="$WORKTREE/$rel"
+	local before after
+	[[ -d "$src" ]] || return 1
+	mkdir -p "$dst"
+	before="$(find "$dst" -mindepth 1 -printf '.' 2>/dev/null | wc -c)"
+	if ! cp -a -n "$src/." "$dst/" 2>/dev/null; then
+		echo "⚠ копирование $label: часть файлов не скопирована" >&2
+		ERRORS=$((ERRORS + 1))
+	fi
+	after="$(find "$dst" -mindepth 1 -printf '.' 2>/dev/null | wc -c)"
+	if [[ $after -gt $before ]]; then
+		echo "✓ $label (дополнено отсутствующее: $((after - before)))"
+	else
+		echo "• $label — уже на месте"
+	fi
+	return 0
+}
+
+# 1в. .agents/skills и .agents/packs в git не живут: гейт пака и стилевой
+# чекер ищут их в дереве. Без паков run_gates отвечает «паков нет: гейтов 0»,
+# и проверка выглядит зелёной при выключенных гейтах.
+if [[ -d "$MAIN_TREE/.agents/skills" ]]; then
+	copy_missing_dir .agents/skills .agents/skills
+fi
+if [[ -d "$MAIN_TREE/.agents/packs" ]]; then
+	copy_missing_dir .agents/packs .agents/packs
+fi
+
+# 1г. tools/: каталог целиком в .gitignore, checkout приносит только ранее
+# добавленные в git файлы; машино-локальные ibsrv.sh, mcp/,
+# syntax-check-excludes.txt, AGENTS.md дополняем, не перезаписывая
+# существующие.
+if [[ -d "$MAIN_TREE/tools" ]]; then
+	copy_missing_dir tools tools/
 fi
 
 # 2. build/tools/
 mkdir -p "$WORKTREE/build"
 if [[ -d "$MAIN_TREE/build/tools" ]]; then
-	cp -r "$MAIN_TREE/build/tools" "$WORKTREE/build/tools"
-	echo "✓ build/tools/"
+	copy_missing_dir build/tools build/tools/
 else
 	echo "✗ нет $MAIN_TREE/build/tools — в основном дереве выполни tools-download" >&2
 	ERRORS=$((ERRORS + 1))
 fi
 
 # 3. Legacy Vanessa-артефакты: старый тест-стек выведен из контура, но если
-# проект ими ещё пользуется — копируем (шаблон предпочтительнее готового
-# файла: в готовом абсолютный путь базы основного дерева).
+# проект ими ещё пользуется — файлы уже дополнены шагом 1г; здесь только
+# предупреждение (в готовом файле абсолютный путь базы основного дерева).
 mkdir -p "$WORKTREE/tools"
-if [[ -f "$MAIN_TREE/tools/VAParams.template.json" ]]; then
-	cp -p "$MAIN_TREE/tools/VAParams.template.json" "$WORKTREE/tools/VAParams.template.json"
-	echo "⚠ legacy: tools/VAParams.template.json скопирован (Vanessa вне контура)"
-elif [[ -f "$MAIN_TREE/tools/VAParams.json" ]]; then
-	cp -p "$MAIN_TREE/tools/VAParams.json" "$WORKTREE/tools/VAParams.json"
+if [[ -f "$WORKTREE/tools/VAParams.template.json" ]]; then
+	echo "⚠ legacy: tools/VAParams.template.json (Vanessa вне контура)"
+elif [[ -f "$WORKTREE/tools/VAParams.json" ]]; then
 	chmod 600 "$WORKTREE/tools/VAParams.json" 2>/dev/null || true
-	echo "⚠ legacy: tools/VAParams.json скопирован как есть — проверь ПутьКИнфобазе:" >&2
+	echo "⚠ legacy: tools/VAParams.json — проверь ПутьКИнфобазе:" >&2
 	echo "  в нём может быть путь базы ОСНОВНОГО дерева" >&2
 fi
-if [[ -f "$MAIN_TREE/tools/va-env.local.json" && ! -f "$WORKTREE/tools/va-env.local.json" ]]; then
-	cp -p "$MAIN_TREE/tools/va-env.local.json" "$WORKTREE/tools/va-env.local.json"
+if [[ -f "$WORKTREE/tools/va-env.local.json" ]]; then
 	chmod 600 "$WORKTREE/tools/va-env.local.json" 2>/dev/null || true
-	echo "⚠ legacy: tools/va-env.local.json скопирован"
+	echo "⚠ legacy: tools/va-env.local.json"
 fi
 
 # 4. База
@@ -396,10 +432,27 @@ else
 	echo "  замок гейта unica_source_gate (TTL 20 минут)."
 fi
 
+# 4б. build/.ibsrv/ibases.json — конфиг публикации под базу ворктри. KB
+# проекта ссылается на этот файл, а он содержит путь базы дерева: копия из
+# основного дерева указывала бы на чужую базу. Генерируем той же функцией,
+# что publish_ib.sh start; data/ и логи стенда не переносим.
+PUBLISH_CONFIG_EXPECTED=0
+if [[ "$CONNECTION_LC" == file=* ]]; then
+	IB_BASE="$WORKTREE/${CONNECTION:5}"
+	if [[ -d "$IB_BASE" ]]; then
+		PUBLISH_CONFIG_EXPECTED=1
+		if CONFIG_OUT="$(cd "$WORKTREE" && bash "$SELF_DIR/publish_ib.sh" config "$IB_BASE" 2>&1)"; then
+			echo "✓ build/.ibsrv/ibases.json (конфиг публикации под базу ворктри)"
+		else
+			echo "✗ build/.ibsrv/ibases.json не сгенерирован: $CONFIG_OUT" >&2
+			ERRORS=$((ERRORS + 1))
+		fi
+	fi
+fi
+
 # 5. build/hash-storages/ — инкрементальное состояние сборки
 if [[ $COPY_HASHES -eq 1 && -d "$MAIN_TREE/build/hash-storages" ]]; then
-	cp -r "$MAIN_TREE/build/hash-storages" "$WORKTREE/build/hash-storages"
-	echo "✓ build/hash-storages/"
+	copy_missing_dir build/hash-storages build/hash-storages/
 elif [[ $COPY_HASHES -eq 0 ]]; then
 	echo "• build/hash-storages/ не копирую: база не совпадает с основным деревом"
 fi
@@ -407,30 +460,79 @@ fi
 # 6. Проверка
 echo ""
 echo "=== Проверка воркспейса ==="
-MISSING=0
-REQUIRED=(v8project.local.yaml v8project.yaml .dsh/1c/contour.json .dsh/1c/testpilot/profiles.yaml)
-for f in "${REQUIRED[@]}"; do
-	if [[ -f "$WORKTREE/$f" ]]; then
-		echo "✓ $f"
-	else
-		echo "✗ $f" >&2
-		MISSING=$((MISSING + 1))
-	fi
-done
-for d in build/tools .agents/skills; do
-	if [[ -d "$WORKTREE/$d" ]]; then
-		echo "✓ $d/"
-	elif [[ "$d" == ".agents/skills" && ! -d "$MAIN_TREE/.agents/skills" ]]; then
-		echo "• $d/ нет и в основном дереве — гейты пака в ворктри недоступны"
-	else
-		echo "✗ $d/" >&2
-		MISSING=$((MISSING + 1))
-	fi
-done
+declare -A MISSING_SEEN=()
+MISSING_LIST=()
 
-if [[ $MISSING -gt 0 || $ERRORS -gt 0 ]]; then
+missing_add() { # $1 — путь относительно корня ворктри; предок уже в списке — не дублируем
+	local path="$1" acc="" part
+	local -a parts=()
+	IFS='/' read -r -a parts <<< "$path"
+	for part in "${parts[@]}"; do
+		acc="${acc:+$acc/}$part"
+		[[ -n "${MISSING_SEEN[$acc]:-}" ]] && return 0
+	done
+	MISSING_SEEN["$path"]=1
+	MISSING_LIST+=("$path")
+	return 0
+}
+
+present_in_worktree() {
+	[[ -e "$WORKTREE/$1" || -L "$WORKTREE/$1" ]]
+}
+
+verify_file() { # $1 — обязательный файл
+	if [[ -f "$WORKTREE/$1" ]]; then
+		echo "✓ $1"
+	else
+		missing_add "$1"
+	fi
+}
+
+verify_tree() { # $1 — каталог, зеркалируемый из основного дерева
+	local rel="$1" entry
+	if [[ -L "$WORKTREE/$rel" || ! -d "$WORKTREE/$rel" ]]; then
+		missing_add "$rel"
+		return 0
+	fi
+	echo "✓ $rel/"
+	while IFS= read -r entry; do
+		[[ -z "$entry" ]] && continue
+		if [[ ! -e "$WORKTREE/$rel/$entry" && ! -L "$WORKTREE/$rel/$entry" ]]; then
+			missing_add "$rel/$entry"
+		fi
+	done < <(cd "$MAIN_TREE/$rel" && find . -mindepth 1 -printf '%P\n' | sort)
+}
+
+for f in v8project.local.yaml v8project.yaml .dsh/1c/contour.json .dsh/1c/testpilot/profiles.yaml; do
+	verify_file "$f"
+done
+for rel in .agents/skills .agents/packs tools build/tools; do
+	if [[ -d "$MAIN_TREE/$rel" ]]; then
+		verify_tree "$rel"
+	elif present_in_worktree "$rel"; then
+		echo "✓ $rel/"
+	elif [[ "$rel" == ".agents/skills" ]]; then
+		echo "• $rel/ нет и в основном дереве — гейты пака в ворктри недоступны"
+	else
+		echo "• $rel/ нет и в основном дереве — не переносится"
+	fi
+done
+if [[ $COPY_HASHES -eq 1 && -d "$MAIN_TREE/build/hash-storages" ]]; then
+	verify_tree build/hash-storages
+fi
+if [[ $PUBLISH_CONFIG_EXPECTED -eq 1 ]]; then
+	verify_file build/.ibsrv/ibases.json
+fi
+
+if [[ ${#MISSING_LIST[@]} -gt 0 || $ERRORS -gt 0 ]]; then
 	echo ""
-	echo "Не хватает: $MISSING, ошибок: $ERRORS" >&2
+	if [[ ${#MISSING_LIST[@]} -gt 0 ]]; then
+		echo "Не хватает (${#MISSING_LIST[@]}):" >&2
+		printf '  - %s\n' "${MISSING_LIST[@]}" >&2
+	fi
+	if [[ $ERRORS -gt 0 ]]; then
+		echo "Ошибок: $ERRORS" >&2
+	fi
 	exit 1
 fi
 

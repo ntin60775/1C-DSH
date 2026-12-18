@@ -1,32 +1,44 @@
 # Ворктри 1С: скрипт инициализации не переносит все локальные входы
 
-- Статус: open
+- Статус: closed
 - Метки: bug
 - Источник: сессия
 - Проекция: https://github.com/ntin60775/1C-DSH/issues/34
 
 ## Что не так
 
-После создания ворктри агент должен получить готовое рабочее пространство, эквивалентное основному дереву: скиллы, локальные инструменты, конфиги, базы, всё, без чего работа ломается. Сейчас за подготовку отвечает `scripts/init_worktree.sh`, но он неполный, а его запуск не привязан к созданию ворктри жёстко.
+Актуализировано на текущем `main` (18.12.2026).
 
-Ворктри создаётся через `git worktree add` (или средствами DSH) — в него попадают только файлы под git. Затем предполагается запустить `init_worktree.sh`, но после него в ворктри всё равно нет:
+Ворктри наследует только файлы под git; машино-локальные входы проекта в git не живут (gitignore) и после `git worktree add` отсутствуют. Их переносит `scripts/init_worktree.sh`, а навыки (`1c-unica-worktree`, `1c-contour`, `1c-project-bootstrap`) описывают создание в два шага: `git worktree add` + `init_worktree.sh`.
 
-- `.agents/packs` (регламентные паки);
-- `tools/` — `ibsrv.sh`, `mcp/`, `syntax-check-excludes.txt`, `AGENTS.md`;
-- `build/.ibsrv/ibases.json` — генерируемый файл публикации, на него ссылается KB;
-- `.local/` и `vendor/` — нужно решить, нужны ли они в ворктри.
+Текущий `init_worktree.sh` уже переносит: `v8project.local.yaml` (с нормализацией абсолютного `File=` и `base` профилей), профили testpilot, `db-instances.yaml`, `.agents/skills`, `build/tools/`, файловую базу (копия из основного дерева, `--empty-ib`, `--share-base`), `build/hash-storages/` по условию, `.dsh/1c/contour` и `.dsh/1c/db-share`. `contour.local.json` не копируется намеренно.
 
-Кроме того, инструкция состоит из двух шагов (`git worktree add` + `init_worktree.sh`); второй шаг легко не сделать или сделать частично. В erp-mini ворктри `ticket-01-vpf-exchange` после создания не имел `.agents/skills`; после ручного копирования скиллов и запуска `init_worktree.sh` в нём всё ещё не было `tools/` и `build/.ibsrv/ibases.json`, KB-линт падал на ссылках на них. Только после докопирования этих файлов вручную линт стал чистым (146 файлов).
+Чего после init нет и что сломано:
+
+1. `.agents/packs` не копируется.
+2. `tools/` неполный: в основном дереве каталог целиком в `.gitignore`, в git живут только ранее добавленные файлы; машино-локальные `tools/ibsrv.sh`, `tools/mcp/`, `tools/syntax-check-excludes.txt`, `tools/AGENTS.md` в ворктри не попадают.
+3. `build/.ibsrv/ibases.json` не генерируется. KB проекта ссылается на него как на файл (erp-mini: `docs/ops/publish-ibsrv.md`, `docs/services/ext-er/`, `docs/reference/contour.md`), поэтому в свежем ворктри KB-линт красный, пока не поднят стенд. Файл генерирует `scripts/publish_ib.sh start`; в нём путь базы дерева, поэтому копировать его из основного дерева нельзя.
+4. Проверка в конце init смотрит только `v8project.local.yaml`, `v8project.yaml`, `.dsh/1c/contour.json`, профили, `build/tools/`, `.agents/skills/`. Отсутствие `.agents/packs`, локальных `tools/` и `ibases.json` даёт `rc 0` — тихая деградация; при ошибке печатается счётчик, а не точный список недостающего.
+5. Повторный запуск init портит `build/tools/`: `cp -r` в существующий каталог создаёт `build/tools/tools/…` (та же форма в `build/hash-storages/`). Существующие файлы `tools/` не защищены от перезаписи.
+6. Создание ворктри — два шага; второй легко забыть. Гейт `worktree_hint` после `git worktree add` только подсказывает работать в ворктри и init не запускает. Единой команды создания нет.
+
+Проверено на временной фикстуре 18.12.2026: после `init_worktree.sh` с полным набором локальных входов присутствуют `.agents/skills`, `build/tools/`, база, `build/hash-storages/`; отсутствуют `.agents/packs`, игнорируемые `tools/*`, `build/.ibsrv/ibases.json`; init возвращает 0. В erp-mini ворктри `ticket-01-vpf-exchange` создавался так же: `.agents/skills` и локальные `tools/` в нём потом докопированы вручную.
 
 ## Что сделать
 
-1. Сделать `scripts/init_worktree.sh` полным: после его успешного завершения ворктри должен быть рабочим без ручного докопирования. В покрытие добавить `.agents/skills`, `.agents/packs`, `tools/` (только отсутствующие файлы, существующие не перезаписывать), `v8project.local.yaml`, профили testpilot, `db-instances.yaml`, `build/tools`, `build/hash-storages` по условию, базу по решению скрипта. В конце — проверка и точный список недостающего при ошибке.
-2. Убрать зависимость от памяти агента: одна команда для агента должна создавать ворктри и инициализировать его. Вариант — новая `scripts/worktree_new.sh <путь> -b <ветка>` (внутри `git worktree add` и `init_worktree.sh`) либо режим создания в самом `init_worktree.sh`. Скилл описывает один вызов, агент не собирает ворктри по частям.
-3. База по умолчанию — как сейчас: копия из основного дерева; `--empty-ib` и `--share-base` остаются явными исключениями.
-4. Не копировать производное и тяжёлое: `build/.ibsrv` (генерируется), `.gitmark`, `*-map.html`, `.scratch`, `test-results`, `__pycache__`. По `vendor/` и `.local/` зафиксировать решение (копировать, ссылаться или не переносить).
-5. Тесты: расширить `tests/test_init_worktree.py` (новые копии, отсутствие перезаписи, проверка результата, `--empty-ib`/`--share-base`), тест единой команды создания; `pnpm test`, `pnpm typecheck`, python-тесты, линт скиллов, KB-линт.
-6. Обновить `1c-unica-worktree`, `1c-contour`, `1c-project-bootstrap` и документацию под единый вызов.
+1. `scripts/init_worktree.sh`: добавить `.agents/packs`; переносить `tools/` только отсутствующими файлами (существующие не перезаписывать), `build/tools/` и `build/hash-storages/` по условию — merge без перезаписи и без вложенной копии при повторном запуске. Сохранить текущее покрытие (`v8project.local.yaml` с нормализацией, профили testpilot, `db-instances.yaml`, `.agents/skills`, база: копия по умолчанию, `--empty-ib`/`--share-base` явные исключения).
+2. `build/.ibsrv/ibases.json`: генерировать конфиг под базу ворктри при init, не копировать из основного дерева; генерация одна — переиспользовать `publish_ib.sh`. Тогда KB-ссылка резолвится без поднятого стенда.
+3. Не копировать производное и тяжёлое: `build/.ibsrv` (кроме сгенерированного `ibases.json`), `.gitmark`, `*-map.html`, `.scratch`, `test-results`, `__pycache__`. `vendor/` и `.local/` не переносить: vendor — тяжёлые `.cf`/`.cfe` (в erp-mini ~3 ГБ), `.local/` — память раннера и хеши базы, у копии своя.
+4. Проверка в конце init — по всем перенесённым входам, включая `.agents/packs`, локальные `tools/` и `ibases.json` при файловой базе; при ошибке точный список недостающего. Отсутствие необязательного входа в основном дереве — сообщение, не ошибка.
+5. Единая команда: `scripts/worktree_new.sh <путь> -b <ветка>` — `git worktree add` и `init_worktree.sh` с пробросом `--empty-ib`/`--share-base`; навыки и документация описывают один вызов.
+6. Тесты: расширить `tests/test_init_worktree.py` (`.agents/packs`, `tools/` без перезаписи, `build/tools`/`hash-storages` без вложенной копии при повторе, `--empty-ib`/`--share-base`, генерация `ibases.json` с путём ворктри, точный список недостающего при ошибке); отдельный тест `worktree_new.sh`. Проверки: `pnpm test`, `pnpm typecheck`, python-набор, линт скиллов, KB-линт.
+7. Обновить `1c-unica-worktree`, `1c-contour`, `1c-project-bootstrap`, `docs/reference/contour-components.md`, `docs/UNICA.md` под единый вызов и полный состав переноса.
 
-## Отдельный вопрос
+## Сделано
 
-`build/.ibsrv/ibases.json` — генерируемый файл публикации с путём к базе дерева. KB проекта ссылается на него как на файл, поэтому в свежем ворктри линт будет красным, пока не поднят стенд. Решить, как это закрывает инициализация: генерировать конфиг под базу ворктри или не требовать его наличия ссылкой в KB.
+- `scripts/init_worktree.sh` переносит `.agents/packs` и локальные `tools/` (только отсутствующие), дополняет `.agents/skills`, `build/tools/` и `build/hash-storages/` без перезаписи и вложенной копии при повторе, генерирует `build/.ibsrv/ibases.json` под базу ворктри; в конце — проверка входов и точный список недостающего. `vendor/`, `.local/` и производное не переносятся.
+- `scripts/worktree_new.sh <путь> -b <ветка>` создаёт ворктри и запускает init; `--empty-ib` и `--share-base` пробрасываются.
+- `scripts/publish_ib.sh config` — единая генерация конфига публикации без запуска ibsrv.
+- Тесты: `tests/test_init_worktree.py` (новые копии, отсутствие перезаписи, повторный init, `--empty-ib`, точный список недостающего, `worktree_new.sh`), `tests/test_publish_ib.py` (`config`).
+- Скиллы `1c-unica-worktree`, `1c-contour`, `1c-project-bootstrap` и документация обновлены под единый вызов.
+- Проверки: `pnpm test` (573 теста), `pnpm typecheck`, python-набор (35 файлов), линт скиллов, KB-линт — зелёные.

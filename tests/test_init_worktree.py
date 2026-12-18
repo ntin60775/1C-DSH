@@ -10,6 +10,11 @@ git-ignore.
 invariant: docs/plans/tree-base-isolation.md, «Модель» — база ворктри своя
 копия (относительный путь от корня), чужая/внешняя привязка не переносится
 молча; «Ограничения» — путь вне основного дерева нормализовать некуда.
+ spec: issues/01-worktree-ignored-inputs.md (GitHub #34) — init переносит
+ все машино-локальные входы (`.agents/packs`, `tools/`, `build/.ibsrv/ibases.json`
+ под базу ворктри), не перезаписывает существующее, не вкладывает каталоги
+ при повторе, в конце печатает точный список недостающего; единая команда
+ создания ворктри — `scripts/worktree_new.sh`.
 
 Фикстуры — временный git-репозиторий с основным деревом и настоящим
 `git worktree`; ожидаемые пути берутся из раскладки фикстуры, не из кода
@@ -24,6 +29,7 @@ from pathlib import Path
 
 REPO = Path(__file__).resolve().parent.parent
 SCRIPT = REPO / "scripts" / "init_worktree.sh"
+NEW_SCRIPT = REPO / "scripts" / "worktree_new.sh"
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _lib import check, script_env, summary  # noqa: E402
 
@@ -109,6 +115,27 @@ def run_init(worktree: Path, *args: str) -> subprocess.CompletedProcess:
 		["bash", str(SCRIPT), str(worktree), *args],
 		capture_output=True, text=True, cwd=str(worktree.parent),
 		env=script_env())
+
+
+def run_new(cwd: Path, *args: str) -> subprocess.CompletedProcess:
+	return subprocess.run(
+		["bash", str(NEW_SCRIPT), *args],
+		capture_output=True, text=True, cwd=str(cwd),
+		env=script_env())
+
+
+def seed_local_extras(main: Path) -> None:
+	"""Игнорируемые входы, которые checkout в ворктри не приносит."""
+	packs = main / ".agents" / "packs" / "pack-one"
+	packs.mkdir(parents=True, exist_ok=True)
+	(packs / "README.md").write_text("pack\n", encoding="utf-8")
+	skills = main / ".agents" / "skills" / "skill-one"
+	skills.mkdir(parents=True, exist_ok=True)
+	(skills / "SKILL.md").write_text("skill\n", encoding="utf-8")
+	(main / "tools" / "mcp").mkdir(parents=True, exist_ok=True)
+	(main / "tools" / "ibsrv.sh").write_text("main-ibsrv\n", encoding="utf-8")
+	(main / "tools" / "mcp" / "srv.py").write_text("mcp\n", encoding="utf-8")
+	(main / "tools" / "AGENTS.md").write_text("tools agents\n", encoding="utf-8")
 
 
 def yaml_scalar(raw: str) -> str:
@@ -417,6 +444,190 @@ def case_share_base(base: Path) -> None:
 	      not (refused / ".dsh" / "1c" / "db-share").exists())
 
 
+def case_full_inputs(base: Path) -> None:
+	"""Полный перенос: packs, tools, ibases под свою базу; производное — нет."""
+	main = make_main(base / "full")
+	seed_main(main, f"File={main}/build/ib")
+	seed_local_extras(main)
+	(main / "build" / "tools" / "extra.txt").write_text("extra\n", encoding="utf-8")
+	(main / "build" / "hash-storages").mkdir(parents=True)
+	(main / "build" / "hash-storages" / "state.bin").write_text("state\n", encoding="utf-8")
+	(main / "build" / ".ibsrv" / "data").mkdir(parents=True)
+	(main / "build" / ".ibsrv" / "ibases.json").write_text(
+		"server:\n  port: 1414\ndatabase:\n  path: MAIN\n", encoding="utf-8")
+	(main / "build" / ".ibsrv" / "data" / "x").write_text("d\n", encoding="utf-8")
+	for rel in ("vendor", ".local", ".gitmark", ".scratch", "test-results", "__pycache__"):
+		(main / rel).mkdir(parents=True, exist_ok=True)
+		(main / rel / "x").write_text("x\n", encoding="utf-8")
+	(main / "docs-map.html").write_text("map\n", encoding="utf-8")
+	worktree = add_worktree(main, base / "full" / "wt-full")
+	# Существующее в ворктри не перезаписывается при дозаполнении.
+	(worktree / "tools").mkdir(parents=True)
+	(worktree / "tools" / "ibsrv.sh").write_text("own-ibsrv\n", encoding="utf-8")
+	own_skill = worktree / ".agents" / "skills" / "existing"
+	own_skill.mkdir(parents=True)
+	(own_skill / "SKILL.md").write_text("own-skill\n", encoding="utf-8")
+	result = run_init(worktree)
+	out = result.stdout + result.stderr
+	check("full: init exit 0", result.returncode == 0, out[-1200:])
+	check("full: .agents/packs перенесены",
+	      (worktree / ".agents" / "packs" / "pack-one" / "README.md").is_file())
+	check("full: новое в .agents/skills дополнено",
+	      (worktree / ".agents" / "skills" / "skill-one" / "SKILL.md").is_file())
+	check("full: существующий .agents/skills не перезаписан",
+	      (own_skill / "SKILL.md").read_text(encoding="utf-8") == "own-skill\n")
+	check("full: локальные tools перенесены",
+	      (worktree / "tools" / "mcp" / "srv.py").is_file()
+	      and (worktree / "tools" / "AGENTS.md").is_file(),
+	      "нет tools/mcp/srv.py или tools/AGENTS.md")
+	check("full: существующий tools не перезаписан",
+	      (worktree / "tools" / "ibsrv.sh").read_text(encoding="utf-8") == "own-ibsrv\n")
+	check("full: build/tools дополнен",
+	      (worktree / "build" / "tools" / "extra.txt").is_file())
+	check("full: build/hash-storages перенесены",
+	      (worktree / "build" / "hash-storages" / "state.bin").is_file())
+	ibases = worktree / "build" / ".ibsrv" / "ibases.json"
+	ibases_text = ibases.read_text(encoding="utf-8") if ibases.is_file() else ""
+	check("full: ibases.json сгенерирован под базу ворктри",
+	      ibases.is_file() and f"path: {worktree / 'build' / 'ib'}" in ibases_text
+	      and "path: MAIN" not in ibases_text,
+	      ibases_text[:300])
+	check("full: build/.ibsrv/data не перенесён",
+	      not (worktree / "build" / ".ibsrv" / "data").exists())
+	for rel in ("vendor", ".local", ".gitmark", ".scratch", "test-results",
+	            "__pycache__", "docs-map.html"):
+		check(f"full: производное не перенесено: {rel}",
+		      not (worktree / rel).exists())
+
+	second = run_init(worktree)
+	out2 = second.stdout + second.stderr
+	check("full: повторный init exit 0", second.returncode == 0, out2[-1000:])
+	check("full: повторный init не вкладывает build/tools",
+	      not (worktree / "build" / "tools" / "tools").exists())
+	check("full: повторный init не вкладывает build/hash-storages",
+	      not (worktree / "build" / "hash-storages" / "hash-storages").exists())
+	(worktree / "tools" / "ibsrv.sh").write_text("own-ibsrv-2\n", encoding="utf-8")
+	run_init(worktree)
+	check("full: повторный init не перезаписывает tools",
+	      (worktree / "tools" / "ibsrv.sh").read_text(encoding="utf-8") == "own-ibsrv-2\n")
+
+
+def case_empty_ib(base: Path) -> None:
+	"""--empty-ib: пустая база, hash-storages не переносится, ibases под неё."""
+	main = make_main(base / "emptyib")
+	seed_main(main, f"File={main}/build/ib")
+	(main / "build" / "hash-storages").mkdir(parents=True)
+	(main / "build" / "hash-storages" / "state.bin").write_text(
+		"state\n", encoding="utf-8")
+	worktree = add_worktree(main, base / "emptyib" / "wt-empty")
+	result = run_init(worktree, "--empty-ib")
+	out = result.stdout + result.stderr
+	check("empty-ib: init exit 0", result.returncode == 0, out[-1000:])
+	check("empty-ib: база создана пустой",
+	      (worktree / "build" / "ib").is_dir()
+	      and not (worktree / "build" / "ib" / "1Cv8.1CL").exists())
+	check("empty-ib: build/hash-storages не перенесён",
+	      not (worktree / "build" / "hash-storages").exists())
+	check("empty-ib: маркер test", marker_of(worktree) == "test",
+	      repr(marker_of(worktree)))
+	ibases = worktree / "build" / ".ibsrv" / "ibases.json"
+	check("empty-ib: ibases.json под пустую базу ворктри",
+	      ibases.is_file()
+	      and f"path: {worktree / 'build' / 'ib'}" in ibases.read_text(encoding="utf-8"),
+	      ibases.read_text(encoding="utf-8") if ibases.is_file() else "нет")
+
+
+def case_missing_list(base: Path) -> None:
+	"""Недостающее в конце — точный список и ненулевой rc, маркера нет."""
+	main = make_main(base / "missing")
+	seed_main(main, "File=build/ib")
+	worktree = add_worktree(main, base / "missing" / "wt-missing")
+	(worktree / "v8project.yaml").unlink()
+	(worktree / ".dsh" / "1c" / "contour.json").unlink()
+	result = run_init(worktree)
+	out = result.stdout + result.stderr
+	check("missing: rc 1 при недостающем", result.returncode == 1,
+	      f"rc={result.returncode} {out[-800:]}")
+	check("missing: напечатан список с числом",
+	      "Не хватает (2):" in out, out[-800:])
+	check("missing: список называет v8project.yaml",
+	      "  - v8project.yaml" in out, out[-800:])
+	check("missing: список называет contour.json",
+	      "  - .dsh/1c/contour.json" in out, out[-800:])
+	check("missing: маркер не поставлен", marker_of(worktree) is None,
+	      repr(marker_of(worktree)))
+
+
+def case_worktree_new(base: Path) -> None:
+	"""Единая команда: git worktree add + полный init в одном вызове."""
+	main = make_main(base / "new")
+	seed_main(main, f"File={main}/build/ib")
+	seed_local_extras(main)
+	target = base / "new" / "wt-one"
+	result = run_new(main, str(target), "-b", "branch-one")
+	out = result.stdout + result.stderr
+	check("new: exit 0", result.returncode == 0, out[-1200:])
+	check("new: ворктри создан", target.is_dir())
+	branch = subprocess.run(
+		["git", "-C", str(main), "show-ref", "--verify", "--quiet", "refs/heads/branch-one"])
+	check("new: ветка создана", branch.returncode == 0)
+	check("new: паки перенесены",
+	      (target / ".agents" / "packs" / "pack-one" / "README.md").is_file())
+	check("new: локальные tools перенесены",
+	      (target / "tools" / "mcp" / "srv.py").is_file())
+	check("new: база скопирована",
+	      (target / "build" / "ib" / "1Cv8.1CL").is_file())
+	check("new: маркер test", marker_of(target) == "test",
+	      repr(marker_of(target)))
+	ibases = target / "build" / ".ibsrv" / "ibases.json"
+	check("new: ibases.json под базу ворктри",
+	      ibases.is_file()
+	      and f"path: {target / 'build' / 'ib'}" in ibases.read_text(encoding="utf-8"))
+
+	empty = base / "new" / "wt-empty"
+	result = run_new(main, str(empty), "-b", "branch-empty", "--empty-ib")
+	out = result.stdout + result.stderr
+	check("new: --empty-ib проброшен", result.returncode == 0, out[-1000:])
+	check("new: --empty-ib дал пустую базу",
+	      (empty / "build" / "ib").is_dir()
+	      and not (empty / "build" / "ib" / "1Cv8.1CL").exists())
+
+	share = base / "new" / "wt-share"
+	result = run_new(main, str(share), "-b", "branch-share",
+	                 "--share-base", str(main))
+	out = result.stdout + result.stderr
+	db_share = share / ".dsh" / "1c" / "db-share"
+	check("new: --share-base проброшен", result.returncode == 0, out[-1000:])
+	check("new: db-share записан realpath владельца",
+	      db_share.is_file()
+	      and db_share.read_text(encoding="utf-8").splitlines() == [str(main.resolve())])
+
+	sub = main / "sub"
+	sub.mkdir()
+	from_sub = base / "new" / "wt-sub"
+	result = run_new(sub, str(from_sub), "-b", "branch-sub")
+	check("new: из подкаталога основного дерева",
+	      result.returncode == 0 and from_sub.is_dir(),
+	      (result.stdout + result.stderr)[-800:])
+
+	bad = base / "new" / "wt-nobranch"
+	result = run_new(main, str(bad))
+	out = result.stdout + result.stderr
+	check("new: без -b отказ rc 2", result.returncode == 2,
+	      f"rc={result.returncode} {out[-400:]}")
+	check("new: без -b ворктри не создан", not bad.exists())
+
+	result = run_new(main, str(target), "-b", "branch-dup")
+	out = result.stdout + result.stderr
+	check("new: существующий путь — отказ rc 2",
+	      result.returncode == 2 and "уже существует" in out, out[-400:])
+
+	result = run_new(main, str(base / "new" / "wt-branchdup"), "-b", "branch-one")
+	out = result.stdout + result.stderr
+	check("new: существующая ветка — отказ rc 2",
+	      result.returncode == 2 and "ветка уже существует" in out, out[-400:])
+
+
 def main() -> int:
 	with tempfile.TemporaryDirectory(prefix="init-worktree-") as tmp:
 		base = Path(tmp).resolve()
@@ -431,6 +642,10 @@ def main() -> int:
 		case_outside_v8project(base)
 		case_outside_profile(base)
 		case_share_base(base)
+		case_full_inputs(base)
+		case_empty_ib(base)
+		case_missing_list(base)
+		case_worktree_new(base)
 	return summary()
 
 

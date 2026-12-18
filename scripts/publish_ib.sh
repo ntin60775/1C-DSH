@@ -2,10 +2,12 @@
 # publish_ib.sh — HTTP-публикация тестовой базы для API-контура (автономный
 # сервер 1С ibsrv, без Apache и root).
 #
-# Использование: publish_ib.sh start|stop|status [--instance ИМЯ] [путь-к-базе]
+# Использование: publish_ib.sh start|stop|status|config [--instance ИМЯ] [путь-к-базе]
 #   start  — поднять публикацию (идемпотентно: живую не трогает), ждёт
 #            готовности, печатает хвост E2E_PUBLISH_JSON {url, port, pid,
 #            ibsrv_cmd} — его читают API-тесты и агент;
+#   config — только сгенерировать ibases.json под базу и напечатать его путь,
+#            без запуска ibsrv (его зовёт init_worktree.sh для KB-ссылок);
 #   stop   — погасить публикацию; status — exit 0, если жива.
 #   --instance — инстанс мультистенда из .dsh/1c/db-instances.yaml
 #            (#37): порт — publish_port записи (8414 остаётся за main),
@@ -116,6 +118,75 @@ PY
 	case "$BASE" in /*) ;; *) BASE="$ROOT/$BASE" ;; esac
 	WORK="$ROOT/build/.ibsrv-$INSTANCE"
 	echo "→ инстанс $INSTANCE: база $BASE, публикация :$PORT"
+fi
+
+# Конфиг публикации: одна генерация для start и config. Пишется до запуска
+# ibsrv (в start), поэтому его можно получить без сервера и без установки
+# ibsrv — init_worktree.sh закрывает им ссылку KB на build/.ibsrv/ibases.json.
+write_ibases_config() {
+	mkdir -p "$WORK"
+	python3 - "$WORK/ibases.json" "$PORT" "$BASE" "$ROOT/.dsh/1c/contour.json" <<'PY'
+import json, pathlib, re, sys, uuid
+out, port, base, cfg_path = sys.argv[1:5]
+services = []
+try:
+    pub = json.loads(pathlib.Path(cfg_path).read_text(encoding="utf-8")).get("1c", {}).get("publish", {})
+    services = pub.get("http_services") or []
+except Exception:
+    pass
+# infobase.id — только настоящий UUID базы: случайный оставляет зомби
+# (сервер жив, HTTP не биндит, ошибок нет). Источник — DoNotCopy.txt,
+# его пишет дистрибутив 1С:ERP в каталог базы (issue #12, грабля 2);
+# нет файла — uuid4 (на части баз случайный работал).
+bid = ""
+dnc = pathlib.Path(base) / "DoNotCopy.txt"
+if dnc.exists():
+    m = re.search(
+        r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
+        dnc.read_text(encoding="utf-8", errors="replace"))
+    bid = m.group(0) if m else ""
+lines = [
+    "server:",
+    "  address: 127.0.0.1",
+    f"  port: {port}",
+    "database:",
+    f"  path: {base}",
+    "infobase:",
+    f"  id: {bid or uuid.uuid4()}",
+    "  name: e2e-publish",
+    "  distribute-licenses: yes",
+    "  schedule-jobs: deny",
+    "  disable-local-speech-to-text: no",
+    "  access-right-audit-events-recording: no",
+    "http:",
+    "  - base: /",
+]
+entries = []
+for svc in services:
+    if isinstance(svc, str):
+        svc = {"name": svc}
+    rows = [f"        - name: {svc['name']}"]
+    ext = svc.get("extension") or svc.get("extension-name") or ""
+    if ext:
+        # Сервис расширения: без extension-name платформа его не видит
+        # (живая проба: /hs/<root>/… до ключа 503, после 401).
+        rows.append(f"          extension-name: {ext}")
+    rows.append(f"          root: {svc.get('root') or svc['name']}")
+    rows.append("          publish: true")
+    entries.append("\n".join(rows))
+if entries:
+    lines.append("    http-services:")
+    lines.append("      service:")
+    lines.extend(entries)
+pathlib.Path(out).write_text("\n".join(lines) + "\n", encoding="utf-8")
+PY
+}
+
+if [ "$CMD" = "config" ]; then
+	[ -d "$BASE" ] || { echo "✗ нет каталога базы: $BASE" >&2; exit 2; }
+	write_ibases_config
+	echo "$WORK/ibases.json"
+	exit 0
 fi
 
 # ── резолв ibsrv: env/contour → режим distrobox:* (только контейнеры) →
@@ -232,61 +303,7 @@ start)
 	# все /hs/* отдавали 404, найдено живой проверкой). Коды диагностики:
 	# 401 = опубликован и ждёт Basic, 503 = не опубликован/неизвестный
 	# корень; 404/405 на пути без /hs/ ничего не доказывают.
-	python3 - "$WORK/ibases.json" "$PORT" "$BASE" "$ROOT/.dsh/1c/contour.json" <<'PY'
-import json, pathlib, re, sys, uuid
-out, port, base, cfg_path = sys.argv[1:5]
-services = []
-try:
-    pub = json.loads(pathlib.Path(cfg_path).read_text(encoding="utf-8")).get("1c", {}).get("publish", {})
-    services = pub.get("http_services") or []
-except Exception:
-    pass
-# infobase.id — только настоящий UUID базы: случайный оставляет зомби
-# (сервер жив, HTTP не биндит, ошибок нет). Источник — DoNotCopy.txt,
-# его пишет дистрибутив 1С:ERP в каталог базы (issue #12, грабля 2);
-# нет файла — uuid4 (на части баз случайный работал).
-bid = ""
-dnc = pathlib.Path(base) / "DoNotCopy.txt"
-if dnc.exists():
-    m = re.search(
-        r"[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}",
-        dnc.read_text(encoding="utf-8", errors="replace"))
-    bid = m.group(0) if m else ""
-lines = [
-    "server:",
-    "  address: 127.0.0.1",
-    f"  port: {port}",
-    "database:",
-    f"  path: {base}",
-    "infobase:",
-    f"  id: {bid or uuid.uuid4()}",
-    "  name: e2e-publish",
-    "  distribute-licenses: yes",
-    "  schedule-jobs: deny",
-    "  disable-local-speech-to-text: no",
-    "  access-right-audit-events-recording: no",
-    "http:",
-    "  - base: /",
-]
-entries = []
-for svc in services:
-    if isinstance(svc, str):
-        svc = {"name": svc}
-    rows = [f"        - name: {svc['name']}"]
-    ext = svc.get("extension") or svc.get("extension-name") or ""
-    if ext:
-        # Сервис расширения: без extension-name платформа его не видит
-        # (живая проба: /hs/<root>/… до ключа 503, после 401).
-        rows.append(f"          extension-name: {ext}")
-    rows.append(f"          root: {svc.get('root') or svc['name']}")
-    rows.append("          publish: true")
-    entries.append("\n".join(rows))
-if entries:
-    lines.append("    http-services:")
-    lines.append("      service:")
-    lines.extend(entries)
-pathlib.Path(out).write_text("\n".join(lines) + "\n", encoding="utf-8")
-PY
+	write_ibases_config
 	echo "→ поднимаю публикацию $BASE на :$PORT"
 	# ibsrv сам создаёт IPC-каталог /tmp/<user>.<uid> правами 555 и тут же
 	# не может bind-ить туда сокеты (FATAL channel.hpp:89, Error -13).
@@ -314,7 +331,7 @@ PY
 	print_json "$(pgrep -f -- "--config=$WORK/ibases.json" | head -1)"
 	;;
 *)
-	echo "использование: publish_ib.sh start|stop|status [--instance ИМЯ] [путь-к-базе]" >&2
+	echo "использование: publish_ib.sh start|stop|status|config [--instance ИМЯ] [путь-к-базе]" >&2
 	exit 2
 	;;
 esac

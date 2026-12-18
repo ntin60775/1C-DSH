@@ -116,7 +116,7 @@ Python — stdlib без зависимостей; bash — стартеры и 
 | Unica | `unica_bundle.py` (раскладка бандла профиля), `unica_ping.py`, `unica_versions.py` |
 | Тест-контур | `install_testpilot.sh`, `run_e2e.sh`, `e2e_sweep.py` |
 | Ревью и линт | `bsl_review_join.py`, `lint_skill_frontmatter.py` |
-| Ворктри | `init_worktree.sh` |
+| Ворктри | `worktree_new.sh` (создание и init одной командой), `init_worktree.sh` (инициализация существующего) |
 | Прокси 1c-db | `install_1c_mcp_proxy.sh` |
 
 Скилловый слой несёт свой скрипт: `skills/1c-project-layout/scripts/scaffold.py`
