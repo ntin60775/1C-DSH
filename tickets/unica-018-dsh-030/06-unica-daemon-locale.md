@@ -63,3 +63,7 @@ spawn), `f6ba775` (доки и перекрёстные ссылки), evidence 
 - `06-evidence/pilot-fetch.md` — живой `fetch` на `erp-demo` после обычного
   рестарта хоста (демон `1240477` с `LANG`, MCP без локали, `fetch`/
   `fetch.accept`/`fetch.drop` — ok).
+
+sync: origin настроен; ветка влита в `main` 18.12 (merge `1795531`).
+
+Статус: влит 18.12.

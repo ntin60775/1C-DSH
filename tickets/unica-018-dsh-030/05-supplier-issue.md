@@ -50,4 +50,6 @@ https://github.com/IngvarConsulting/unica/issues/3742, комментарий-с
 Ссылка на ишью есть в `docs/UNICA.md` (раздел «Долг плагин-моста Unica»).
 Локального патча и PR к коду Unica нет.
 
+sync: origin настроен; ветка влита в `main` 18.12 (merge `7e3f5fb`).
+
 Статус: влит 18.12.

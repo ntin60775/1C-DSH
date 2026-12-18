@@ -3,7 +3,7 @@ node_type: plan
 title: "Контур 1C-DSH на DSH 0.3.0-rc.2: Unica 0.18.0, testpilot 1.10.0, канон и смоук"
 service: _platform
 status: active
-unit: open
+unit: done
 upgrade: record
 updated: 2026-12-18
 tags: [plan, unica, testpilot, dsh, contour]
