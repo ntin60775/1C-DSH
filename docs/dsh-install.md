@@ -3,7 +3,7 @@ node_type: guide
 title: Установка контура 1С на DSH
 service: _platform
 status: active
-updated: 2026-12-17
+updated: 2026-12-18
 links:
   relates_to: [dsh-gates.md, UNICA.md, README.md]
   implemented_by: [../package.json, ../cordis.patch.yml, ../scripts/doctor.py]
@@ -25,7 +25,7 @@ links:
 | Node.js + pnpm | сборка плагина TS → `lib/` |
 | python3 | stdlib, без зависимостей: doctor, стартеры, замки |
 | Unica | бандл `@ingvarconsulting/unica` в профиль DSH, версии — `unica.yaml` контура — [UNICA.md](UNICA.md) |
-| Тест-контур | `1c-testpilot` и прокси `1c-mcp-toolkit` на машину: `scripts/install_testpilot.sh`, `scripts/install_1c_mcp_proxy.sh` (пины в скриптах); профили и инстансы — входы проекта, шаг 5 |
+| Тест-контур | `1c-testpilot` и прокси `1c-mcp-toolkit` на машину: `scripts/install_testpilot.sh`, `scripts/install_1c_mcp_proxy.sh` (пины в скриптах); HTML-поля требуют `Testpilot.epf` из релиза testpilot и `TC1C_CODE_EPF` в окружении запуска DSH — раздел «Тест-контур и HTML-поля testpilot»; профили и инстансы — входы проекта, шаг 5 |
 | Профиль DSH | `$DSH_HOME/profiles/<профиль>` (по умолчанию `~/.dsh`) |
 
 Одна версия контура на машину; пина версии на проект нет. Реестр проектов
@@ -91,6 +91,25 @@ HTTP-строки MCP (`1c-db`, инстансы, `1c-kd`) несут полит
 действуют на любую сессию, привязка к роли — позже. Ролевые пресеты
 (стековые и любые будущие) получают доставку тем же хостом: строки
 доставки в их декларациях не нужны.
+
+### Тест-контур и HTML-поля testpilot
+
+`scripts/install_testpilot.sh` ставит `1c-testpilot` и команду
+`~/.local/bin/1c-testpilot`; `Testpilot.epf` скрипт не ставит. HTML-поля
+тонкого клиента работают только с подключённой обработкой `Testpilot.epf`
+из релиза testpilot, на который указывает `TESTPILOT_PIN`:
+
+1. положить `Testpilot.epf` в машино-локальный путь, например
+   `~/.local/share/testpilot/Testpilot.epf` (в проект и ИБ файл не входит);
+2. один раз задать в окружении запуска DSH
+   `TC1C_CODE_EPF=<абсолютный путь к Testpilot.epf>` (ярлык, systemd,
+   профиль оболочки) и перезапустить хост;
+3. доставка передаёт путь строке `mcp-1c-testpilot`; `TC1C_FORM_DETAILS`
+   уже включён, исполнение кода, запросов, метаданных и функций остаётся
+   выключенным.
+
+Без `TC1C_CODE_EPF` MCP-помощник testpilot поднимается, но HTML-поля
+недоступны. Настройка одна на машину; на проект и сессию её не повторяют.
 
 ## 4. Юника
 

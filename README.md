@@ -17,6 +17,10 @@
 1. **Требования.** DSH 0.3.0-rc.2+, Node.js и pnpm, python3 (stdlib),
    Unica — бандлом upstream-плагина в профиль DSH (версии —
    `unica.yaml`, [docs/UNICA.md](docs/UNICA.md)).
+   Тест-контур: `scripts/install_testpilot.sh` и
+   `scripts/install_1c_mcp_proxy.sh`; HTML-поля testpilot требуют
+   `Testpilot.epf` из релиза testpilot и `TC1C_CODE_EPF` в окружении
+   запуска DSH — [docs/dsh-install.md](docs/dsh-install.md).
 2. **Сборка.** `pnpm install && pnpm build` — TypeScript собирается в
    `lib/`; в поставку идут `lib/`, скиллы, команды, патч, локаль и иконка.
 3. **Bundle.** Плагин-менеджер DSH ставит пакет `dsh-1c-contour` в профиль:

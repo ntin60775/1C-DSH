@@ -292,6 +292,11 @@ doctor сверяет наличие пака стиля (раздел project, 
 - `bash "$DSH_1C_ROOT/scripts/install_testpilot.sh"` — venv с
   `1c-testpilot[allure]` (e2e: MCP-команда + pytest-прогоны), симлинк в
   `~/.local/bin`;
+- HTML-поля testpilot: `Testpilot.epf` из релиза testpilot (пин —
+  `TESTPILOT_PIN` в `install_testpilot.sh`) положить в машино-локальный
+  путь и один раз задать `TC1C_CODE_EPF` в окружении запуска DSH; без
+  этого HTML-поля недоступны. Это настройка хоста, не проекта; подробнее
+  — `docs/dsh-install.md`;
 - `bash "$DSH_1C_ROOT/scripts/install_1c_mcp_proxy.sh"` — venv python-прокси
   `1c-db` (встроенный транспорт тулкита — Windows-only, на Linux только
   прокси; клиент подключается сам через `startup;mode=proxy`);
