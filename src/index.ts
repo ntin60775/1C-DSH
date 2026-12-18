@@ -29,6 +29,7 @@ import type { PostToolDecision, PreToolDecision, ToolExecution, ToolExecutionRes
 import type {} from '@deepseek-ai/dsh-working-directory'
 
 import type { ExecutedCall, GateCall, GateState, PostDecision, PreDecision } from './contract.js'
+import { unicaServerName } from './contour.js'
 import { applyDelivery } from './delivery/index.js'
 import { evaluatePre as evaluateAnonPre } from './gates/anon.js'
 import { evaluatePost as evaluateModulePost } from './gates/bsl-module.js'
@@ -48,6 +49,7 @@ import { resolveProject } from './paths.js'
 import { observeResult, sessionStateOf } from './session.js'
 import { createGateState, defaultStateDir } from './state.js'
 import { createStyleChecker } from './style-checker.js'
+import type { UnicaDaemonKeeper } from './unica-daemon.js'
 import { createUnicaDaemonKeeper, isUnicaTool } from './unica-daemon.js'
 
 /** Имя плагина в профиле. */
@@ -98,13 +100,19 @@ function failedResult(result: Readonly<ToolExecutionResult>): boolean {
   return KILLED_BY_SIGNAL_RE.test(text)
 }
 
+/** Шов тестов: готовый сторож демона Unica вместо штатного. */
+export interface ApplyOptions {
+  readonly unicaDaemon?: UnicaDaemonKeeper
+}
+
 /**
  * Подключить гейты контура к хосту.
  * @param ctx - контекст плагина.
+ * @param options - шов тестов: готовый сторож демона Unica.
  */
-export function apply(ctx: Context): void {
+export function apply(ctx: Context, options: ApplyOptions = {}): void {
   const styleChecker = createStyleChecker()
-  const unicaDaemon = createUnicaDaemonKeeper({
+  const unicaDaemon = options.unicaDaemon ?? createUnicaDaemonKeeper({
     warn: (message) => ctx.logger.warn(message),
   })
 
@@ -183,7 +191,7 @@ export function apply(ctx: Context): void {
       }
       if (decision.kind === 'ask') return { kind: 'ask', reason: decision.reason }
     }
-    if (isUnicaTool(exec.name)) {
+    if (isUnicaTool(exec.name, unicaServerName(project))) {
       try {
         await unicaDaemon.ensure()
       } catch (error: unknown) {

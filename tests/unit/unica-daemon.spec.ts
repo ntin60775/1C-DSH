@@ -11,13 +11,14 @@
  * @module tests/unit/unica-daemon.spec
  */
 
+import { rmSync } from 'node:fs'
+
 import { describe, expect, it } from 'vitest'
 
 import type { DaemonProbe, ProcessSnapshot } from '../../src/unica-daemon.js'
 import {
   createUnicaDaemonKeeper,
   daemonEnv,
-  FALLBACK_LOCALE,
   findMcpProcess,
   hostLocale,
   isUnicaTool,
@@ -26,6 +27,8 @@ import {
   parseEnviron,
   planDaemon,
 } from '../../src/unica-daemon.js'
+import { apply } from '../../src/index.js'
+import { createFixture } from '../helpers/fixture.js'
 
 /** Бинарь Unica из cmdline MCP-процесса. */
 const BINARY = '/opt/unica/bin/unica'
@@ -55,6 +58,54 @@ function processOf(
   env: Readonly<Record<string, string>> = {},
 ): ProcessSnapshot {
   return { pid, ppid, argv, env }
+}
+
+/** Минимальный контекст плагина: запоминает обработчики событий. */
+interface FakeContext {
+  readonly handlers: Map<string, ((...args: any[]) => any)[]>
+  readonly ctx: unknown
+}
+
+/** Подменить хост: каталог сессии, логгер и подписка на события. */
+function createFakeContext(cwd: string): FakeContext {
+  const handlers = new Map<string, ((...args: any[]) => any)[]>()
+  const ctx = {
+    logger: {
+      warn: () => undefined,
+      info: () => undefined,
+      debug: () => undefined,
+    },
+    on: (event: string, handler: (...args: any[]) => any) => {
+      const list = handlers.get(event) ?? []
+      list.push(handler)
+      handlers.set(event, list)
+      return () => handlers.set(event, (handlers.get(event) ?? []).filter((item) => item !== handler))
+    },
+    get: () => undefined,
+    inject: (_deps: string[], callback: (inner: unknown) => void) => callback(ctx),
+    workingDirectory: {
+      get: () => cwd,
+      ensure: async () => cwd,
+    },
+  }
+  return { handlers, ctx }
+}
+
+/** Агент сессии для события pre-execute. */
+function agentOf(): { session: { id: string; header: Record<string, never> } } {
+  return { session: { id: 's1', header: {} } }
+}
+
+/** Выполнить с подменённым корнем состояния контура. */
+async function withStateDir<T>(dir: string, body: () => Promise<T> | T): Promise<T> {
+  const previous = process.env['DSH_1C_STATE_DIR']
+  process.env['DSH_1C_STATE_DIR'] = dir
+  try {
+    return await body()
+  } finally {
+    if (previous === undefined) delete process.env['DSH_1C_STATE_DIR']
+    else process.env['DSH_1C_STATE_DIR'] = previous
+  }
 }
 
 /** Командная строка живого демона Unica. */
@@ -97,20 +148,23 @@ describe('снимок процессов /proc', () => {
 })
 
 describe('выбор UTF-8 локали', () => {
-  it('эффективная локаль: непустой LC_ALL перекрывает LANG', () => {
+  it('эффективная локаль: LC_ALL перекрывает LC_CTYPE, LC_CTYPE — LANG', () => {
     expect(isUtf8Locale({ LANG: 'ru_RU.UTF-8' })).toBe(true)
     expect(isUtf8Locale({ LANG: 'ru_RU.utf8' })).toBe(true)
     expect(isUtf8Locale({ LC_ALL: 'C.UTF-8' })).toBe(true)
+    expect(isUtf8Locale({ LC_CTYPE: 'C.UTF-8' })).toBe(true)
     expect(isUtf8Locale({ LANG: 'C' })).toBe(false)
     expect(isUtf8Locale({})).toBe(false)
     expect(isUtf8Locale({ LANG: 'ru_RU.UTF-8', LC_ALL: 'C' })).toBe(false)
     expect(isUtf8Locale({ LANG: 'C', LC_ALL: 'ru_RU.UTF-8' })).toBe(true)
+    expect(isUtf8Locale({ LANG: 'ru_RU.UTF-8', LC_CTYPE: 'C' })).toBe(false)
+    expect(isUtf8Locale({ LANG: 'C', LC_CTYPE: 'ru_RU.UTF-8', LC_ALL: 'C' })).toBe(false)
   })
 
   it('LANG хоста при UTF-8, иначе C.UTF-8', () => {
     expect(hostLocale({ LANG: 'ru_RU.UTF-8' })).toBe('ru_RU.UTF-8')
     expect(hostLocale({ LANG: 'en_US.utf8' })).toBe('en_US.utf8')
-    expect(hostLocale({ LANG: 'C' })).toBe(FALLBACK_LOCALE)
+    expect(hostLocale({ LANG: 'C' })).toBe('C.UTF-8')
     expect(hostLocale({})).toBe('C.UTF-8')
   })
 })
@@ -140,6 +194,15 @@ describe('окружение демона', () => {
       .toBe('ru_RU.UTF-8')
     expect(daemonEnv({ ...UNICA_ENV, LANG: 'ru_RU.UTF-8', LC_ALL: 'C' }, { LANG: 'ru_RU.UTF-8' })['LC_ALL'])
       .toBe('ru_RU.UTF-8')
+  })
+
+  it('управляющую локаль LC_CTYPE переопределяет, заданную UTF-8 не трогает', () => {
+    const override = daemonEnv({ ...UNICA_ENV, LANG: 'ru_RU.UTF-8', LC_CTYPE: 'C' }, { LANG: 'ru_RU.UTF-8' })
+    expect(override['LC_CTYPE']).toBe('ru_RU.UTF-8')
+    expect(override['LANG']).toBe('ru_RU.UTF-8')
+    const keep = daemonEnv({ ...UNICA_ENV, LANG: 'C', LC_CTYPE: 'en_US.UTF-8' }, { LANG: 'ru_RU.UTF-8' })
+    expect(keep['LC_CTYPE']).toBe('en_US.UTF-8')
+    expect(keep['LANG']).toBe('C')
   })
 })
 
@@ -257,11 +320,65 @@ describe('решение о демоне по снимку процессов', 
 })
 
 describe('инструменты Unica', () => {
-  it('распознаются по префиксу MCP-имени', () => {
+  it('распознаются общим разбором имён: обе живые формы MCP', () => {
     expect(isUnicaTool('mcp__unica__unica_run_0123456789ab')).toBe(true)
+    expect(isUnicaTool('mcp__unica__unica_view_8ba7af26408e')).toBe(true)
+    expect(isUnicaTool('mcp__plugin_unica_unica__unica_view_8ba7af26408e')).toBe(true)
+    expect(isUnicaTool('mcp__plugin_unica_unica__unica.run')).toBe(true)
     expect(isUnicaTool('mcp__unica__view')).toBe(true)
     expect(isUnicaTool('mcp__1c-db__execute_query')).toBe(false)
     expect(isUnicaTool('bash')).toBe(false)
+  })
+})
+
+describe('адаптер плагина: проверка перед вызовом Unica', () => {
+  it('вызывает ensure перед mcp__unica__*, но не для других инструментов', async () => {
+    const fixture = createFixture()
+    try {
+      const calls: string[] = []
+      const keeper = {
+        ensure: async () => {
+          calls.push('ensure')
+          return { action: 'ok' as const }
+        },
+      }
+      const fake = createFakeContext(fixture.tree)
+      apply(fake.ctx as never, { unicaDaemon: keeper })
+      const handler = fake.handlers.get('tools/pre-execute')?.[0] as
+        | ((exec: unknown, next: () => unknown) => Promise<unknown>)
+        | undefined
+      if (handler === undefined) throw new Error('обработчик pre-execute не подключён')
+      await withStateDir(fixture.stateDir, async () => {
+        const next = () => {
+          calls.push('next')
+          return { kind: 'allow' }
+        }
+        const unica = await handler(
+          { name: 'mcp__unica__unica_view_8ba7af26408e', arguments: {}, agent: agentOf() },
+          next,
+        )
+        expect(unica).toEqual({ kind: 'allow' })
+        expect(calls).toEqual(['ensure', 'next'])
+        calls.length = 0
+
+        const other = await handler(
+          { name: 'write', arguments: { file_path: 'docs/readme.md', content: '' }, agent: agentOf() },
+          next,
+        )
+        expect(other).toEqual({ kind: 'allow' })
+        expect(calls).toEqual(['next'])
+        calls.length = 0
+
+        const otherMcp = await handler(
+          { name: 'mcp__1c-db__execute_query', arguments: {}, agent: agentOf() },
+          next,
+        )
+        expect(otherMcp).toEqual({ kind: 'allow' })
+        expect(calls).toEqual(['next'])
+      })
+    } finally {
+      rmSync(fixture.root, { recursive: true, force: true })
+    }
   })
 })
 
@@ -277,6 +394,9 @@ interface FakeWorld {
   hostEnv: Readonly<Record<string, string>>
   runtime: boolean
   coreIdentity: string | null
+  coreError: string
+  spawnError: string
+  hideSpawnedProcess: boolean
   nextPid: number
   ignoreTerm: boolean
   ignoreKill: boolean
@@ -286,6 +406,9 @@ interface FakeWorld {
 interface FakeOptions {
   readonly runtime?: boolean
   readonly coreIdentity?: string | null
+  readonly coreError?: string
+  readonly spawnError?: string
+  readonly hideSpawnedProcess?: boolean
   readonly hostEnv?: Readonly<Record<string, string>>
   readonly ignoreTerm?: boolean
   readonly ignoreKill?: boolean
@@ -307,6 +430,9 @@ function createFakeWorld(
     hostEnv: options.hostEnv ?? { LANG: 'ru_RU.UTF-8' },
     runtime: options.runtime ?? true,
     coreIdentity: options.coreIdentity === undefined ? CORE_IDENTITY : options.coreIdentity,
+    coreError: options.coreError ?? '',
+    spawnError: options.spawnError ?? '',
+    hideSpawnedProcess: options.hideSpawnedProcess ?? false,
     nextPid: 500,
     ignoreTerm: options.ignoreTerm ?? false,
     ignoreKill: options.ignoreKill ?? false,
@@ -322,16 +448,24 @@ function createFakeWorld(
     runtimeAvailable: () => world.runtime,
     readCoreIdentity: async (binary, env) => {
       world.coreCalls.push({ binary, env })
-      return world.coreIdentity
+      return {
+        identity: world.coreIdentity,
+        error: world.coreIdentity === null ? world.coreError : '',
+      }
     },
     spawn: (binary, args, env) => {
+      if (world.spawnError !== '') {
+        return Promise.resolve({ pid: null, error: world.spawnError })
+      }
       const pid = world.nextPid
       world.nextPid += 1
       const record = { binary, args: [...args], env: { ...env }, pid }
       world.spawned.push(record)
       world.live.add(pid)
-      world.processes.push(processOf(pid, 1, [binary, ...record.args], record.env))
-      return pid
+      if (!world.hideSpawnedProcess) {
+        world.processes.push(processOf(pid, 1, [binary, ...record.args], record.env))
+      }
+      return Promise.resolve({ pid, error: '' })
     },
     kill: (pid, signal) => {
       world.signals.push({ pid, signal })
@@ -386,14 +520,18 @@ describe('сторож демона Unica', () => {
 
   it('core-identity не получен — предупреждение, без сигналов', async () => {
     const warnings: string[] = []
-    const { world, probes } = createFakeWorld([MCP, LOCALE_LESS_DAEMON], { coreIdentity: null })
+    const { world, probes } = createFakeWorld([MCP, LOCALE_LESS_DAEMON], {
+      coreIdentity: null,
+      coreError: 'spawn /opt/unica/bin/unica EACCES',
+    })
     const keeper = createUnicaDaemonKeeper({ warn: (message) => warnings.push(message), probes })
     expect((await keeper.ensure()).action).toBe('unavailable')
     expect(warnings[0]).toContain('core-identity Unica не получен')
+    expect(warnings[0]).toContain('EACCES')
     expect(world.signals).toHaveLength(0)
   })
 
-  it('демон с UTF-8 локалью не трогается, повторные вызовы кэшируются', async () => {
+  it('демон с UTF-8 локалью не трогается; проверяется перед каждым вызовом', async () => {
     const { world, probes } = createFakeWorld([MCP, UTF8_DAEMON])
     const keeper = createUnicaDaemonKeeper({ probes })
     const results = await Promise.all([keeper.ensure(), keeper.ensure()])
@@ -402,8 +540,20 @@ describe('сторож демона Unica', () => {
     expect(world.coreCalls).toHaveLength(1)
     expect(world.spawned).toHaveLength(0)
     expect(world.signals).toHaveLength(0)
-    expect((await keeper.ensure()).action).toBe('skipped')
-    expect(world.reads).toBe(1)
+    expect((await keeper.ensure()).action).toBe('ok')
+    expect(world.reads).toBe(2)
+    expect(world.coreCalls).toHaveLength(2)
+    expect(world.spawned).toHaveLength(0)
+    expect(world.signals).toHaveLength(0)
+  })
+
+  it('демон с LC_CTYPE UTF-8 не трогается', async () => {
+    const daemon = processOf(300, 1, daemonArgv(), { ...UNICA_ENV, LANG: 'C', LC_CTYPE: 'C.UTF-8' })
+    const { world, probes } = createFakeWorld([MCP, daemon])
+    const keeper = createUnicaDaemonKeeper({ probes })
+    expect((await keeper.ensure()).action).toBe('ok')
+    expect(world.signals).toHaveLength(0)
+    expect(world.spawned).toHaveLength(0)
   })
 
   it('перезапускает демон без локали с окружением MCP и LANG хоста', async () => {
@@ -449,6 +599,25 @@ describe('сторож демона Unica', () => {
     ])
     expect(spawned.env['LANG']).toBe('C.UTF-8')
     expect(spawned.env).toMatchObject(UNICA_ENV)
+  })
+
+  it('сбой запуска демона — предупреждение с причиной', async () => {
+    const warnings: string[] = []
+    const { world, probes } = createFakeWorld([MCP], { spawnError: 'spawn /opt/unica/bin/unica ENOENT' })
+    const keeper = createUnicaDaemonKeeper({ warn: (message) => warnings.push(message), probes })
+    expect((await keeper.ensure()).action).toBe('unavailable')
+    expect(warnings[0]).toContain('не удалось запустить демон Unica')
+    expect(warnings[0]).toContain('ENOENT')
+    expect(world.spawned).toHaveLength(0)
+  })
+
+  it('таймаут появления демона — отказ, а не успех', async () => {
+    const warnings: string[] = []
+    const { world, probes } = createFakeWorld([MCP], { hideSpawnedProcess: true })
+    const keeper = createUnicaDaemonKeeper({ warn: (message) => warnings.push(message), probes })
+    expect((await keeper.ensure()).action).toBe('unavailable')
+    expect(warnings[0]).toContain('демон Unica не поднялся после запуска')
+    expect(world.spawned).toHaveLength(1)
   })
 
   it('добивает демон SIGKILL, если он не ушёл после SIGTERM', async () => {

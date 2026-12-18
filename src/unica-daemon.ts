@@ -19,11 +19,10 @@
 import { execFile, spawn } from 'node:child_process'
 import { accessSync, constants, readdirSync, readFileSync, statSync } from 'node:fs'
 
+import { unicaVerb } from './contour.js'
+
 /** Локаль, когда у хоста нет UTF-8 `LANG`. */
 export const FALLBACK_LOCALE = 'C.UTF-8'
-
-/** Сколько не проверять заново подтверждённый UTF-8 демон. */
-const READY_TTL_MS = 30_000
 
 /** Предел чтения `core-identity`. */
 const CORE_IDENTITY_TIMEOUT_MS = 5_000
@@ -78,12 +77,15 @@ export function isUtf8LocaleValue(value: string | undefined): boolean {
 /**
  * Эффективная локаль окружения в UTF-8.
  *
- * POSIX: непустой `LC_ALL` перекрывает `LANG`; пустой или отсутствующий
- * `LC_ALL` оставляет решать `LANG`. Незнакомая локаль — не UTF-8.
+ * POSIX: непустой `LC_ALL` перекрывает `LC_CTYPE`, непустой `LC_CTYPE`
+ * перекрывает `LANG`; пустые и отсутствующие переменные пропускаются.
+ * Незнакомая локаль — не UTF-8.
  */
 export function isUtf8Locale(env: Readonly<Record<string, string | undefined>>): boolean {
   const lcAll = env['LC_ALL']
   if (lcAll !== undefined && lcAll !== '') return isUtf8LocaleValue(lcAll)
+  const lcCtype = env['LC_CTYPE']
+  if (lcCtype !== undefined && lcCtype !== '') return isUtf8LocaleValue(lcCtype)
   return isUtf8LocaleValue(env['LANG'])
 }
 
@@ -99,7 +101,7 @@ export function hostLocale(env: Readonly<Record<string, string | undefined>>): s
  * `UNICA_*` и остальные переменные MCP-процесса не портятся; уже заданная
  * UTF-8 локаль (`LANG`/`LC_ALL`) не перетирается. Если эффективная локаль
  * не UTF-8, переопределяется та переменная, которая ею управляет: непустой
- * `LC_ALL`, иначе `LANG`.
+ * `LC_ALL`, иначе непустой `LC_CTYPE`, иначе `LANG`.
  */
 export function daemonEnv(
   mcpEnv: Readonly<Record<string, string>>,
@@ -109,7 +111,9 @@ export function daemonEnv(
   if (isUtf8Locale(env)) return env
   const locale = hostLocale(hostEnv)
   const lcAll = env['LC_ALL']
+  const lcCtype = env['LC_CTYPE']
   if (lcAll !== undefined && lcAll !== '') env['LC_ALL'] = locale
+  else if (lcCtype !== undefined && lcCtype !== '') env['LC_CTYPE'] = locale
   else env['LANG'] = locale
   return env
 }
@@ -248,6 +252,18 @@ export function planDaemon(input: DaemonPlanInput): DaemonPlan {
   }
 }
 
+/** Итог `--print-core-identity`: идентификатор и причина сбоя. */
+export interface CoreIdentityResult {
+  readonly identity: string | null
+  readonly error: string
+}
+
+/** Итог запуска демона: pid и причина сбоя. */
+export interface SpawnResult {
+  readonly pid: number | null
+  readonly error: string
+}
+
 /** Пробы окружения и процессов — шов для юнит-тестов. */
 export interface DaemonProbe {
   readonly platform: NodeJS.Platform
@@ -255,8 +271,8 @@ export interface DaemonProbe {
   readonly hostEnv: NodeJS.ProcessEnv
   readProcesses(): readonly ProcessSnapshot[]
   runtimeAvailable(binary: string, manifest: string): boolean
-  readCoreIdentity(binary: string, env: Readonly<Record<string, string>>): Promise<string | null>
-  spawn(binary: string, args: readonly string[], env: Readonly<Record<string, string>>): number | null
+  readCoreIdentity(binary: string, env: Readonly<Record<string, string>>): Promise<CoreIdentityResult>
+  spawn(binary: string, args: readonly string[], env: Readonly<Record<string, string>>): Promise<SpawnResult>
   kill(pid: number, signal: NodeJS.Signals): void
   alive(pid: number): boolean
   sleep(ms: number): Promise<void>
@@ -265,7 +281,7 @@ export interface DaemonProbe {
 
 /** Итог проверки демона. */
 export interface EnsureResult {
-  readonly action: 'ok' | 'started' | 'restarted' | 'skipped' | 'unavailable' | 'unsupported'
+  readonly action: 'ok' | 'started' | 'restarted' | 'unavailable' | 'unsupported'
   readonly reason?: string
 }
 
@@ -275,14 +291,11 @@ export interface KeeperOptions {
   readonly warn?: (message: string) => void
   /** Подмена проб для тестов. */
   readonly probes?: Partial<DaemonProbe>
-  /** Срок жизни подтверждённой UTF-8 локали; по умолчанию {@link READY_TTL_MS}. */
-  readonly readyTtlMs?: number
 }
 
 /** Сторож общего демона Unica. */
 export interface UnicaDaemonKeeper {
   ensure(): Promise<EnsureResult>
-  invalidate(): void
 }
 
 /** Командная строка и окружение процесса по pid; `null` — не читается. */
@@ -357,7 +370,7 @@ function defaultRuntimeAvailable(binary: string, manifest: string): boolean {
 function defaultReadCoreIdentity(
   binary: string,
   env: Readonly<Record<string, string>>,
-): Promise<string | null> {
+): Promise<CoreIdentityResult> {
   return new Promise((resolve) => {
     try {
       execFile(
@@ -370,17 +383,23 @@ function defaultReadCoreIdentity(
           maxBuffer: 64 * 1024,
           windowsHide: true,
         },
-        (error, stdout) => {
+        (error, stdout, stderr) => {
           if (error !== null) {
-            resolve(null)
+            const detail = stderr.trim()
+            const message = detail !== ''
+              ? detail
+              : error instanceof Error ? error.message : String(error)
+            resolve({ identity: null, error: message })
             return
           }
           const id = stdout.trim()
-          resolve(id === '' ? null : id)
+          resolve(id === ''
+            ? { identity: null, error: 'пустой вывод --print-core-identity' }
+            : { identity: id, error: '' })
         },
       )
-    } catch {
-      resolve(null)
+    } catch (error: unknown) {
+      resolve({ identity: null, error: error instanceof Error ? error.message : String(error) })
     }
   })
 }
@@ -390,19 +409,32 @@ function defaultSpawn(
   binary: string,
   args: readonly string[],
   env: Readonly<Record<string, string>>,
-): number | null {
-  try {
-    const child = spawn(binary, [...args], {
-      env: { ...env },
-      detached: true,
-      stdio: 'ignore',
-    })
-    child.on('error', () => undefined)
-    child.unref()
-    return child.pid ?? null
-  } catch {
-    return null
-  }
+): Promise<SpawnResult> {
+  return new Promise((resolve) => {
+    try {
+      const child = spawn(binary, [...args], {
+        env: { ...env },
+        detached: true,
+        stdio: 'ignore',
+      })
+      let settled = false
+      const finish = (result: SpawnResult): void => {
+        if (settled) return
+        settled = true
+        resolve(result)
+      }
+      child.once('error', (error) => finish({ pid: null, error: error.message }))
+      child.once('spawn', () => {
+        const pid = child.pid
+        child.unref()
+        finish(pid === undefined
+          ? { pid: null, error: 'процесс запущен без pid' }
+          : { pid, error: '' })
+      })
+    } catch (error: unknown) {
+      resolve({ pid: null, error: error instanceof Error ? error.message : String(error) })
+    }
+  })
 }
 
 /** Сигнал процессу; исчезнувший или чужой — не ошибка сторожа. */
@@ -468,7 +500,7 @@ async function stopDaemons(pids: readonly number[], probe: DaemonProbe): Promise
   return waitStopped(pids, KILL_TIMEOUT_MS, probe)
 }
 
-/** Дождаться появления демона с UTF-8 локалью; живой pid к сроку — успех. */
+/** Дождаться появления демона с UTF-8 локалью; к сроку не дождались — отказ. */
 async function waitForDaemon(
   stateRoot: string,
   coreIdentity: string,
@@ -486,24 +518,27 @@ async function waitForDaemon(
     )
     if (ready) return true
     if (!probe.alive(pid)) return false
-    if (probe.now() >= deadline) return true
+    if (probe.now() >= deadline) return false
     await probe.sleep(POLL_MS)
   }
+}
+
+/** Приписать причину сбоя к сообщению, не раздувая его. */
+function failureSuffix(error: string): string {
+  const text = error.replace(/\s+/g, ' ').trim()
+  return text === '' ? '' : `: ${text.slice(0, 300)}`
 }
 
 /**
  * Создать сторожа демона Unica.
  *
- * `ensure()` безопасен для повторных и параллельных вызовов: подтверждённая
- * UTF-8 локаль держится {@link READY_TTL_MS}, одновременные проверки
+ * `ensure()` проверяет демон на каждом вызове; одновременные проверки
  * сходятся в одну. Любая недоступность — предупреждение и `unavailable`,
  * без исключения.
  */
 export function createUnicaDaemonKeeper(options: KeeperOptions = {}): UnicaDaemonKeeper {
   const warn = options.warn ?? (() => undefined)
   const probe: DaemonProbe = { ...DEFAULT_PROBE, ...options.probes }
-  const readyTtl = options.readyTtlMs ?? READY_TTL_MS
-  let readyUntil = 0
   let inFlight: Promise<EnsureResult> | null = null
 
   const unavailable = (reason: string): EnsureResult => {
@@ -527,25 +562,24 @@ export function createUnicaDaemonKeeper(options: KeeperOptions = {}): UnicaDaemo
     if (!probe.runtimeAvailable(binary, manifest)) {
       return unavailable('рантайм или манифест Unica недоступны')
     }
-    const coreIdentity = await probe.readCoreIdentity(binary, mcp.env)
-    if (coreIdentity === null || coreIdentity.trim() === '') {
-      return unavailable('core-identity Unica не получен')
+    const core = await probe.readCoreIdentity(binary, mcp.env)
+    if (core.identity === null || core.identity.trim() === '') {
+      return unavailable(`core-identity Unica не получен${failureSuffix(core.error)}`)
     }
+    const coreIdentity = core.identity
     const plan = planDaemon({ processes, mcp, hostEnv: probe.hostEnv, coreIdentity })
     if (plan.kind === 'unavailable') return unavailable(plan.reason)
-    if (plan.kind === 'ok') {
-      readyUntil = probe.now() + readyTtl
-      return { action: 'ok' }
-    }
+    if (plan.kind === 'ok') return { action: 'ok' }
     if (plan.stop.length > 0 && !(await stopDaemons(plan.stop, probe))) {
       return unavailable('демон Unica не остановился после сигналов')
     }
-    const pid = probe.spawn(plan.binary, plan.args, plan.env)
-    if (pid === null) return unavailable('не удалось запустить демон Unica')
-    if (!(await waitForDaemon(plan.stateRoot, plan.coreIdentity, pid, probe))) {
+    const spawned = await probe.spawn(plan.binary, plan.args, plan.env)
+    if (spawned.pid === null) {
+      return unavailable(`не удалось запустить демон Unica${failureSuffix(spawned.error)}`)
+    }
+    if (!(await waitForDaemon(plan.stateRoot, plan.coreIdentity, spawned.pid, probe))) {
       return unavailable('демон Unica не поднялся после запуска')
     }
-    readyUntil = probe.now() + readyTtl
     return { action: plan.kind === 'restart' ? 'restarted' : 'started' }
   }
 
@@ -559,7 +593,6 @@ export function createUnicaDaemonKeeper(options: KeeperOptions = {}): UnicaDaemo
 
   return {
     ensure(): Promise<EnsureResult> {
-      if (probe.now() < readyUntil) return Promise.resolve({ action: 'skipped' })
       if (inFlight !== null) return inFlight
       const task = run()
       inFlight = task
@@ -573,13 +606,15 @@ export function createUnicaDaemonKeeper(options: KeeperOptions = {}): UnicaDaemo
       )
       return task
     },
-    invalidate(): void {
-      readyUntil = 0
-    },
   }
 }
 
-/** Инструмент принадлежит Unica: `mcp__unica__*`. */
-export function isUnicaTool(tool: string): boolean {
-  return tool.startsWith('mcp__unica__')
+/**
+ * Инструмент принадлежит Unica: разбор имён общий с гейтами (`unicaVerb`)
+ * покрывает живые формы `mcp__unica__*` и `mcp__plugin_unica_unica__*`.
+ * @param tool - полное имя инструмента DSH.
+ * @param server - имя MCP-сервера Unica в проекте.
+ */
+export function isUnicaTool(tool: string, server = 'unica'): boolean {
+  return unicaVerb(tool, server) !== ''
 }
