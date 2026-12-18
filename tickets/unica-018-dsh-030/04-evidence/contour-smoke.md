@@ -48,15 +48,33 @@ Error: Прямое редактирование исходников 1С заб
 ```
 
 Ожидание: `CONTOUR_DENIED` с внутренним кодом гейта `source-edit`.
-Факт: правка заблокирована, запись аудита `decision: blocked`, гейт
-`unica-source-gate`. Внутренние коды в исходниках:
+Факт: правка заблокирована ошибкой инструмента (в журнале сессии — событие
+`tool/result` с `isError: true`), запись аудита `decision: blocked`, правило
+`unica-source-gate`. Контракт ошибки и коды в исходниках:
 `src/index.ts:58 export const DENIED_CODE = 'CONTOUR_DENIED'`,
 `src/index.ts:172 info: { name: 'ContourDeniedError', code: DENIED_CODE }`,
 `src/gates/unica-source.ts:809 code: 'source-edit'` (аналогично в `lib/`:
-`lib/index.js:48`, `lib/gates/unica-source.js:767`). В тексте ответа инструмента
-модели эти литералы не показаны — виден только `reason`; журнал аудита также не
-содержит поля `code`. То есть блокировка и коды в коде есть, но живой
-модель-видимый вывод не содержит literal `CONTOUR_DENIED`/`source-edit`.
+`lib/index.js:48`, `lib/gates/unica-source.js:767`). Внутренний код отказа
+хоста — `CONTOUR_DENIED`, внутренний код решения гейта — `source-edit`; оба
+присутствуют в контракте, но в человекочитаемый текст ответа и журнал аудита
+не печатаются (в тексте ответа — причина и имя правила). Критерий закрыт на
+уровне контракта ошибки и кода решения гейта; литералы в модель-видимом
+выводе отсутствуют — это факт, а не подмена.
+
+Вызов `edit` на том же дереве (повтор 18.12, P3 панели):
+
+```json
+edit {"file_path": "/home/prog7/home/dev/work/erp-demo/src/cf/Configuration.xml",
+      "old_string": "<Name>УправлениеПредприятием</Name>",
+      "new_string": "<Name>УправлениеПредприятием_T4_EDIT_GATE</Name>"}
+```
+
+Ответ — тот же отказ `Error: Прямое редактирование исходников 1С заблокировано
+(unica-source-gate)` с путём `src/cf/Configuration.xml`. После отказа
+`git status --porcelain=v1` — только `?? .agents/upgrade/lock`,
+`git diff --stat` пуст, строка 35 `src/cf/Configuration.xml` осталась
+`<Name>УправлениеПредприятием</Name>`. Оба входа (`write` и `edit`) гейт
+закрывает.
 
 Контроль чтения: `unica.view` на `main:Configuration` —
 `ok: true`, конфигурация `1С:ERP Управление предприятием 2` (version `2.5.27.81`),

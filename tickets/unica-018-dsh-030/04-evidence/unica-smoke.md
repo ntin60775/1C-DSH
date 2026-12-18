@@ -355,12 +355,60 @@ Error: {"summary": "metadata object `Enum.ВидыЦенностей` has no rol
 правило; отдельный отказ `configurationReadOnly` на этом вызове не сработал,
 поскольку сначала проверяется отсутствие прав у перечисления).
 
+## Повтор цикла EPF с сверкой перед обеими правками (18.12)
+
+Первый откат EPF (17.12) выполнен без записанной сверки `unica.docs` перед
+`attribute.remove` — это замечание панели. Цикл повторён со сверкой перед
+каждой правкой:
+
+1. `unica.docs {query: "attribute.add реквизит внешней обработки
+   ExternalDataProcessor", limit: 5}` → `ok: true`, `searchComplete: true`;
+   совпадения: platform-syntax-help/syntax-context 2/16452,
+   platform-syntax-help/platform-guides 2/279, v8std/public-standards 1/11.
+   `unica.apply` `attribute.add` (реквизит `Т4СмоукРеквизит`, string 50) →
+   план `ok: true`, `executionToken: 33458771-2ad6-462d-9eb6-894d7de50b1f`,
+   `changedFiles: ["ПечатнаяФормаЗаказКлиента.xml"]`; запись токеном →
+   `ok: true`, `summary: metadata apply published atomically`, `mode:
+   published`, `operationCount: 1`; `unica.view` ветки `Attribute` → `total: 1`.
+2. `unica.docs {query: "attribute.remove реквизит внешней обработки
+   ExternalDataProcessor", limit: 5}` → `ok: true`, `searchComplete: true`;
+   совпадения: platform-syntax-help/syntax-context 2/16377,
+   platform-syntax-help/platform-guides 2/273, v8std/public-standards 1/11.
+   `unica.apply` `attribute.remove` (узел `...Attribute.Т4СмоукРеквизит`) →
+   план `ok: true`, `executionToken: c02ff83e-d2fe-4f00-9e3e-e321a4814156`;
+   запись токеном → `ok: true`, `summary: metadata apply published atomically`,
+   `operationCount: 1`; `unica.view` корня EPF → `Attribute` count `0`,
+   `Template` 1, `Module` 1; `git status` пилота — только
+   `?? .agents/upgrade/lock`, `git diff --stat` пуст.
+
+Обе структурные правки повтора выполнены после непустой сверки `unica.docs`;
+пилот в исходном состоянии.
+
 ## Замечание о базе T4
 
 Пункт критерия «на базе T4 живой профиль 0.17.0 и новых операций в нём нет, хотя
-код/канон из T2 уже есть» относится к состоянию до визита; в живой проверке после
-визита профиль уже `0.18.0`, новые операции (`fetch*`, `dependencies.install`)
-в словаре присутствуют. До визита это состояние в данной сессии не перепроверялось.
+код/канон из T2 уже есть». Проверено 2026-12-17 до визита:
+
+```text
+$ python3 -c "import json; d=json.load(open('/home/prog7/.dsh/profiles/web/node_modules/@ingvarconsulting/unica/runtime-manifest.json')); print(d.get('pluginVersion'))"
+0.17.0
+$ git -C /home/prog7/home/dev/personal/1C-DSH/.agents/worktrees/unica-018-dsh-030-t4 show 3199a5a:unica.yaml | sed -n '6,10p'
+tag: v0.18.0          # тег релиза IngvarConsulting/unica; он же тег каталога
+unica: 0.18.0         # ядро (MCP-оркестратор)
+bsl-analyzer: 0.4.8   # движок BSL-анализа
+v8-runner: 0.19.14    # раннер 1С
+min: 0.18.0           # минимальное ядро, ниже которого контур не работает
+$ git ... show 3199a5a:scripts/unica_ping.py | sed -n '39,43p'
+REQUIRED_VERBS = { "view", "apply", "resolve", "search", "check", "diff", "run", "docs",
+  "dependencies.install", "task.get", "task.result", "task.cancel" }
+$ grep -rn "dependencies.install|fetch.accept" /tmp/unica-017/crates --include='*.rs' | wc -l
+0   (клон тега v0.17.0; в клоне v0.18.0 оба глагола есть)
+```
+
+То есть на базе T4 (после T2) в дереве уже 12 глаголов и `unica.yaml` v0.18.0,
+а живой профиль до визита — 0.17.0; новых операций `dependencies.install` /
+`fetch*` в исходниках 0.17.0 нет, в 0.18.0 они есть. После визита живой
+профиль — 0.18.0, новые операции в словаре присутствуют.
 
 Итог К4.2: ping/view/dependencies.install/apply EPF/отказ `right.add` — выполнены;
 `fetch` до рестарта демона под `LANG` падал (`unsupported_operation` до появления

@@ -360,17 +360,27 @@ HTMLDocumentField `ТекстПисьма` нужно не-черновиков�
 
 ## Сценарный запрос чтения формы/скриншота
 
-В сессии запросы на чтение формы и скриншот выполнялись штатными инструментами
-MCP testpilot:
-- `mcp__1c-testpilot__tc_form` (`action: "get_context"`) — чтение формы;
-- `mcp__1c-testpilot__tc_app` (`action: "get_screenshot"`) — скриншот;
+Сценарий смоука (постановка оркестратора сессии пилота): «подключиться к
+тест-клиенту профиля `main`; сделать скриншот; открыть форму
+`Документ.ЭлектронноеПисьмоИсходящее.Форма.ФормаДокумента`, прочитать её;
+проверить HTML-поле `ТекстПисьма`». Ответ агента на запросы и вызванные
+инструменты:
+- запрос «прочитай форму» → `mcp__1c-testpilot__tc_form`
+  (`action: "get_context"`) с `result_mode: full` (форма
+  `Документ.ЭлектронноеПисьмоИсходящее.Форма.ФормаДокумента`, 66 элементов);
+- запрос «сделай скриншот» → `mcp__1c-testpilot__tc_app`
+  (`action: "get_screenshot"`, окно 1918×1008, `complete: true`);
+- запрос «прочитай HTML-поле» → `mcp__1c-testpilot__tc_doc`
+  (`get_html_context`, `presentation: text`,
+  `document_id: a13f49d6-10ce-4e6d-86df-310a54d847b5`, `items[1].text:
+  "Т4 смоук HTML\n"`, `get_html` — 59 символов, `list_html_pages` —
+  `available: true`);
 - дополнительно `mcp__1c-testpilot__tc_session`
   (`launch_client`/`stop_client`/`list_profiles`),
   `mcp__1c-testpilot__tc_window` (`execute_command`),
   `mcp__1c-testpilot__tc_find` (`find_object`/`find_objects`),
   `mcp__1c-testpilot__tc_field` (`click`/`is_visible`/`get_element_actions`),
-  `mcp__1c-testpilot__tc_doc`
-  (`get_html_context`/`get_html`/`list_html_pages`).
+  `mcp__1c-testpilot__tc_doc` (`get_html_context`/`get_html`/`list_html_pages`).
 
 ## Завершение клиента
 

@@ -7,11 +7,31 @@
 
 ## Состояние до визита (база T4)
 
-Живая проверка до визита в этой сессии не выполнялась: сессия начата уже после
-рестарта хоста. По сообщению лида и спеке (`docs/plans/unica-018-dsh-030.md`,
-строки 224–225): до визита профиль `web` держал Unica `0.17.0`, `TC1C_CODE_EPF`
-и `Testpilot.epf` не были заданы, helper в доставке (T3) присутствовал,
-`1c-testpilot 1.10.0` был установлен. Ниже — все факты после визита.
+Факты до визита оркестратор снял 2026-12-17 до обновления профиля:
+
+```text
+$ python3 -c "import json; d=json.load(open('/home/prog7/.dsh/profiles/web/node_modules/@ingvarconsulting/unica/runtime-manifest.json')); print(d.get('pluginVersion'))"
+0.17.0
+$ python3 -c "import json; d=json.load(open('/home/prog7/.dsh/profiles/web/node_modules/@ingvarconsulting/unica/package.json')); print(d.get('version'), d.get('dependencies'))"
+0.17.0 {'@deepseek-ai/dsh-mcp-client': '0.2.2-rc.5', '@modelcontextprotocol/client': '2.2.0'}
+$ env | grep -E '^(DSH_HOME|TC1C_CODE_EPF|DSH_PROFILE|DSH_1C_)=' 
+DSH_PROFILE=web
+DSH_HOME=/home/prog7/.dsh
+(TC1C_CODE_EPF нет)
+$ find /home/prog7/home/dev/work -maxdepth 3 -iname 'Testpilot.epf'
+(пусто)
+$ ~/.local/venvs/1c-testpilot/bin/python -c "import importlib.metadata as m; print(m.version('1c-testpilot'))"
+1.10.0
+$ bash scripts/start_1c_db.sh /home/prog7/home/dev/work/erp-demo --status
+порт 6003: свободен; процессы с базой в cmdline: не найдено;
+лок 1Cv8.1CL: нет; stand-замок: свободен; дисплей: не занят
+```
+
+То есть до визита: профиль `web` держал Unica `0.17.0` с зависимостью
+`@deepseek-ai/dsh-mcp-client 0.2.2-rc.5`, `1c-testpilot 1.10.0` установлен,
+`TC1C_CODE_EPF` и `Testpilot.epf` не заданы, стенд не поднят. Helper T3 был в
+исходниках доставки (`src/delivery/config.ts`), но работающий `lib/` был от
+2026-12-09 и его не содержал (см. ниже). Ниже — факты после визита.
 
 ## Бандл Unica в профиле `web`
 
@@ -74,8 +94,21 @@ python3 -c "import json; m=json.load(open('/home/prog7/.dsh/profiles/web/node_mo
 sha256 39e2d4e34de3fca0916e66bc048b44c93025ebdb5c13bb1fb78f400ec15a4b6d
 ```
 
-Путь совпадает с `TC1C_CODE_EPF`, размер 110128 байт. По сообщению оператора/лида
-это ассет `Testpilot.epf` релиза `1c-testpilot v1.10.0`.
+Путь совпадает с `TC1C_CODE_EPF`. Происхождение — ассет релиза, проверено
+командами:
+
+```sh
+$ gh release view v1.10.0 -R ROCTUP/1c-testpilot --json assets \
+    --jq '.assets[] | "\(.name) \(.size) \(.url)"'
+Testpilot.epf 110128 https://github.com/ROCTUP/1c-testpilot/releases/download/v1.10.0/Testpilot.epf
+$ gh release download v1.10.0 -R ROCTUP/1c-testpilot -p Testpilot.epf \
+    -D /home/prog7/.local/share/testpilot --clobber
+$ sha256sum /home/prog7/.local/share/testpilot/Testpilot.epf
+39e2d4e34de3fca0916e66bc048b44c93025ebdb5c13bb1fb78f400ec15a4b6d  .../Testpilot.epf
+```
+
+Размер файла (`110128`) совпадает с ассетом релиза; sha256 снят с
+загруженного файла.
 
 ## Установленный `1c-testpilot`
 
@@ -173,10 +206,16 @@ TC1C_FORM_DETAILS=true
 
 ## Подтверждение оператора
 
-Подтверждено оператором (сообщение лида): временно править реквизит внешней
-обработки `src/epf/ПечатнаяФормаЗаказКлиента` (EPF; ERF в проекте нет), форму с
-HTML-полем проверять на `Документ.ЭлектронноеПисьмоИсходящее.Форма.ФормаДокумента`,
-после смоука всё откатить.
+Подтверждено оператором (ответ на вопрос оркестратора): временно править
+реквизит внешней обработки `src/epf/ПечатнаяФормаЗаказКлиента` (EPF; ERF в
+проекте нет), форму с HTML-полем проверять на
+`Документ.ЭлектронноеПисьмоИсходящее.Форма.ФормаДокумента`, после смоука всё
+откатить. 18.12 оператор подтвердил замену формы для HTML на
+`Документ.ЭлектронноеПисьмоВходящее.Форма.ФормаДокумента` (форма не открылась:
+документов в базе нет), затем разрешил временно создать исходящий документ
+через `1c-db` с правом оставить его (создан и удалён; см. `rollback.md`,
+`testpilot-smoke.md`).
 
 Итог К4.1: версии/пути/стенд/подтверждение — совпадают; helper в доставке —
-есть в `src/`, но не в собранном `lib/`, который загружен живым хостом.
+есть и в `src/`, и в пересобранном `lib/` (`TC1C_FORM_DETAILS=true` и
+`TC1C_CODE_EPF` в MCP-процессе после рестарта 18.12 10:00).

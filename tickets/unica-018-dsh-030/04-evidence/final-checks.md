@@ -2,7 +2,8 @@
 
 Проверка выполнена 2026-12-18 (Europe/Kaliningrad) в worktree
 `.agents/worktrees/unica-018-dsh-030-t4` (ветка `unica-018-dsh-030-t4`,
-база `3199a5a`; T1–T3 влиты в `main`, T4 добавляет только этот протокол
+база `3199a5a`; T1–T3 влиты в `main`, T4 добавляет отчёт тикета
+`tickets/unica-018-dsh-030/04-erp-demo-smoke.md` и шесть протоколов
 в `tickets/unica-018-dsh-030/04-evidence/`).
 
 ## Команды и результат
@@ -60,6 +61,9 @@ $ python3 .agents/skills/kb-search/gitmark.py lint --strict
 `tests/unit/delivery.spec.ts`, `tests/unit/unica-name.spec.ts`, `unica.yaml`
 и протоколы/evidence юнита в `tickets/unica-018-dsh-030/`. Других
 репозиториев нет.
+
+После коммита протоколов `git status --short` в worktree — пусто
+(`git status --porcelain` без изменений; `lib/` в `.gitignore`).
 
 Исторические отчёты не изменены:
 
