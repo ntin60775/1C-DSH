@@ -6,7 +6,7 @@ status: active
 updated: 2026-12-18
 links:
   relates_to: [dsh-install.md, plans/dsh-contour.md]
-  implemented_by: [../src/contract.ts, ../src/index.ts, ../src/gates/, ../tests/parity/corpus.spec.ts]
+  implemented_by: [../src/contract.ts, ../src/index.ts, ../src/gates/, ../src/unica-daemon.ts, ../tests/parity/corpus.spec.ts]
 ---
 
 # Гейты контура 1С на DSH
@@ -22,8 +22,8 @@ links:
 
 | Событие DSH | Режим | Что делает контур |
 |---|---|---|
-| `agent/created` | serial, до первого хода | стартовые гейты: уборка состояния, контекст сессии, станция КД, локаль демона Unica; субагенты стартовые действия пропускают |
-| `tools/pre-execute` | waterfall | решения до вызова: `allow`, `deny{reason}`, `ask{reason}`; первый deny/ask останавливает цепочку |
+| `agent/created` | serial, до первого хода | стартовые действия: уборка состояния, контекст сессии, станция КД, локаль демона Unica; субагенты стартовые действия пропускают |
+| `tools/pre-execute` | waterfall | решения до вызова: `allow`, `deny{reason}`, `ask{reason}`; первый deny/ask останавливает цепочку; перед вызовом инструмента Unica — проверка локали демона Unica (действие, не решение гейта) |
 | `tools/post-execute` | waterfall | решения после вызова: `accept`, `block{feedback, additionalContexts}`; блоки собираются в один feedback, заметки — в additionalContexts |
 | `tools/result` | emit | наблюдение финального исхода включая ошибку: вход счётчика повторов |
 
@@ -48,12 +48,20 @@ MCP-имена нормализованы под контракт function-name
 | `session_clean` | — | created | выметание просроченных замков инфобаз и файлов состояния старше 7 дней |
 | `session_context` | — | created | контекст старта: проект, раскладка, ворктри — сообщением в сессию |
 | `kd_session_start` | — | created | станция `1c-kd`: станции нет — подъём; станция есть — pid не меняется |
-| `unica_daemon_locale` | — | created + pre (`mcp__unica__*`) | общий демон Unica с UTF-8 локалью: отсутствующий запускается, без UTF-8 локали перезапускается; MCP-процесс/рантайм/манифест/демон недоступны — предупреждение, вызов идёт как обычно (`src/unica-daemon.ts`) |
-
 Колонка «Правило в журнале» — значение поля `rule` в
 `logs/rule-audit.jsonl` (`RULE` в модуле гейта). Имя модуля и имя правила
 расходятся у четырёх гейтов; диагностика по журналу ищет правило, а не гейт.
 Прочерк — гейт журнал не ведёт.
+
+## Локаль демона Unica
+
+`unica_daemon_locale` — не гейт вызова, а проверка окружения: на старте
+сессии (`agent/created`) и перед вызовом инструмента Unica
+(`tools/pre-execute`) контур держит общий демон Unica с UTF-8 локалью —
+отсутствующий запускает, демон без UTF-8 локали перезапускает. Ошибки
+MCP-процесса, рантайма, манифеста или демона — предупреждение, вызов идёт
+как обычно. Контракта гейта, записи в журнале решений и векторов паритета
+у действия нет; модуль — `src/unica-daemon.ts`, поведение — `docs/UNICA.md`.
 
 Граница списков исходников (Т5, решение оператора): охранный
 `SOURCE_PREFIXES` (`src/{cf,cfe}`, `tests/epf`) читают гейт исходников и
