@@ -21,3 +21,4 @@
 
 - [01 — Ворктри 1С: скрипт инициализации не переносит все локальные входы](01-worktree-ignored-inputs.md) — closed; метки: bug
 - [02 — Unica 0.18: bsl-analyzer не докачивается сам, doctor не сверяет артефакты с манифестом](02-unica-bsl-analyzer-doctor.md) — open; метки: bug
+- [03 — Ворктри 1С: прогон pytest требует venv тестпилота, команда не воспроизводится между агентами](03-worktree-test-python.md) — open; метки: bug
