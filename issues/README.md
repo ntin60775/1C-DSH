@@ -34,3 +34,4 @@
 - [13 — Гейт visible-launch блокирует pgrep по тексту команды](13-visible-launch-gate-false-positive.md) — open; метки: bug
 - [14 — Ворктри до подъёма своего стенда смотрит 1c_db.url в основную ИБ](14-worktree-db-url-main.md) — open; метки: bug
 - [15 — Сессия стартует с погашенным 1c-db: MCP-инструменты не смонтированы до ручного подъёма](15-1c-db-proxy-not-started.md) — open; метки: enhancement
+- [16 — Unica: стат-анализ BSL на main после merge, не в тикетном ворктри](16-analyzer-main-after-merge.md) — open; метки: documentation
