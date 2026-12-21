@@ -786,21 +786,28 @@ def main() -> int:
 		hang_python.chmod(0o755)
 		hang_script = hang_dir / "1c-testpilot"
 		hang_script.write_text("# testpilot\n", encoding="utf-8")
-		saved_timeout = doctor_module.TESTPILOT_PROBE_TIMEOUT
-		doctor_module.TESTPILOT_PROBE_TIMEOUT = 0.2
-		try:
-			started = time_module.monotonic()
-			timeout_problem = doctor_module._testpilot_script_problem(
-				str(hang_python), hang_script)
-			elapsed = time_module.monotonic() - started
-		finally:
-			doctor_module.TESTPILOT_PROBE_TIMEOUT = saved_timeout
-		check("Т3: пробный --help с таймаутом — FAIL по таймауту",
-		      isinstance(timeout_problem, str)
-		      and "не уложился" in timeout_problem
-		      and "0.2" in timeout_problem
-		      and elapsed < 3,
-		      f"problem={timeout_problem!r}, elapsed={elapsed:.2f}")
+		probe_helper = getattr(
+			doctor_module, "_testpilot_script_problem", None)
+		if probe_helper is None \
+				or not hasattr(doctor_module, "TESTPILOT_PROBE_TIMEOUT"):
+			check("Т3: пробный --help с таймаутом — FAIL по таймауту",
+			      False, "в doctor нет проверки скрипта testpilot с таймаутом")
+		else:
+			saved_timeout = doctor_module.TESTPILOT_PROBE_TIMEOUT
+			doctor_module.TESTPILOT_PROBE_TIMEOUT = 0.2
+			try:
+				started = time_module.monotonic()
+				timeout_problem = probe_helper(
+					str(hang_python), hang_script)
+				elapsed = time_module.monotonic() - started
+			finally:
+				doctor_module.TESTPILOT_PROBE_TIMEOUT = saved_timeout
+			check("Т3: пробный --help с таймаутом — FAIL по таймауту",
+			      isinstance(timeout_problem, str)
+			      and "не уложился" in timeout_problem
+			      and "0.2" in timeout_problem
+			      and elapsed < 3,
+			      f"problem={timeout_problem!r}, elapsed={elapsed:.2f}")
 
 		# Битый contour.json — FAIL с именем файла (отказ резолвера).
 		fx_broken_contour = t3_fixture(Path(tmp), "t3-broken-contour")
