@@ -1,0 +1,40 @@
+$ python3 tests/test_unica_surface_limits.py
+  OK  спека в «Открытых»
+  OK  трассировка spec в docstring
+
+все проверки прошли
+exit=0
+
+$ gh issue view 3763 --repo IngvarConsulting/unica --json number,state,title,url
+{"number":3763,"state":"OPEN","title":"Команды и подсистемы в расширении: CommandModule, Group и SubsystemsVisibility недоступны поверхности","url":"https://github.com/IngvarConsulting/unica/issues/3763"}
+exit=0
+$ gh issue view 3764 --repo IngvarConsulting/unica --json number,state,title,url
+{"number":3764,"state":"OPEN","title":"item.add не создаёт ProgressBarField (ПолеИндикатора)","url":"https://github.com/IngvarConsulting/unica/issues/3764"}
+exit=0
+$ gh issue view 3765 --repo IngvarConsulting/unica --json number,state,title,url
+{"number":3765,"state":"OPEN","title":"CommonCommand: нельзя задать Group/синоним и удалить команду","url":"https://github.com/IngvarConsulting/unica/issues/3765"}
+exit=0
+
+--- Мутационная проба 1: статус closed и проекция — у ишью 07
+ FAIL ишью 07: статус open
+ FAIL ишью 07: проекция IngvarConsulting/unica/issues/3763
+провалено проверок: 2
+
+--- Мутационная проба 2: строка очереди «Ждёт Unica» удалена
+ FAIL очередь «Ждёт Unica» есть
+ FAIL очередь: 07
+ FAIL очередь: 08
+ FAIL очередь: 09
+ FAIL очередь: 10
+ FAIL очередь: 11
+ FAIL очередь: #3763
+ FAIL очередь: #3764
+ FAIL очередь: #3765
+провалено проверок: 9
+
+--- После восстановления
+  OK  трассировка spec в docstring
+
+все проверки прошли
+exit=0
+$ git status --short issues
