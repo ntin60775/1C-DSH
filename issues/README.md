@@ -36,6 +36,7 @@
 - [15 — Сессия стартует с погашенным 1c-db: MCP-инструменты не смонтированы до ручного подъёма](15-1c-db-proxy-not-started.md) — open; метки: enhancement
 - [16 — 1С: post-merge bsl-анализ и review-worktree для Unica Designer](16-post-merge-analyzer-designer-review.md) — open; метки: enhancement
 - [17 — Список модулей testpilot продублирован в doctor, init_worktree и run_e2e](17-testpilot-module-list-duplication.md) — closed; метки: enhancement
+- [18 — Идентификатор поставки контура: коммит вместо статичной версии и памятка по тегам](18-contour-identity-commit.md) — closed; метки: enhancement
 
 ## Очередь
 
