@@ -24,23 +24,28 @@ API-набор остаётся сессионным. Пример `tests/e2e/te
 """
 from urllib.parse import quote
 
+import importlib.util
 import json
 import os
 import pathlib
 import re
+import shlex
 import subprocess
 import urllib.error
+import urllib.parse
 import urllib.request
 
 import pytest
 
 
-# ── Канал 1c-db: адрес из .dsh/1c/contour.json, самоподъём ──
+# ── Канал 1c-db: адрес правилом дерева, самоподъём ──
 # Тесты читают живой канал через REST-фолбэк прокси и не пишут данные в базу.
-# Фикстура поднимает канал, если стенд молчит или пришёл без анонимизации:
-# целевое состояние — токенизированный канал, всегда и независимо от
-# окружения вызвавшего. Импортов из conftest нет — набор встаёт и в проект
-# со своим conftest.
+# Адрес разрешает общее правило контура ($DSH_1C_ROOT/scripts/contour_paths.py):
+# ворктри без действительного факта своего дерева и без годного db-share
+# отказывает до подъёма стенда. Фикстура поднимает канал, если стенд молчит
+# или пришёл без анонимизации: целевое состояние — токенизированный канал,
+# всегда и независимо от окружения вызвавшего. Импортов из conftest нет —
+# набор встаёт и в проект со своим conftest.
 
 
 def _find_root() -> pathlib.Path:
@@ -52,24 +57,48 @@ def _find_root() -> pathlib.Path:
 
 
 ROOT = _find_root()
-DSH_1C_ROOT = os.environ.get("DSH_1C_ROOT", "")
 
 
 def _contour_script(name: str) -> pathlib.Path:
     """Скрипт контура из пакета: $DSH_1C_ROOT/scripts/<name>."""
-    return pathlib.Path(DSH_1C_ROOT) / "scripts" / name
+    return pathlib.Path(os.environ.get("DSH_1C_ROOT", "")) / "scripts" / name
+
+
+def _contour_paths():
+    """Общий слой контура из пакета: $DSH_1C_ROOT/scripts/contour_paths.py.
+
+    Без DSH_1C_ROOT адрес не разрешается: сырой вход проекта не читается.
+    """
+    root = os.environ.get("DSH_1C_ROOT", "")
+    if not root:
+        pytest.fail(
+            "DSH_1C_ROOT не задан — шаблон разрешает адрес 1c-db правилом "
+            "контура ($DSH_1C_ROOT/scripts/contour_paths.py), а не сырым "
+            "входом проекта; запусти прогон из сессии DSH с плагином контура")
+    path = pathlib.Path(root) / "scripts" / "contour_paths.py"
+    if not path.is_file():
+        pytest.fail(f"в DSH_1C_ROOT={root} нет scripts/contour_paths.py — "
+                    "переменная должна указывать на корень пакета контура")
+    spec = importlib.util.spec_from_file_location("_e2e_contour_paths", path)
+    module = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(module)
+    return module
 
 
 def _origin() -> str:
-    """База url канала без пути (http://host:port) — из contour.json."""
-    cfg = ROOT / ".dsh" / "1c" / "contour.json"
-    contour = json.loads(cfg.read_text(encoding="utf-8")) if cfg.is_file() else {}
-    url = (contour.get("1c_db") or {}).get("url") or ""
-    if not url:
-        raise RuntimeError(
-            "в .dsh/1c/contour.json нет 1c_db.url — контур не разведён "
-            "(навык 1c-project-bootstrap)")
-    return url.rsplit("/", 1)[0]
+    """База url канала без пути (http://host:port) — правило дерева."""
+    cp = _contour_paths()
+    decision = cp.resolve_db(ROOT)
+    if decision.get("kind") == "skip":
+        root_real = str(ROOT.resolve())
+        command = ('bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" '
+                   f"{shlex.quote(root_real)}")
+        pytest.fail(
+            f"адрес 1c-db не разрешён для {root_real}: "
+            f"{decision.get('reason') or 'адрес не разрешён'}\n"
+            f"  подними стенд своего дерева: {command}")
+    split = urllib.parse.urlsplit(cp.db_effective_url(decision))
+    return f"{split.scheme}://{split.netloc}"
 
 
 def http_json(url: str, payload=None, timeout: int = 180):
@@ -122,6 +151,19 @@ def _raise_channel() -> None:
                     f"{(done.stdout + done.stderr).strip()[-400:]}")
 
 
+def _channel_origin() -> str:
+    """Разрешённый адрес; молчащий стенд или канал без токенов поднимается."""
+    origin = _origin()
+    api = f"{origin}/api/execute_query"
+    if not _alive(origin):
+        _raise_channel()
+    elif not _anon_on(api):
+        _raise_channel()
+    assert _anon_on(api), \
+        "канал поднят, но пробы персон не токенизируются — анонимизация не включилась"
+    return origin
+
+
 @pytest.fixture(scope="module")
 def db_origin() -> str:
     """Канал с включённой анонимизацией — на время проб и после них.
@@ -131,15 +173,7 @@ def db_origin() -> str:
     вызвавшего); в остальных случаях ничего не меняется. Подстройки под
     окружение нет: после модуля канал остаётся поднятым и токенизированным.
     """
-    origin = _origin()
-    api = f"{origin}/api/execute_query"
-    if not _alive(origin):
-        _raise_channel()
-    elif not _anon_on(api):
-        _raise_channel()
-    assert _anon_on(api), \
-        "канал поднят, но пробы персон не токенизируются — анонимизация не включилась"
-    yield origin
+    return _channel_origin()
 
 
 @pytest.fixture(scope="module")

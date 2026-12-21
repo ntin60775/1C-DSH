@@ -306,7 +306,16 @@ def main() -> None:
 		# Канарейка расщеплена соседними литералами (python склеивает их
 		# в то же имя): гигиена-греп по имени проекта не ловит сам охранник.
 		_lib.check("набор: без имён проектов и хардкода портов",
-		           "erp-" "demo" not in body and "6003" not in body)
+		           "erp-" "demo" not in body and "6003" not in body
+		           and re.search(r"(?:localhost|(?:\d{1,3}\.){3}\d{1,3}):\d+",
+		                         body) is None)
+		_lib.check("набор: адрес разрешает правило контура, а не contour.json",
+		           "contour_paths.py" in body and "resolve_db" in body
+		           and "contour.json" not in body, body[:200])
+		_lib.check("набор: отказ называет команду подъёма, без DSH_1C_ROOT — "
+		           "явная ошибка",
+		           'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh"' in body
+		           and "DSH_1C_ROOT не задан" in body, body[:200])
 		r = sh("e2e-baseline", "--dir", p11)
 		_lib.check("повтор: файл skip", r.stdout.count("skip") >= 1,
 		           r.stdout[:200])
