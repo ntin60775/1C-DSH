@@ -57,6 +57,10 @@ INPUTS = (
 DEFAULT_DB_URL = "http://127.0.0.1:6003/mcp"
 DEFAULT_KD_URL = "http://127.0.0.1:8060/mcp"
 
+# Маркеры корня проекта 1С — зеркало `PROJECT_MARKERS` (src/paths.ts).
+PROJECT_MARKERS = ("v8project.yaml", "v8project.local.yaml",
+                   "v8project.test.local.yaml")
+
 REGISTRY = "projects.json"
 REGISTRY_VERSION = 1
 # Реестр владельцев порта: <state>/proxies/<port>.json, пишет стартер.
@@ -197,6 +201,22 @@ def is_worktree(root) -> bool:
 		return (Path(root) / ".git").is_file()
 	except OSError:
 		return False
+
+
+def is_project_root(root) -> bool:
+	"""Корень — сам проект 1С, а не каталог внутри чужого (resolveProject).
+
+	Зеркало `resolveProject` (src/paths.ts) и `_is_project_root` (doctor.py):
+	канон `.dsh/1c/contour.json`, маркер `v8project*` либо пара `.dsh` +
+	`src`. Шаринг на каталог внутри проекта недействителен: владельцем
+	объявляется корень дерева.
+	"""
+	root_path = Path(root)
+	if (root_path / LAYOUT_DIRS[0] / "contour.json").is_file():
+		return True
+	if any((root_path / marker).is_file() for marker in PROJECT_MARKERS):
+		return True
+	return (root_path / ".dsh").is_dir() and (root_path / "src").is_dir()
 
 
 def local_fact(root, local, present=True) -> dict:
@@ -527,6 +547,243 @@ def actual_db_url(contour, local, root, state_dir=None):
 def db_fact_url(fact):
 	"""url для монтажа по исходу: own — фактический, остальные — желаемый."""
 	return fact["url"] if fact.get("kind") == "own" else fact["desired"]
+
+
+def _db_input(root, relative):
+	"""JSON-вход дерева: `(data, error)`; отсутствующий файл — `({}, None)`."""
+	hit = find_input(root, relative)
+	if hit is None:
+		return {}, None
+	data, error = load_json(hit[0])
+	if error:
+		return None, f"{hit[1]}: {error}"
+	return data or {}, None
+
+
+def _live_port_owner(url, state_dir):
+	"""Живой владелец порта url по реестру (realpath корня) либо None."""
+	owner = proxy_owner(_url_port(url), state_dir)
+	return _absolute(owner["root"]) if owner is not None else None
+
+
+def _db_channel(contour):
+	"""Эффективный канал дерева: `1c_db.channel`, иначе `default`."""
+	return _string(_object(contour, "1c_db"), "channel", "default")
+
+
+def _query_channel(url):
+	"""Канал из query адреса либо пустая строка (правило `main_channel`)."""
+	try:
+		values = urllib.parse.parse_qs(
+			urllib.parse.urlsplit(url).query).get("channel") or []
+	except ValueError:
+		return ""
+	return values[0] if values else ""
+
+
+def _url_identity(url):
+	"""Схема, хост, эффективный порт и путь адреса; None — не разобран."""
+	try:
+		split = urllib.parse.urlsplit(url)
+		if not split.scheme or not split.hostname:
+			return None
+		port = split.port
+		if port is None:
+			port = {"http": 80, "https": 443}.get(split.scheme.lower())
+		return (split.scheme.lower(), split.hostname.lower(), port, split.path)
+	except ValueError:
+		return None
+
+
+def _db_resolved(kind, url, desired, channel, owner=None):
+	"""Разрешённый адрес: own, share либо desired."""
+	result = {"kind": kind, "url": url, "desired": desired,
+	          "channel": channel}
+	if owner is not None:
+		result["owner"] = owner
+	return result
+
+
+def _db_skip(cause, url, desired, channel, reason, owner, state_dir):
+	"""Отказ адреса: причина, ожидаемый адрес, порт и его живой владелец."""
+	port = _url_port(url)
+	return {
+		"kind": "skip",
+		"cause": cause,
+		"url": url or "",
+		"desired": desired,
+		"channel": channel,
+		"port": port,
+		"port_owner": _live_port_owner(url, state_dir),
+		"owner": owner,
+		"reason": reason,
+	}
+
+
+def _resolve_db_share(tree_root, own_desired, channel, share_root,
+                      state_dir):
+	"""Адрес по годному `db-share`: факт или желание владельца.
+
+	Владелец обязан быть проектом 1С и самим корнем дерева. Годен только
+	владелец-основное дерево (факт либо его желаемый адрес при свободном
+	или своём порте) либо дерево с действительным фактом; владелец-ворктри
+	без действительного факта и цепочки `db-share` не годятся.
+	"""
+	if share_root == tree_root:
+		return _db_skip(
+			"share-broken", own_desired or "", own_desired, channel,
+			"db-share указывает на само дерево", share_root, state_dir)
+	if not Path(share_root).is_dir():
+		return _db_skip(
+			"share-broken", own_desired or "", own_desired, channel,
+			f"db-share: владелец {share_root} не существует",
+			share_root, state_dir)
+	if not is_project_root(share_root):
+		return _db_skip(
+			"share-broken", own_desired or "", own_desired, channel,
+			f"db-share: {share_root} не проект 1С", share_root, state_dir)
+	owner_contour, owner_contour_error = _db_input(share_root, "contour.json")
+	if owner_contour is None:
+		return _db_skip(
+			"share-broken", own_desired or "", own_desired, channel,
+			f"db-share: входы владельца {share_root} не читаются: "
+			f"{owner_contour_error}", share_root, state_dir)
+	owner_local, _ = _db_input(share_root, "contour.local.json")
+	fact = actual_db_url(owner_contour, owner_local, share_root, state_dir)
+	if fact["kind"] == "own":
+		return _db_resolved("share", fact["url"], own_desired, channel,
+		                    share_root)
+	if fact["kind"] == "no-fact":
+		if is_worktree(share_root):
+			return _db_skip(
+				"share-broken", fact["desired"], own_desired, channel,
+				f"db-share: владелец-ворктри {share_root} без "
+				"действительного факта", share_root, state_dir)
+		return _db_resolved("share", fact["desired"], own_desired, channel,
+		                    share_root)
+	if fact["kind"] == "foreign":
+		return _db_skip(
+			"share-broken", fact["desired"], own_desired, channel,
+			f"db-share: local владельца {share_root} принадлежит дереву "
+			f"{fact['owner']}", fact["owner"], state_dir)
+	return _db_skip(
+		"share-broken", fact["desired"], own_desired, channel,
+		f"db-share: порт владельца {share_root} занят живым стендом "
+		f"дерева {fact['owner']}", fact["owner"], state_dir)
+
+
+def resolve_db(root, state_dir=None, explicit=None):
+	"""Правило адреса 1c-db по дереву и его входам (зеркало `resolveDb`).
+
+	Порядок исходов: действительный факт своего дерева (`own`) — сильнее
+	`db-share`; битый или нечитаемый `db-share` — отказ; годный `db-share`
+	— адрес владельца (`share`); порт живого чужого дерева — отказ; ворктри
+	без действительного факта и без годного `db-share` — отказ; основное
+	дерево без факта — желаемый адрес (`desired`). Чужой `root` в local —
+	недействительный факт (основное дерево идёт желаемым, ворктри с годным
+	`db-share` — адресом владельца). Нечитаемые `contour.json` и
+	`contour.local.json` не дают права на чужой адрес: без разрешённого
+	адреса — отказ, молчаливого адреса по умолчанию нет.
+
+	Явный адрес (`--url`, `ONEC_DB_URL`) сужает выбор, но не расширяет его:
+	принимается только при совпадении схемы, хоста, порта, пути и
+	эффективного канала с разрешённым адресом дерева.
+
+	@returns типизированный исход: `own`/`share`/`desired` либо `skip` с
+	         `cause`, `url`, `port`, `port_owner`, `owner`, `reason`.
+	"""
+	tree_root = _absolute(root)
+	contour, contour_error = _db_input(root, "contour.json")
+	if contour is None:
+		contour_data = {}
+		desired = None
+		channel = "default"
+	else:
+		contour_data = contour
+		desired = _string(_object(contour_data, "1c_db"), "url",
+		                  DEFAULT_DB_URL)
+		channel = _db_channel(contour_data)
+	local, local_error = _db_input(root, "contour.local.json")
+	fact = actual_db_url(contour_data, local, root, state_dir) \
+		if contour is not None else None
+	share = db_share_of(root)
+
+	if fact is not None and fact["kind"] == "own":
+		decision = _db_resolved("own", fact["url"], desired, channel)
+	else:
+		decision = None
+	if decision is None and share["kind"] == "broken":
+		decision = _db_skip(
+			"share-broken", desired or "", desired, channel,
+			f"db-share: {share['reason']}",
+			share.get("root") or share.get("line"), state_dir)
+	if decision is None and share["kind"] == "owner":
+		decision = _resolve_db_share(
+			tree_root, desired, channel, share["root"], state_dir)
+	if decision is None and fact is not None \
+			and fact["kind"] == "port-foreign":
+		layer = _object(local, "1c_db") if local is not None else {}
+		fact_url = _string(layer, "url")
+		checked = fact_url if desired is not None \
+			and _string(layer, "desired_url") == desired else desired
+		decision = _db_skip(
+			"port-foreign", checked or "", desired, channel,
+			f"порт {_url_port(checked or '') or '?'} занят живым стендом "
+			f"дерева {fact['owner']}", fact["owner"], state_dir)
+	if decision is None and is_worktree(root):
+		if fact is not None and fact["kind"] == "foreign":
+			decision = _db_skip(
+				"foreign-local", desired or "", desired, channel,
+				f"local принадлежит дереву {fact['owner']}, а не этому",
+				fact["owner"], state_dir)
+		elif contour is None:
+			decision = _db_skip(
+				"input-unreadable", desired or "", desired, channel,
+				f"contour.json: {contour_error}", None, state_dir)
+		else:
+			reason = "ворктри без своего стенда и без db-share"
+			if local_error is not None:
+				reason += f"; contour.local.json: {local_error}"
+			decision = _db_skip(
+				"no-stand", desired or "", desired, channel, reason, None,
+				state_dir)
+	if decision is None:
+		if fact is not None and fact["kind"] == "foreign":
+			port_owner = _live_port_owner(desired or "", state_dir)
+			if port_owner is not None and port_owner != tree_root:
+				decision = _db_skip(
+					"port-foreign", desired or "", desired, channel,
+					f"порт {_url_port(desired or '') or '?'} занят живым "
+					f"стендом дерева {port_owner}", port_owner, state_dir)
+		if decision is None and contour is None:
+			decision = _db_skip(
+				"input-unreadable", desired or "", desired, channel,
+				f"contour.json: {contour_error}", None, state_dir)
+		if decision is None:
+			decision = _db_resolved("desired", desired, desired, channel)
+
+	if explicit is None or decision["kind"] == "skip":
+		return decision
+	allowed = decision["url"]
+	explicit_identity = _url_identity(explicit)
+	allowed_identity = _url_identity(allowed)
+	if explicit_identity is None or allowed_identity is None \
+			or explicit_identity != allowed_identity:
+		return _db_skip(
+			"explicit-url", allowed, desired, channel,
+			f"явный адрес {explicit} не совпадает с разрешённым {allowed}",
+			None, state_dir)
+	explicit_channel = _query_channel(explicit) or channel
+	allowed_channel = _query_channel(allowed) or channel
+	if explicit_channel != allowed_channel:
+		return _db_skip(
+			"explicit-channel", allowed, desired, channel,
+			f"явный адрес {explicit} несёт канал {explicit_channel}, "
+			f"а разрешённый {allowed} — {allowed_channel}",
+			None, state_dir)
+	accepted = dict(decision)
+	accepted["url"] = explicit
+	return accepted
 
 
 def kd_url(contour):

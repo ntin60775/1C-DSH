@@ -425,6 +425,397 @@ def main() -> int:
 		      str((ok, error)))
 		check("реестр: lock-файл не подменяется", (state / (cp.REGISTRY + ".lock")).is_file(), "")
 
+		# ── правило адреса 1c-db (Г1, tickets/worktree-db-url/01-rule-address.md) ──
+		# spec: docs/plans/worktree-db-url.md, Г1 и «Правило и термины».
+		# Ожидаемые значения — realpath фикстур, url из их конфигов и записи
+		# реестра, записанные тестом; матрица повторяет сценарии
+		# tests/unit/delivery.spec.ts и добавляет входы Python-правила.
+		rule_root = root / "rule"
+		rule_root.mkdir()
+		rule_desired = "http://127.0.0.1:6100/mcp"
+		rule_fact = "http://127.0.0.1:6101/mcp"
+		owner_desired = "http://127.0.0.1:6200/mcp"
+		owner_fact = "http://127.0.0.1:6201/mcp"
+
+		def rule_tree(name, contour_url=rule_desired, *, worktree=False,
+		              marker=True, contour_present=True,
+		              share=None, contour_bytes=None, local_bytes=None,
+		              share_bytes=None, channel=None):
+			tree = rule_root / name
+			tree.mkdir()
+			if marker:
+				(tree / "v8project.yaml").write_text("workPath: src\n",
+				                                     encoding="utf-8")
+			if contour_present:
+				data = {"1c_db": {"url": contour_url}}
+				if channel is not None:
+					data["1c_db"]["channel"] = channel
+				path = tree / ".dsh" / "1c" / "contour.json"
+				path.parent.mkdir(parents=True, exist_ok=True)
+				if contour_bytes is not None:
+					path.write_bytes(contour_bytes)
+				else:
+					path.write_text(json.dumps(data), encoding="utf-8")
+			if local_bytes is not None:
+				path = tree / ".dsh" / "1c" / "contour.local.json"
+				path.parent.mkdir(parents=True, exist_ok=True)
+				path.write_bytes(local_bytes)
+			if share is not None or share_bytes is not None:
+				path = tree / ".dsh" / "1c" / "db-share"
+				path.parent.mkdir(parents=True, exist_ok=True)
+				if share_bytes is not None:
+					path.write_bytes(share_bytes)
+				else:
+					path.write_text(share, encoding="utf-8")
+			if worktree:
+				(tree / ".git").write_text("gitdir: /nonexistent\n",
+				                            encoding="utf-8")
+			return tree
+
+		def with_local(tree, url, desired, root_tree=None, explicit_root=None):
+			layer = {
+				"url": url,
+				"desired_url": desired,
+				"root": str((explicit_root or root_tree or tree).resolve()),
+			}
+			path = tree / ".dsh" / "1c" / "contour.local.json"
+			path.parent.mkdir(parents=True, exist_ok=True)
+			path.write_text(json.dumps({"1c_db": layer}),
+			                encoding="utf-8")
+
+		def rule_state(name, records=()):
+			path = rule_root / f"state-{name}"
+			(path / "proxies").mkdir(parents=True, exist_ok=True)
+			for port, owner, url in records:
+				real = str(owner.resolve())
+				key = hashlib.sha1(real.encode("utf-8")).hexdigest()[:8]
+				(path / "proxies" / f"{port}.json").write_text(
+					json.dumps({"root": real, "treeKey": key,
+					            "pid": os.getpid(), "url": url}),
+					encoding="utf-8")
+			return path
+
+		def outcome(tree, state_dir, explicit=None):
+			return cp.resolve_db(tree, state_dir=state_dir, explicit=explicit)
+
+		empty_state = rule_root / "state-empty"
+		foreign = rule_tree("rule-foreign")
+		rule_owner = rule_tree("rule-owner-main",
+		                       contour_url=owner_desired)
+		owner_fact_tree = rule_tree("rule-owner-fact-local",
+		                            contour_url=owner_desired)
+		with_local(owner_fact_tree, owner_fact, owner_desired)
+
+		# own сильнее db-share
+		own_share = rule_tree(
+			"rule-own-share", worktree=True,
+			share=f"{rule_owner.resolve()}\n")
+		with_local(own_share, rule_fact, rule_desired)
+		got = outcome(own_share, empty_state)
+		check("правило own: свой факт сильнее db-share",
+		      got == {"kind": "own", "url": rule_fact,
+		              "desired": rule_desired, "channel": "default"},
+		      str(got))
+
+		# годный share: владелец с фактом
+		share_owner_fact = rule_tree(
+			"rule-share-owner-fact", worktree=True,
+			share=f"{owner_fact_tree.resolve()}\n")
+		got = outcome(share_owner_fact, empty_state)
+		check("правило share: владелец с фактом — его фактический адрес",
+		      got == {"kind": "share", "url": owner_fact,
+		              "desired": rule_desired, "channel": "default",
+		              "owner": str(owner_fact_tree.resolve())},
+		      str(got))
+
+		# годный share: владелец основное дерево без факта
+		share_owner_main = rule_tree(
+			"rule-share-owner-main", worktree=True,
+			share=f"{rule_owner.resolve()}\n")
+		got = outcome(share_owner_main, empty_state)
+		check("правило share: основное дерево без факта — его желаемый адрес",
+		      got == {"kind": "share", "url": owner_desired,
+		              "desired": rule_desired, "channel": "default",
+		              "owner": str(rule_owner.resolve())},
+		      str(got))
+
+		# владелец-ворктри без факта — отказ
+		owner_worktree = rule_tree(
+			"rule-owner-worktree", worktree=True,
+			contour_url=owner_desired)
+		share_owner_worktree = rule_tree(
+			"rule-share-owner-worktree", worktree=True,
+			share=f"{owner_worktree.resolve()}\n")
+		got = outcome(share_owner_worktree, empty_state)
+		check("правило share: владелец-ворктри без факта — отказ",
+		      got["kind"] == "skip" and got["cause"] == "share-broken"
+		      and got["owner"] == str(owner_worktree.resolve()),
+		      str(got))
+
+		# владелец-ворктри с фактом годен (нет цепочки, но свой факт есть)
+		owner_worktree_fact = rule_tree(
+			"rule-owner-worktree-fact", worktree=True,
+			contour_url=owner_desired)
+		with_local(owner_worktree_fact, owner_fact, owner_desired)
+		share_owner_worktree_fact = rule_tree(
+			"rule-share-owner-worktree-fact", worktree=True,
+			share=f"{owner_worktree_fact.resolve()}\n")
+		got = outcome(share_owner_worktree_fact, empty_state)
+		check("правило share: владелец-ворктри с действительным фактом годен",
+		      got.get("kind") == "share" and got.get("url") == owner_fact
+		      and got.get("owner") == str(owner_worktree_fact.resolve()),
+		      str(got))
+
+		# битый и нечитаемый db-share — отказ независимо от дерева
+		for name, worktree, files in (
+			("rule-share-multiline-main", False,
+			 {"share": f"{rule_owner.resolve()}\n{owner_desired}\n"}),
+			("rule-share-relative-main", False, {"share": "../owner\n"}),
+			("rule-share-empty-worktree", True, {"share": ""}),
+			("rule-share-unreadable-main", False,
+			 {"share_bytes": b"\xff\xfe\n"}),
+			("rule-share-unreadable-worktree", True,
+			 {"share_bytes": b"\xff\xfe\n"}),
+		):
+			tree = rule_tree(name, worktree=worktree, **files)
+			got = outcome(tree, empty_state)
+			check(f"правило db-share {name}: отказ независимо от дерева",
+			      got["kind"] == "skip" and got["cause"] == "share-broken",
+			      str(got))
+
+		# ворктри без факта и без db-share — отказ
+		worktree_bare = rule_tree("rule-worktree-bare", worktree=True)
+		got = outcome(worktree_bare, empty_state)
+		check("правило: ворктри без факта и без db-share — отказ",
+		      got["kind"] == "skip" and got["cause"] == "no-stand"
+		      and got["url"] == rule_desired and got["port"] == 6100,
+		      str(got))
+
+		# желаемый адрес основного дерева — только основному дереву
+		main_tree = rule_tree("rule-main")
+		got = outcome(main_tree, empty_state)
+		check("правило: основное дерево без факта — желаемый адрес",
+		      got == {"kind": "desired", "url": rule_desired,
+		              "desired": rule_desired, "channel": "default"},
+		      str(got))
+
+		# отдельный проект (не-ворктри) тоже основное дерево
+		separate = rule_tree("rule-separate-project",
+		                     contour_url="http://127.0.0.1:6300/mcp")
+		got = outcome(separate, empty_state)
+		check("правило: отдельный проект без факта — свой желаемый адрес",
+		      got.get("kind") == "desired"
+		      and got.get("url") == "http://127.0.0.1:6300/mcp",
+		      str(got))
+
+		# чужой root: основное дерево — желаемым, ворктри с годным share —
+		# адресом владельца
+		main_foreign_local = rule_tree("rule-main-foreign-local")
+		with_local(main_foreign_local, rule_fact, rule_desired,
+		           explicit_root=foreign)
+		got = outcome(main_foreign_local, empty_state)
+		check("правило: чужой root в основном дереве — желаемый адрес",
+		      got.get("kind") == "desired"
+		      and got.get("url") == rule_desired, str(got))
+		worktree_foreign_share = rule_tree(
+			"rule-worktree-foreign-share", worktree=True,
+			share=f"{rule_owner.resolve()}\n")
+		with_local(worktree_foreign_share, rule_fact, rule_desired,
+		           explicit_root=foreign)
+		got = outcome(worktree_foreign_share, empty_state)
+		check("правило: чужой root в ворктри с годным db-share — адрес владельца",
+		      got.get("kind") == "share"
+		      and got.get("url") == owner_desired
+		      and got.get("owner") == str(rule_owner.resolve()),
+		      str(got))
+
+		# чужой живой порт — отказ
+		worktree_port = rule_tree("rule-worktree-port", worktree=True)
+		state_port = rule_state(
+			"worktree-port",
+			[(6100, foreign, rule_desired)])
+		got = outcome(worktree_port, state_port)
+		check("правило: желаемый порт занят живым чужим деревом — отказ",
+		      got["kind"] == "skip" and got["cause"] == "port-foreign"
+		      and got["owner"] == str(foreign.resolve()), str(got))
+		own_port = rule_tree("rule-own-port", worktree=True)
+		with_local(own_port, rule_fact, rule_desired)
+		state_own_port = rule_state(
+			"own-port", [(6101, foreign, rule_fact)])
+		got = outcome(own_port, state_own_port)
+		check("правило: порт своего факта занят чужим деревом — отказ",
+		      got["kind"] == "skip" and got["cause"] == "port-foreign",
+		      str(got))
+		main_port = rule_tree("rule-main-port")
+		state_main_port = rule_state(
+			"main-port", [(6100, foreign, rule_desired)])
+		got = outcome(main_port, state_main_port)
+		check("правило: основное дерево не монтирует желаемый url чужого порта",
+		      got["kind"] == "skip" and got["cause"] == "port-foreign",
+		      str(got))
+
+		# share раньше port-foreign; share с чужим local/портом владельца
+		share_port = rule_tree(
+			"rule-share-port", worktree=True,
+			share=f"{rule_owner.resolve()}\n")
+		state_share_port = rule_state(
+			"share-port", [(6100, foreign, rule_desired)])
+		got = outcome(share_port, state_share_port)
+		check("правило: годный share раньше port-foreign своего желания",
+		      got.get("kind") == "share"
+		      and got.get("url") == owner_desired, str(got))
+
+		owner_foreign = rule_tree(
+			"rule-owner-foreign-local", contour_url=owner_desired)
+		with_local(owner_foreign, owner_fact, owner_desired,
+		           explicit_root=foreign)
+		share_owner_foreign = rule_tree(
+			"rule-share-owner-foreign", worktree=True,
+			share=f"{owner_foreign.resolve()}\n")
+		got = outcome(share_owner_foreign, empty_state)
+		check("правило share: чужой local владельца — отказ",
+		      got.get("kind") == "skip"
+		      and got.get("cause") == "share-broken", str(got))
+		third = rule_tree("rule-third")
+		state_owner_port = rule_state(
+			"owner-port",
+			[(6201, third, owner_fact)])
+		got = outcome(share_owner_fact, state_owner_port)
+		check("правило share: порт владельца занят третьим — отказ",
+		      got.get("kind") == "skip"
+		      and got.get("cause") == "share-broken"
+		      and got.get("owner") == str(third.resolve()), str(got))
+
+		# share на несуществующего владельца, не проект, само дерево
+		missing = rule_root / "missing-owner"
+		share_missing = rule_tree(
+			"rule-share-missing", worktree=True,
+			share=f"{missing}\n")
+		got = outcome(share_missing, empty_state)
+		check("правило share: владельца нет — отказ",
+		      got.get("kind") == "skip"
+		      and got.get("cause") == "share-broken"
+		      and got.get("owner") == str(missing.resolve()), str(got))
+		not_project = rule_tree("rule-not-project", marker=False,
+		                        contour_present=False)
+		share_not_project = rule_tree(
+			"rule-share-not-project", worktree=True,
+			share=f"{not_project.resolve()}\n")
+		got = outcome(share_not_project, empty_state)
+		check("правило share: владелец не проект 1С — отказ",
+		      got.get("kind") == "skip"
+		      and got.get("cause") == "share-broken", str(got))
+		share_self = rule_tree(
+			"rule-share-self", worktree=True)
+		(share_self / ".dsh" / "1c" / "db-share").write_text(
+			f"{share_self.resolve()}\n", encoding="utf-8")
+		got = outcome(share_self, empty_state)
+		check("правило share: db-share на само дерево — отказ",
+		      got.get("kind") == "skip"
+		      and got.get("cause") == "share-broken"
+		      and got.get("owner") == str(share_self.resolve()), str(got))
+
+		# чужой local ворктри не мешает явному шарингу
+		share_foreign_local = rule_tree(
+			"rule-share-foreign-local", worktree=True,
+			share=f"{owner_fact_tree.resolve()}\n")
+		with_local(share_foreign_local, rule_fact, rule_desired,
+		           explicit_root=foreign)
+		got = outcome(share_foreign_local, empty_state)
+		check("правило share: чужой local ворктри не мешает шарингу",
+		      got.get("kind") == "share"
+		      and got.get("url") == owner_fact, str(got))
+
+		# foreign-факт у ворктри без share — отказ
+		worktree_foreign_only = rule_tree(
+			"rule-worktree-foreign-only", worktree=True)
+		with_local(worktree_foreign_only, rule_fact, rule_desired,
+		           explicit_root=foreign)
+		got = outcome(worktree_foreign_only, empty_state)
+		check("правило: чужой local ворктри без share — отказ",
+		      got.get("kind") == "skip"
+		      and got.get("cause") == "foreign-local", str(got))
+
+		# нечитаемые contour.json / contour.local.json не дают чужого адреса
+		unreadable_contour_worktree = rule_tree(
+			"rule-unreadable-contour-worktree", worktree=True,
+			contour_bytes=b"\xff\xfe\n")
+		got = outcome(unreadable_contour_worktree, empty_state)
+		check("правило: нечитаемый contour.json ворктри — отказ",
+		      got.get("kind") == "skip"
+		      and got.get("cause") == "input-unreadable", str(got))
+		unreadable_contour_main = rule_tree(
+			"rule-unreadable-contour-main",
+			contour_bytes=b"\xff\xfe\n")
+		got = outcome(unreadable_contour_main, empty_state)
+		check("правило: нечитаемый contour.json основного дерева — отказ "
+		      "без молчаливого адреса по умолчанию",
+		      got.get("kind") == "skip"
+		      and got.get("cause") == "input-unreadable", str(got))
+		unreadable_local = rule_tree(
+			"rule-unreadable-local", worktree=True,
+			local_bytes=b"\xff\xfe\n")
+		got = outcome(unreadable_local, empty_state)
+		check("правило: нечитаемый contour.local.json ворктри — отказ",
+		      got.get("kind") == "skip"
+		      and got.get("cause") == "no-stand", str(got))
+		unreadable_local_main = rule_tree(
+			"rule-unreadable-local-main", local_bytes=b"\xff\xfe\n")
+		got = outcome(unreadable_local_main, empty_state)
+		check("правило: нечитаемый local основного дерева не даёт чужого "
+		      "факта — желаемый адрес",
+		      got.get("kind") == "desired"
+		      and got.get("url") == rule_desired, str(got))
+
+		# явный адрес: совпавший и с чужим каналом; канал — эффективный
+		explicit_main = rule_tree(
+			"rule-explicit-main", channel="base2")
+		got = outcome(explicit_main, empty_state, explicit=rule_desired)
+		check("правило explicit: совпал по схеме, хосту, порту, пути и "
+		      "каналу из contour.json",
+		      got.get("kind") == "desired"
+		      and got.get("url") == rule_desired, str(got))
+		got = outcome(
+			explicit_main, empty_state,
+			explicit=rule_desired + "?channel=base2")
+		check("правило explicit: query channel совпал с contour.json",
+		      got.get("kind") == "desired"
+		      and got.get("url") == rule_desired + "?channel=base2",
+		      str(got))
+		got = outcome(
+			explicit_main, empty_state,
+			explicit=rule_desired + "?channel=other")
+		check("правило explicit: другой эффективный канал — отказ",
+		      got.get("kind") == "skip"
+		      and got.get("cause") == "explicit-channel", str(got))
+		explicit_default = rule_tree("rule-explicit-default")
+		got = outcome(
+			explicit_default, empty_state,
+			explicit=rule_desired + "?channel=default")
+		check("правило explicit: отсутствующий канал считается default",
+		      got.get("kind") == "desired", str(got))
+		got = outcome(
+			explicit_default, empty_state,
+			explicit=rule_desired + "?channel=other")
+		check("правило explicit: отдельного отсутствующего канала нет",
+		      got.get("kind") == "skip"
+		      and got.get("cause") == "explicit-channel", str(got))
+		for label, bad in (
+			("схема", rule_desired.replace("http://", "https://")),
+			("хост", rule_desired.replace("127.0.0.1", "127.0.0.2")),
+			("порт", rule_desired.replace(":6100", ":6199")),
+			("путь", rule_desired.replace("/mcp", "/other")),
+		):
+			got = outcome(explicit_default, empty_state, explicit=bad)
+			check(f"правило explicit: другой {label} — отказ",
+			      got.get("kind") == "skip"
+			      and got.get("cause") == "explicit-url", str(got))
+		got = outcome(
+			worktree_bare, empty_state, explicit=rule_desired)
+		check("правило explicit: не расширяет набор разрешённых адресов",
+		      got.get("kind") == "skip"
+		      and got.get("cause") == "no-stand", str(got))
+
 	return summary()
 
 
