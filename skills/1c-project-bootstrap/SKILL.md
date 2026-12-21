@@ -205,9 +205,11 @@ doctor сверяет наличие пака стиля (раздел project, 
    интерпретатор testpilot и команду прогона с `run_e2e.sh`);
    `git ls-files .zcode .omp` пуст; `diff -q` копии
    `.dsh/1c/templates/agents-section.md` с
-   `$DSH_1C_ROOT/templates/agents-section.md` молчит; grep из п. 5 —
-   только история. Коммит проекта — за владельцем: удаление
-   tracked-файлов его решение.
+   `$DSH_1C_ROOT/templates/agents-section.md` молчит; сборка набора —
+   `bash "$DSH_1C_ROOT/scripts/run_e2e.sh" <профиль>` (прямой запуск
+   pytest и `--collect-only` не поддерживаются); grep из п. 5 — только
+   история. Коммит проекта — за владельцем: удаление tracked-файлов его
+   решение.
 
 ## Ворктри
 
