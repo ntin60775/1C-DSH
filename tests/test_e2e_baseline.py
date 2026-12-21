@@ -59,6 +59,28 @@ except BaseException as error:
 print(json.dumps(result, ensure_ascii=False))
 """
 
+PARSER_DRIVER = r"""
+import importlib.util, json, sys
+spec = importlib.util.spec_from_file_location("e2e_template_parser", sys.argv[1])
+module = importlib.util.module_from_spec(spec)
+spec.loader.exec_module(module)
+out = {}
+toon = '[2]{"ПолноеИмя","Синоним"}:\n  Справочник.Тест,"с \\"кавычкой\\" и, запятой"\n  Справочник.А,"с \\\\слэшем"'
+out["rows"] = [row["Синоним"] for row in module._parse_toon(toon)["list"]]
+try:
+    module._parse_toon('[1]{"А","Б"}:\n  одно')
+    out["bad_row"] = "no-error"
+except Exception as error:
+    out["bad_row"] = str(error)
+try:
+    module._parse_toon('[2]{"А"}:\n  x')
+    out["bad_count"] = "no-error"
+except Exception as error:
+    out["bad_count"] = str(error)
+out["json_rows"] = module._list_rows(json.dumps([{"ПолноеИмя": "Справочник.X"}]))
+print(json.dumps(out, ensure_ascii=False))
+"""
+
 
 def clean_env(**extra):
     env = {key: value for key, value in os.environ.items()
@@ -161,12 +183,37 @@ def clear_log(path: Path) -> None:
         path.unlink()
 
 
+def run_with_proxy(tmp: Path, pkg: Path, starter_log: Path, state: Path,
+                   mode: str, name: str, *, all_tests: bool = True):
+    proxy = RecordingProxy(mode)
+    server_thread = threading.Thread(target=proxy.serve_forever, daemon=True)
+    server_thread.start()
+    try:
+        port = proxy.server_address[1]
+        url = f"http://127.0.0.1:{port}/mcp"
+        tree = make_tree(tmp, name, worktree=True, desired=url, fact=url)
+        r = run_pytest(tree, pkg, starter_log, state, all_tests=all_tests)
+        return r, list(proxy.requests)
+    finally:
+        proxy.shutdown()
+        proxy.server_close()
+        server_thread.join(timeout=5)
+
+
 class RecordingProxy(ThreadingHTTPServer):
-    def __init__(self):
+    def __init__(self, mode: str = "toon"):
         super().__init__(("127.0.0.1", 0), RecordingHandler)
         self.requests = []
+        self.mode = mode
 
 
+# spec: docs/plans/worktree-db-url.md, Г6 — шаблон разрешает адрес правилом
+# дерева; решение оператора 21.12 — шаблон не хардкодит объект метаданных.
+# target: базовый шаблон 94da95e падает без Справочник.Контрагенты
+# (04-evidence/catalog-discovery-red-on-base.log); этот прокси такого
+# объекта не отдаёт — зелёный прогон доказывает исправление.
+# invariant: объект и строковый реквизит выбираются по метаданным; ответ
+# API принимает TOON и JSON; битые данные и пагинация — явная ошибка.
 METADATA_OBJECT = "Справочник.ТестовыйОбъект"
 METADATA_LIST = (
     '[1]{"ПолноеИмя","Синоним"}:\n'
@@ -176,9 +223,35 @@ METADATA_DETAIL = (
     '"ТипОбъектаМетаданных": Справочник\n'
     '"Имя": ТестовыйОбъект\n'
     '"ПолноеИмя": Справочник.ТестовыйОбъект\n'
-    '"Реквизиты"[2]{"Имя","Синоним","Тип","Стандартный"}:\n'
+    '"Реквизиты"[3]{"Имя","Синоним","Тип","Стандартный"}:\n'
     '  ИмяПредопределенныхДанных,"","Строка(256, Переменная)",true\n'
     '  Наименование,"","Строка(25, Переменная)",true\n'
+    '  НаименованиеПоля,"","Строка(100, Переменная)",false\n'
+    '"ТабличныеЧасти"[0]:'
+)
+METADATA_DETAIL_JSON = json.dumps({
+    "ТипОбъектаМетаданных": "Справочник",
+    "Имя": "ТестовыйОбъект",
+    "ПолноеИмя": METADATA_OBJECT,
+    "Реквизиты": [
+        {"Имя": "ИмяПредопределенныхДанных", "Синоним": "",
+         "Тип": "Строка(256, Переменная)", "Стандартный": True},
+        {"Имя": "Наименование", "Синоним": "",
+         "Тип": "Строка(25, Переменная)", "Стандартный": True},
+        {"Имя": "НаименованиеПоля", "Синоним": "",
+         "Тип": "Строка(100, Переменная)", "Стандартный": False},
+    ],
+    "ТабличныеЧасти": [],
+}, ensure_ascii=False)
+METADATA_LIST_JSON = json.dumps(
+    [{"ПолноеИмя": METADATA_OBJECT, "Синоним": "Тестовый объект"}],
+    ensure_ascii=False)
+METADATA_DETAIL_NO_STRING = (
+    '"ТипОбъектаМетаданных": Справочник\n'
+    '"Имя": ТестовыйОбъект\n'
+    '"ПолноеИмя": Справочник.ТестовыйОбъект\n'
+    '"Реквизиты"[1]{"Имя","Синоним","Тип","Стандартный"}:\n'
+    '  Количество,"","Число(10, 0)",false\n'
     '"ТабличныеЧасти"[0]:'
 )
 
@@ -198,12 +271,23 @@ class RecordingHandler(BaseHTTPRequestHandler):
         self.wfile.write(body)
 
     def _metadata(self, params: dict) -> dict:
+        mode = self.server.mode
         filter_name = params.get("filter")
+        if mode == "bad-pagination" and params.get("meta_type"):
+            return {"success": True, "has_more": True, "next_offset": 0,
+                    "data": METADATA_LIST}
         if filter_name is not None:
             if filter_name == METADATA_OBJECT:
+                if mode == "json":
+                    return {"success": True, "data": METADATA_DETAIL_JSON}
+                if mode == "no-string":
+                    return {"success": True, "data": METADATA_DETAIL_NO_STRING}
                 return {"success": True, "data": METADATA_DETAIL}
             return {"success": False, "error": f"Объект не найден: {filter_name}"}
         if params.get("meta_type"):
+            if mode == "json":
+                return {"success": True, "has_more": False, "next_offset": 1,
+                        "data": METADATA_LIST_JSON}
             return {"success": True, "has_more": False, "next_offset": 1,
                     "data": METADATA_LIST}
         return {"success": True,
@@ -242,14 +326,18 @@ class RecordingHandler(BaseHTTPRequestHandler):
                 data = "[PER-1]"
             elif "6*7" in query:
                 data = "42"
+            elif "НаименованиеПоля" in query:
+                data = '[1]{"Значение"}:\n  "[STR-1]"'
             elif "ИмяПредопределенныхДанных" in query:
                 data = "Прод"
-            elif "ТестовыйОбъект" in query:
-                data = "[STR-1]"
             elif "Контрагенты" in query:
                 return self._respond({"success": False,
                                       "error": "Таблица не найдена: "
                                                "Справочник.Контрагенты"})
+            elif "Наименование" in query:
+                data = '[1]{"Значение"}:\n  "[STR-2]"'
+            elif "ТестовыйОбъект" in query:
+                data = "[STR-1]"
             else:
                 return self._respond({"success": False,
                                       "error": "неожиданный объект запроса"})
@@ -280,6 +368,9 @@ def main() -> int:
                'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh"' in text)
     _lib.check("шаблон: без DSH_1C_ROOT — явная ошибка",
                "DSH_1C_ROOT не задан" in text, text[:300])
+    # spec: docs/plans/worktree-db-url.md, Г6; решение оператора 21.12 —
+    # шаблон не хардкодит объект метаданных, а выбирает существующий.
+    # invariant: в шаблоне нет литерала объекта/каталога проекта.
     hardcoded = re.findall(
         r"(?:Справочник|Документ|Регистр\w*)\.[A-Za-zА-Яа-яЁё_]", text)
     _lib.check("шаблон: нет захардкоженного объекта метаданных",
@@ -298,6 +389,35 @@ def main() -> int:
         state.mkdir()
         driver = tmp / "driver.py"
         driver.write_text(DRIVER, encoding="utf-8")
+        parser_driver = tmp / "parser_driver.py"
+        parser_driver.write_text(PARSER_DRIVER, encoding="utf-8")
+
+        # ── разбор TOON: экранирование, битые строки, JSON-ответ ──
+        parser_tree = make_tree(tmp, "parser-tree")
+        template_copy = parser_tree / "tests" / "e2e" / "test_contour_basics.py"
+        template_copy.parent.mkdir(parents=True, exist_ok=True)
+        shutil.copy(TEMPLATE, template_copy)
+        r = subprocess.run(
+            [sys.executable, str(parser_driver), str(template_copy)],
+            capture_output=True, text=True, timeout=30)
+        try:
+            parsed = json.loads(r.stdout)
+        except json.JSONDecodeError:
+            parsed = {"error": r.stderr[-300:]}
+        _lib.check(
+            "шаблон: TOON читает кавычки/запятые/слэши без потери строк",
+            parsed.get("rows") == ['с "кавычкой" и, запятой', "с \\слэшем"],
+            str(parsed))
+        _lib.check(
+            "шаблон: битая строка TOON — явная ошибка, не молчаливый пропуск",
+            "полей" in parsed.get("bad_row", ""), str(parsed.get("bad_row")))
+        _lib.check(
+            "шаблон: счётчик TOON не совпал — явная ошибка",
+            "строк" in parsed.get("bad_count", ""), str(parsed.get("bad_count")))
+        _lib.check(
+            "шаблон: JSON-ответ метаданных разобран отдельно от TOON",
+            parsed.get("json_rows") == [{"ПолноеИмя": "Справочник.X"}],
+            str(parsed.get("json_rows")))
 
         # ── матрица разрешения: ворктри без факта и без db-share — отказ ──
         bare = make_tree(tmp, "wt-bare", worktree=True)
@@ -417,10 +537,44 @@ def main() -> int:
                        and expected_paths <= paths,
                        f"rc={r.returncode} channels={channels} "
                        f"paths={sorted(paths)} out={(r.stdout + r.stderr)[-300:]}")
+            # target: базовый шаблон 94da95e падает на отсутствии
+            # Справочник.Контрагенты (red-on-base лог в 04-evidence);
+            # новый шаблон на этом прокси проходит все пробы.
+            _lib.check(
+                "target: шаблон проходит на базе без Справочник.Контрагенты",
+                r.returncode == 0 and "7 passed" in (r.stdout + r.stderr),
+                (r.stdout + r.stderr)[-500:])
         finally:
             proxy.shutdown()
             proxy.server_close()
             server_thread.join(timeout=5)
+
+        # ── JSON-ответ метаданных: отчёт форматов явный, без TOON-парсера ──
+        r, _ = run_with_proxy(tmp, pkg, starter_log, state, "json",
+                              "json-metadata")
+        _lib.check(
+            "target: JSON-ответ метаданных проходит пробы шаблона",
+            r.returncode == 0 and "7 passed" in (r.stdout + r.stderr),
+            (r.stdout + r.stderr)[-500:])
+
+        # ── нет подходящего объекта: discovery отказывает с причиной ──
+        r, _ = run_with_proxy(tmp, pkg, starter_log, state, "no-string",
+                              "no-string")
+        _lib.check(
+            "target: discovery отказывает, когда нет подходящего объекта",
+            r.returncode != 0
+            and "не найден справочник со строковым реквизитом" in (r.stdout + r.stderr),
+            (r.stdout + r.stderr)[-500:])
+
+        # ── плохая пагинация: явная ошибка, список не обрывается молча ──
+        r, _ = run_with_proxy(tmp, pkg, starter_log, state, "bad-pagination",
+                              "bad-pagination")
+        output = r.stdout + r.stderr
+        _lib.check(
+            "target: плохой next_offset — явная ошибка разбора метаданных",
+            r.returncode != 0 and "пагинация get_metadata сломана" in output
+            and "не разобраны" in output,
+            output[-500:])
 
         # ── автоподъём при спящем прокси для разрешённого адреса ──
         sleeping_port = free_port()

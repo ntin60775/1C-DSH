@@ -27,7 +27,9 @@
 слово e2e_solo в комментарии и обязан остаться в сессионном сеансе.
 Флаги testpilot `--tc-profile`/`--tc-artifacts` принимает заглушка в
 conftest; канала к 1С нет. Окружение сеансов — без E2E_* и
-PYTEST_ADDOPTS (`tests/_lib.script_env`).
+PYTEST_ADDOPTS (`tests/_lib.script_env`); состояние контура изолировано
+`DSH_1C_STATE_DIR` временного дерева, желаемый адрес 1c-db — свой
+свободный порт (не занимает 6003 и не зависит от живого чужого стенда).
 Запуск: python3 tests/test_run_e2e_sessions.py — нужен pytest в python3
 (стенды не нужны); нет pytest — SKIP с названной причиной, тихой
 доустановки нет.
@@ -35,6 +37,7 @@ PYTEST_ADDOPTS (`tests/_lib.script_env`).
 import importlib.util
 import json
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -131,12 +134,24 @@ print('{"found_before": 0, "deleted": 0, "found_after": 0}')
 '''
 
 
-def make_proj(root: Path, *, solo: bool = True):
+def free_port() -> int:
+	with socket.socket() as sock:
+		sock.bind(("127.0.0.1", 0))
+		return sock.getsockname()[1]
+
+
+def make_proj(root: Path, *, solo: bool = True) -> int:
 	(root / ".dsh" / "1c" / "testpilot").mkdir(parents=True, exist_ok=True)
+	(root / ".state").mkdir(parents=True, exist_ok=True)
 	(root / "v8project.yaml").write_text("infobases:\n  origin:\n", encoding="utf-8")
 	(root / ".dsh" / "1c" / "testpilot" / "profiles.yaml").write_text(
 		"profiles:\n  main:\n    base: build/ib\n    password: p\n    desktop: isolated\n", encoding="utf-8")
 	(root / "conftest.py").write_text(CONFTEST, encoding="utf-8")
+	port = free_port()
+	(root / ".dsh" / "1c" / "contour.json").write_text(
+		json.dumps({"1c_db": {"url": f"http://127.0.0.1:{port}/mcp",
+		                      "channel": "default"}}, ensure_ascii=False),
+		encoding="utf-8")
 	e2e = root / "tests" / "e2e"
 	e2e.mkdir(parents=True, exist_ok=True)
 	(e2e / "test_session.py").write_text(SESSION_TESTS, encoding="utf-8")
@@ -150,6 +165,7 @@ def make_proj(root: Path, *, solo: bool = True):
 	shutil.copy(RUN, sdir / "run_e2e.sh")
 	shutil.copy(REPO / "scripts" / "contour_paths.py", sdir / "contour_paths.py")
 	(sdir / "e2e_sweep.py").write_text(SWEEP_STUB, encoding="utf-8")
+	return port
 
 
 def run(root: Path, *args: str):
@@ -158,7 +174,8 @@ def run(root: Path, *args: str):
 		capture_output=True, text=True, cwd=str(root), timeout=180,
 		env=script_env(TESTPILOT_PYTHON=sys.executable,
 		               PYTEST_DISABLE_PLUGIN_AUTOLOAD="1",
-		               PYTHONDONTWRITEBYTECODE="1"))
+		               PYTHONDONTWRITEBYTECODE="1",
+		               DSH_1C_STATE_DIR=str(root / ".state")))
 
 
 def junit_classnames(path: Path):
@@ -197,7 +214,7 @@ def main() -> int:
 
 		# ── критерий 1: сессионный файл + соло-файл → два сеанса по маркерам
 		proj = base / "list"
-		make_proj(proj)
+		port = make_proj(proj)
 		results = proj / "test-results"
 		results.mkdir()
 		(results / "e2e-junit.xml").write_text(
@@ -205,6 +222,12 @@ def main() -> int:
 			'errors="0" skipped="0"/></testsuites>', encoding="utf-8")
 		r = run(proj, "main", "tests/e2e/test_session.py", "tests/e2e/test_gui_solo.py")
 		out = r.stdout + r.stderr
+		channels_line = next((line for line in out.splitlines()
+		                      if line.startswith("E2E_CHANNELS_JSON ")), "")
+		check("адрес: свой свободный порт, не 6003",
+		      f"http://127.0.0.1:{port}/mcp" in channels_line
+		      and "6003" not in channels_line,
+		      channels_line or out[-300:])
 		session_junit = results / "e2e-junit-session.xml"
 		solo_junit = results / "e2e-junit-solo.xml"
 		check("1: ровно два сеанса pytest", session_count(r) == 2, out[-500:])

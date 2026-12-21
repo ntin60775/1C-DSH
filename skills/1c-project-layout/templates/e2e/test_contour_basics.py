@@ -22,7 +22,6 @@ API-набор остаётся сессионным. Пример `tests/e2e/te
         # «открылось» = наблюдаемая реакция, а не код возврата
         assert форма.get_context(result_mode="full"), "форма списка пуста на контекст"
 """
-import csv
 import importlib.util
 import json
 import os
@@ -163,90 +162,255 @@ def _metadata(address: dict, **params) -> dict:
     return body
 
 
-def _toon_tables(text: str) -> dict:
-    """Табличные секции TOON-ответа прокси: имя секции → строки-словари."""
-    tables = {}
+_TOON_TABLE_RE = re.compile(
+    r'^(?:"((?:[^"\\]|\\.)*)"|([^"\[]*))\[(\d+)\]\{(.*)\}:\s*$')
+_TOON_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", '"': '"'}
+MAX_CATALOGS = 50
+MAX_ATTRIBUTES = 200
+
+
+def _toon_unquote(token: str) -> str:
+    """Поле TOON: снять кавычки и обратные слэши; битое поле — ошибка."""
+    token = token.strip()
+    if not token:
+        return ""
+    if token[0] != '"':
+        if '"' in token:
+            raise ValueError(f"TOON: кавычка в поле без обёртки: {token[:80]}")
+        return token
+    if len(token) < 2 or token[-1] != '"':
+        raise ValueError(f"TOON: незакрытая строка: {token[:80]}")
+    body, out, i = token[1:-1], [], 0
+    while i < len(body):
+        char = body[i]
+        if char == "\\":
+            if i + 1 >= len(body):
+                raise ValueError(f"TOON: слэш в конце строки: {token[:80]}")
+            escape = body[i + 1]
+            if escape not in _TOON_ESCAPES:
+                raise ValueError(
+                    f"TOON: неизвестная экранированная последовательность \\{escape}: "
+                    f"{token[:80]}")
+            out.append(_TOON_ESCAPES[escape])
+            i += 2
+            continue
+        if char == '"':
+            raise ValueError(f"TOON: неэкранированная кавычка: {token[:80]}")
+        out.append(char)
+        i += 1
+    return "".join(out)
+
+
+def _toon_fields(text: str) -> list:
+    """Поля строки TOON через запятую с учётом кавычек и экранирования."""
+    fields, buf, quoted, i = [], [], False, 0
+    while i < len(text):
+        char = text[i]
+        if quoted:
+            buf.append(char)
+            if char == "\\":
+                if i + 1 >= len(text):
+                    raise ValueError(f"TOON: слэш в конце строки: {text[:80]}")
+                buf.append(text[i + 1])
+                i += 2
+                continue
+            if char == '"':
+                quoted = False
+            i += 1
+            continue
+        if char == '"':
+            quoted = True
+            buf.append(char)
+            i += 1
+            continue
+        if char == ",":
+            fields.append(_toon_unquote("".join(buf)))
+            buf = []
+            i += 1
+            continue
+        buf.append(char)
+        i += 1
+    if quoted:
+        raise ValueError(f"TOON: незакрытая кавычка: {text[:80]}")
+    fields.append(_toon_unquote("".join(buf)))
+    return fields
+
+
+def _parse_toon(text: str) -> dict:
+    """Табличные секции TOON: имя → строки-словари; строки не теряются."""
+    tables, counts = {}, {}
     header = None
     name = None
-    for line in text.splitlines():
+    for number, raw in enumerate(text.splitlines(), 1):
+        line = raw.rstrip("\r")
         if line.startswith("  "):
-            if header is None or name is None:
-                continue
-            row = next(csv.reader([line.strip()]))
-            if len(row) == len(header):
-                tables.setdefault(name, []).append(dict(zip(header, row)))
+            if header is None:
+                raise ValueError(
+                    f"TOON: строка {number} вне таблицы: {line.strip()[:80]}")
+            values = _toon_fields(line.strip())
+            if len(values) != len(header):
+                raise ValueError(
+                    f"TOON: строка {number}: полей {len(values)}, "
+                    f"ожидалось {len(header)}: {line.strip()[:80]}")
+            tables.setdefault(name, []).append(dict(zip(header, values)))
             continue
-        match = re.match(r'^(?:"([^"]+)"|([^"\[]*))\[\d+\]\{(.*)\}:\s*$', line)
+        match = _TOON_TABLE_RE.match(line)
         if match:
-            name = match.group(1) or match.group(2) or "list"
-            header = [field.strip().strip('"')
-                      for field in next(csv.reader([match.group(3)]))]
-        else:
-            header = None
-            name = None
+            if match.group(1) is not None:
+                name = _toon_unquote(f'"{match.group(1)}"')
+            else:
+                name = match.group(2).strip() or "list"
+            header = _toon_fields(match.group(4))
+            counts[name] = int(match.group(3))
+            tables.setdefault(name, [])
+            continue
+        header = None
+        name = None
+    for section, expected in counts.items():
+        actual = len(tables.get(section, []))
+        if actual != expected:
+            raise ValueError(
+                f"TOON: секция {section}: строк {actual}, в заголовке [{expected}]")
     return tables
 
 
-def _metadata_rows(data, section: str | None = None) -> list:
-    """Строки таблицы метаданных: TOON-текст прокси или JSON-форма."""
-    if isinstance(data, str):
-        tables = _toon_tables(data)
-        if section is not None:
-            return tables.get(section, [])
-        return tables.get("list", [])
-    if isinstance(data, list):
-        return [row for row in data if isinstance(row, dict)]
-    if isinstance(data, dict):
-        if section is not None:
-            rows = data.get(section)
-            return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
-        return [data]
-    return []
+def _metadata_payload(data):
+    """Разобрать ответ метаданных: JSON или TOON различаются явно."""
+    if isinstance(data, (dict, list)):
+        return data, "json"
+    if not isinstance(data, str):
+        raise AssertionError(f"ответ метаданных не строка и не объект: {type(data).__name__}")
+    text = data.strip()
+    if not text:
+        raise AssertionError("пустой ответ метаданных")
+    first = text.splitlines()[0].strip()
+    if _TOON_TABLE_RE.match(first) or not text.startswith(("{", "[")):
+        try:
+            return _parse_toon(text), "toon"
+        except ValueError as error:
+            raise AssertionError(f"ответ метаданных не разобран как TOON: {error}") from error
+    try:
+        return json.loads(text), "json"
+    except json.JSONDecodeError as error:
+        raise AssertionError(
+            f"ответ метаданных не разобран как JSON: {error}: {text[:200]}") from error
+
+
+def _list_rows(data) -> list:
+    """Строки списка метаданных (TOON-секция list или JSON-массив)."""
+    parsed, fmt = _metadata_payload(data)
+    if fmt == "toon":
+        rows = parsed.get("list")
+    else:
+        rows = parsed
+    if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+        raise AssertionError(f"список метаданных не массив объектов: {str(rows)[:200]}")
+    return rows
+
+
+def _section_rows(data, section: str) -> list:
+    """Строки секции объекта (TOON-таблица или JSON-массив в поле объекта)."""
+    parsed, fmt = _metadata_payload(data)
+    if fmt == "toon":
+        if section not in parsed:
+            raise AssertionError(f"в TOON-ответе нет секции {section}")
+        rows = parsed[section]
+    else:
+        if not isinstance(parsed, dict) or section not in parsed:
+            raise AssertionError(f"в JSON-ответе нет секции {section}")
+        rows = parsed[section]
+    if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
+        raise AssertionError(
+            f"секция {section} не массив объектов: {str(rows)[:200]}")
+    return rows
 
 
 def _catalog_names(address: dict) -> list:
     """Имена справочников базы по метаданным, с постраничным обходом."""
-    names = []
-    offset = 0
+    names, offset, seen = [], 0, set()
     while True:
         body = _metadata(address, meta_type="Справочник", limit=1000, offset=offset)
-        names.extend(row["ПолноеИмя"] for row in _metadata_rows(body.get("data"))
-                     if row.get("ПолноеИмя"))
+        for row in _list_rows(body.get("data")):
+            name = row.get("ПолноеИмя")
+            if not isinstance(name, str) or not name:
+                raise AssertionError(
+                    f"в списке справочников нет ПолноеИмя: {str(row)[:200]}")
+            names.append(name)
         if not body.get("has_more"):
             break
         next_offset = body.get("next_offset")
-        if not isinstance(next_offset, int) or next_offset <= offset:
-            break
+        if isinstance(next_offset, bool) or not isinstance(next_offset, int) \
+                or next_offset <= offset:
+            raise AssertionError(
+                "пагинация get_metadata сломана: has_more=true, "
+                f"next_offset={next_offset!r}, offset={offset}")
+        if next_offset in seen:
+            raise AssertionError(
+                f"пагинация get_metadata зациклилась: next_offset={next_offset}")
+        seen.add(next_offset)
         offset = next_offset
     return names
 
 
 def _string_attributes(data) -> list:
-    """Строковые реквизиты объекта: стандартные первыми, порядок метаданных сохранён."""
-    rows = _metadata_rows(data, "Реквизиты")
-    ordered = sorted(rows, key=lambda row: str(row.get("Стандартный", "")).lower() != "true")
+    """Строковые реквизиты объекта: обычные первыми, порядок метаданных сохранён."""
+    rows = _section_rows(data, "Реквизиты")
+    ordered = sorted(rows, key=lambda row: str(row.get("Стандартный", "")).lower() == "true")
     return [row["Имя"] for row in ordered
             if row.get("Имя") and str(row.get("Тип", "")).startswith("Строка")]
 
 
+def _query_values(data) -> list:
+    """Значения запроса «ВЫБРАТЬ ... КАК Значение»: только непустые строки."""
+    rows = _list_rows(data)
+    values = []
+    for row in rows:
+        if "Значение" not in row:
+            raise AssertionError(f"в ответе запроса нет поля Значение: {str(row)[:200]}")
+        value = row["Значение"]
+        if not isinstance(value, str):
+            raise AssertionError(f"значение строкового реквизита не строка: {value!r}")
+        if value:
+            values.append(value)
+    return values
+
+
 def _discover_metadata_object(address: dict) -> dict:
-    """Найти справочник и строковый реквизит с токенизированными данными."""
+    """Найти справочник со строковым реквизитом и непустыми значениями."""
     api = _rest(address, "/api/execute_query")
-    catalogs = _catalog_names(address)
+    try:
+        catalogs = _catalog_names(address)
+    except AssertionError as error:
+        pytest.fail(f"метаданные справочников не разобраны: {error}")
     if not catalogs:
         pytest.fail("в базе нет справочников — выбрать объект для проб метаданных нельзя")
-    checked = 0
-    for full_name in catalogs:
-        body = _metadata(address, filter=full_name)
-        for field in _string_attributes(body.get("data")):
-            checked += 1
-            data = query(api, f"ВЫБРАТЬ ПЕРВЫЕ 5 {field} КАК Значение ИЗ {full_name}")
-            if re.search(r"\[[A-Z]+-\d+\]", data):
+    checked_catalogs = checked_fields = 0
+    for full_name in catalogs[:MAX_CATALOGS]:
+        checked_catalogs += 1
+        try:
+            fields = _string_attributes(_metadata(address, filter=full_name).get("data"))
+        except AssertionError as error:
+            pytest.fail(f"метаданные {full_name} не разобраны: {error}")
+        for field in fields:
+            if checked_fields >= MAX_ATTRIBUTES:
+                pytest.fail(
+                    f"перебор реквизитов остановлен после {checked_fields}: "
+                    f"справочников проверено {checked_catalogs} из {len(catalogs)}")
+            checked_fields += 1
+            data = query(
+                api,
+                f'ВЫБРАТЬ ПЕРВЫЕ 5 {field} КАК Значение ИЗ {full_name} '
+                f'ГДЕ {field} <> ""')
+            try:
+                values = _query_values(data)
+            except AssertionError as error:
+                pytest.fail(f"ответ запроса по {full_name}.{field} не разобран: {error}")
+            if values:
                 return {"object": full_name, "field": field, "data": data}
     pytest.fail(
-        "не найден справочник со строковым реквизитом, данные которого дают "
-        f"токен анонимизации (справочников {len(catalogs)}, реквизитов проверено "
-        f"{checked}) — проверь состав базы и профиль анонимизации")
+        "не найден справочник со строковым реквизитом и непустыми значениями "
+        f"(справочников проверено {checked_catalogs} из {len(catalogs)}, "
+        f"строковых реквизитов {checked_fields}, предел {MAX_CATALOGS}/{MAX_ATTRIBUTES})")
 
 
 def _alive(address: dict) -> bool:
@@ -327,14 +491,16 @@ def test_status_endpoint(db_address: dict):
 
 
 def test_warmup_tokens(metadata_object: dict):
-    data = metadata_object["data"]
-    assert data.strip(), "строка объекта пуста — прогрев словаря не проверить"
+    values = _query_values(metadata_object["data"])
+    assert values, "непустых значений нет — прогрев словаря не проверить"
     # Категория токена зависит от профиля базы (ORG/INN/STR/…); инвариант —
     # «токен, не сырое»: сырое значение значит, что словарь не готов.
-    assert re.search(r"\[[A-Z]+-\d+\]", data), \
+    raw = [value for value in values
+           if not re.search(r"\[[A-Z]+-\d+\]", value)]
+    assert not raw, \
         (f"значения {metadata_object['field']} справочника "
          f"{metadata_object['object']} пришли сырыми (анонимизация выключена?): "
-         f"{data[:200]}")
+         f"{raw[:3]}")
 
 
 def test_person_literal_tokenized(db_api: str):
