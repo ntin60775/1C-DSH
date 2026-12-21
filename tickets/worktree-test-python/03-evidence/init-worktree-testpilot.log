@@ -1,0 +1,519 @@
+$ git rev-parse HEAD
+f4943c5891320dbac2204689773dc2f39c2e021a
+
+$ python3 tests/test_init_worktree.py
+  OK  file: init exit 0
+  OK  file: contour.local.json не скопирован
+  OK  file: contour.local.json основного дерева не тронут
+  OK  file: маркер контура test
+  OK  file: строка контура test в выводе
+  OK  file: абсолютный File= стал относительным
+  OK  file: абсолютный путь в основном дереве не переписан
+  OK  file: base профиля стал относительным
+  OK  file: base профиля резолвится в копию базы ворктри
+  OK  file: база скопирована в ворктри
+  OK  file: db-instances.yaml скопирован
+  OK  file: --test-contour принят и объяснён как автоматический
+  OK  srvr: init exit 0
+  OK  srvr: маркера нет даже с --test-contour
+  OK  srvr: строка контура prod (серверная база)
+  OK  srvr: contour.local.json не скопирован
+  OK  srvr: Srvr= перенесён как есть
+  OK  external: init exit 0
+  OK  external: маркера нет
+  OK  external: строка контура prod (внешняя файловая база)
+  OK  external: contour.local.json не скопирован
+  OK  quoted: init exit 0
+  OK  quoted: connection нормализован при кавычках и комментарии
+  OK  quoted: base профиля нормализован при кавычках и комментарии
+  OK  quoted: маркер test
+  OK  quoted: база скопирована в ворктри
+  OK  blank: init exit 0
+  OK  blank: connection нормализован через пустую строку и комментарий
+  OK  blank: маркер test
+  OK  blank: база скопирована в ворктри
+  OK  lower: init exit 0
+  OK  lower: connection остался file= (регистр входа не меняется)
+  OK  lower: маркер test
+  OK  lower: строки «база серверная» нет
+  OK  lower: база скопирована в ворктри
+  OK  marker: init exit 0
+  OK  marker: явный prod сохранён
+  OK  marker: в выводе «маркер уже стоит» со значением
+  OK  empty-share: пустой аргумент — rc 2
+  OK  empty-share: назван флаг и пустой путь
+  OK  empty-share: db-share не создан
+  OK  empty-share=: пустое значение — rc 2
+  OK  empty-share=: назван флаг и пустой путь
+  OK  outside: отказ rc 2
+  OK  outside: назван файл
+  OK  outside: назван ключ
+  OK  outside: назван путь
+  OK  outside: маркер не поставлен
+  OK  profile-outside: отказ rc 2
+  OK  profile-outside: назван файл
+  OK  profile-outside: назван ключ
+  OK  profile-outside: назван путь
+  OK  profile-outside: маркер не поставлен
+  OK  share: init exit 0
+  OK  share: db-share создан
+  OK  share: строка — realpath владельца (симлинк снят)
+  OK  share: маркер test поставлен автоматически
+  OK  share: предупреждение о git-ignore
+  OK  share-ignored: init exit 0
+  OK  share-ignored: предупреждения нет
+  OK  share-ignored: db-share записан
+  OK  share-refused: отказ rc 2
+  OK  share-refused: назван не-проект
+  OK  share-refused: db-share не создан
+  OK  full: init exit 0
+  OK  full: .agents/packs перенесены
+  OK  full: новое в .agents/skills дополнено
+  OK  full: существующий .agents/skills не перезаписан
+  OK  full: локальные tools перенесены
+  OK  full: существующий tools не перезаписан
+  OK  full: build/tools дополнен
+  OK  full: build/hash-storages перенесены
+  OK  full: ibases.json сгенерирован под базу ворктри
+  OK  full: build/.ibsrv/data не перенесён
+  OK  full: производное не перенесено: vendor
+  OK  full: производное не перенесено: .local
+  OK  full: производное не перенесено: .gitmark
+  OK  full: производное не перенесено: .scratch
+  OK  full: производное не перенесено: test-results
+  OK  full: производное не перенесено: __pycache__
+  OK  full: производное не перенесено: docs-map.html
+  OK  full: повторный init exit 0
+  OK  full: повторный init не вкладывает build/tools
+  OK  full: повторный init не вкладывает build/hash-storages
+  OK  full: повторный init не перезаписывает tools
+  OK  empty-ib: init exit 0
+  OK  empty-ib: база создана пустой
+  OK  empty-ib: build/hash-storages не перенесён
+  OK  empty-ib: маркер test
+  OK  empty-ib: ibases.json под пустую базу ворктри
+  OK  missing: rc 1 при недостающем
+  OK  missing: напечатан список с числом
+  OK  missing: список называет v8project.yaml
+  OK  missing: список называет contour.json
+  OK  missing: маркер не поставлен
+  OK  new: exit 0
+  OK  new: ворктри создан
+  OK  new: ветка создана
+  OK  new: паки перенесены
+  OK  new: локальные tools перенесены
+  OK  new: база скопирована
+  OK  new: маркер test
+  OK  new: ibases.json под базу ворктри
+  OK  new: --empty-ib проброшен
+  OK  new: --empty-ib дал пустую базу
+  OK  new: --share-base проброшен
+  OK  new: db-share записан realpath владельца
+  OK  new: из подкаталога основного дерева
+  OK  new: без -b отказ rc 2
+  OK  new: без -b ворктри не создан
+  OK  new: существующий путь — отказ rc 2
+  OK  new: существующая ветка — отказ rc 2
+  OK  tpenv: готовый интерпретатор — init exit 0
+  OK  tpenv: выбран ключ contour.json целевого дерева
+  OK  tpenv: названы модули pytest, onec_db, testpilot
+  OK  tpenv: команда прогона с корнем дерева и абсолютным путём пакета
+  OK  tpenv: неготовый интерпретатор — init exit 0
+  OK  tpenv: WARN с путём, источником и причиной
+  OK  tpenv: при WARN команда прогона напечатана
+  OK  tpenv: отсутствующий модуль — init exit 0
+  OK  tpenv: WARN называет путь, источник, причину и модуль
+  OK  tpenv: при WARN о модуле команда прогона напечатана
+  OK  tpenv: невалидный ключ при живом venv — init exit 0
+  OK  tpenv: невалидный ключ при живом venv — WARN без подмены
+  OK  tpenv: при невалидном ключе команда прогона напечатана
+
+все проверки прошли
+0 = 0
+
+# Проверка красноты на базовом коммите 5b75fa1 (без изменения ветки)
+$ BASE=5b75fa1; TMP=$(mktemp -d); git archive "$BASE" | tar -x -C "$TMP"
+$ cp tests/test_init_worktree.py "$TMP/tests/"
+$ (cd "$TMP" && python3 tests/test_init_worktree.py)
+  OK  file: init exit 0
+  OK  file: contour.local.json не скопирован
+  OK  file: contour.local.json основного дерева не тронут
+  OK  file: маркер контура test
+  OK  file: строка контура test в выводе
+  OK  file: абсолютный File= стал относительным
+  OK  file: абсолютный путь в основном дереве не переписан
+  OK  file: base профиля стал относительным
+  OK  file: base профиля резолвится в копию базы ворктри
+  OK  file: база скопирована в ворктри
+  OK  file: db-instances.yaml скопирован
+  OK  file: --test-contour принят и объяснён как автоматический
+  OK  srvr: init exit 0
+  OK  srvr: маркера нет даже с --test-contour
+  OK  srvr: строка контура prod (серверная база)
+  OK  srvr: contour.local.json не скопирован
+  OK  srvr: Srvr= перенесён как есть
+  OK  external: init exit 0
+  OK  external: маркера нет
+  OK  external: строка контура prod (внешняя файловая база)
+  OK  external: contour.local.json не скопирован
+  OK  quoted: init exit 0
+  OK  quoted: connection нормализован при кавычках и комментарии
+  OK  quoted: base профиля нормализован при кавычках и комментарии
+  OK  quoted: маркер test
+  OK  quoted: база скопирована в ворктри
+  OK  blank: init exit 0
+  OK  blank: connection нормализован через пустую строку и комментарий
+  OK  blank: маркер test
+  OK  blank: база скопирована в ворктри
+  OK  lower: init exit 0
+  OK  lower: connection остался file= (регистр входа не меняется)
+  OK  lower: маркер test
+  OK  lower: строки «база серверная» нет
+  OK  lower: база скопирована в ворктри
+  OK  marker: init exit 0
+  OK  marker: явный prod сохранён
+  OK  marker: в выводе «маркер уже стоит» со значением
+  OK  empty-share: пустой аргумент — rc 2
+  OK  empty-share: назван флаг и пустой путь
+  OK  empty-share: db-share не создан
+  OK  empty-share=: пустое значение — rc 2
+  OK  empty-share=: назван флаг и пустой путь
+  OK  outside: отказ rc 2
+  OK  outside: назван файл
+  OK  outside: назван ключ
+  OK  outside: назван путь
+  OK  outside: маркер не поставлен
+  OK  profile-outside: отказ rc 2
+  OK  profile-outside: назван файл
+  OK  profile-outside: назван ключ
+  OK  profile-outside: назван путь
+  OK  profile-outside: маркер не поставлен
+  OK  share: init exit 0
+  OK  share: db-share создан
+  OK  share: строка — realpath владельца (симлинк снят)
+  OK  share: маркер test поставлен автоматически
+  OK  share: предупреждение о git-ignore
+  OK  share-ignored: init exit 0
+  OK  share-ignored: предупреждения нет
+  OK  share-ignored: db-share записан
+  OK  share-refused: отказ rc 2
+  OK  share-refused: назван не-проект
+  OK  share-refused: db-share не создан
+  OK  full: init exit 0
+  OK  full: .agents/packs перенесены
+  OK  full: новое в .agents/skills дополнено
+  OK  full: существующий .agents/skills не перезаписан
+  OK  full: локальные tools перенесены
+  OK  full: существующий tools не перезаписан
+  OK  full: build/tools дополнен
+  OK  full: build/hash-storages перенесены
+  OK  full: ibases.json сгенерирован под базу ворктри
+  OK  full: build/.ibsrv/data не перенесён
+  OK  full: производное не перенесено: vendor
+  OK  full: производное не перенесено: .local
+  OK  full: производное не перенесено: .gitmark
+  OK  full: производное не перенесено: .scratch
+  OK  full: производное не перенесено: test-results
+  OK  full: производное не перенесено: __pycache__
+  OK  full: производное не перенесено: docs-map.html
+  OK  full: повторный init exit 0
+  OK  full: повторный init не вкладывает build/tools
+  OK  full: повторный init не вкладывает build/hash-storages
+  OK  full: повторный init не перезаписывает tools
+  OK  empty-ib: init exit 0
+  OK  empty-ib: база создана пустой
+  OK  empty-ib: build/hash-storages не перенесён
+  OK  empty-ib: маркер test
+  OK  empty-ib: ibases.json под пустую базу ворктри
+  OK  missing: rc 1 при недостающем
+  OK  missing: напечатан список с числом
+  OK  missing: список называет v8project.yaml
+  OK  missing: список называет contour.json
+  OK  missing: маркер не поставлен
+  OK  new: exit 0
+  OK  new: ворктри создан
+  OK  new: ветка создана
+  OK  new: паки перенесены
+  OK  new: локальные tools перенесены
+  OK  new: база скопирована
+  OK  new: маркер test
+  OK  new: ibases.json под базу ворктри
+  OK  new: --empty-ib проброшен
+  OK  new: --empty-ib дал пустую базу
+  OK  new: --share-base проброшен
+  OK  new: db-share записан realpath владельца
+  OK  new: из подкаталога основного дерева
+  OK  new: без -b отказ rc 2
+  OK  new: без -b ворктри не создан
+  OK  new: существующий путь — отказ rc 2
+  OK  new: существующая ветка — отказ rc 2
+  OK  tpenv: готовый интерпретатор — init exit 0
+ FAIL tpenv: выбран ключ contour.json целевого дерева
+ FAIL tpenv: названы модули pytest, onec_db, testpilot
+ FAIL tpenv: команда прогона с корнем дерева и абсолютным путём пакета
+  OK  tpenv: неготовый интерпретатор — init exit 0
+ FAIL tpenv: WARN с путём, источником и причиной
+ FAIL tpenv: при WARN команда прогона напечатана
+  OK  tpenv: отсутствующий модуль — init exit 0
+ FAIL tpenv: WARN называет путь, источник, причину и модуль
+ FAIL tpenv: при WARN о модуле команда прогона напечатана
+  OK  tpenv: невалидный ключ при живом venv — init exit 0
+ FAIL tpenv: невалидный ключ при живом venv — WARN без подмены
+ FAIL tpenv: при невалидном ключе команда прогона напечатана
+
+провалено проверок: 9
+  - tpenv: выбран ключ contour.json целевого дерева: .local.yaml: infobases.origin.connection: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → build/ib
+✓ v8project.local.yaml
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → ../../../build/ib
+✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
+✓ .dsh/1c/db-instances.yaml (машино-локальный)
+✓ build/tools/ (дополнено отсутствующее: 1)
+
+• контур: test (локальная файловая база внутри дерева)
+• копирую файловую базу из основного дерева: build/ib (4,0K)…
+✓ база скопирована
+✓ build/.ibsrv/ibases.json (конфиг публикации под базу ворктри)
+
+=== Проверка воркспейса ===
+✓ v8project.local.yaml
+✓ v8project.yaml
+✓ .dsh/1c/contour.json
+✓ .dsh/1c/testpilot/profiles.yaml
+• .agents/skills/ нет и в основном дереве — гейты пака в ворктри недоступны
+• .agents/packs/ нет и в основном дереве — не переносится
+✓ tools/
+✓ build/tools/
+✓ build/.ibsrv/ibases.json
+✓ .dsh/1c/contour = test
+
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-g03ygtal/tpenv/wt-ready" }
+Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-g03ygtal/tpenv/wt-ready"
+
+  - tpenv: названы модули pytest, onec_db, testpilot: .local.yaml: infobases.origin.connection: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → build/ib
+✓ v8project.local.yaml
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → ../../../build/ib
+✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
+✓ .dsh/1c/db-instances.yaml (машино-локальный)
+✓ build/tools/ (дополнено отсутствующее: 1)
+
+• контур: test (локальная файловая база внутри дерева)
+• копирую файловую базу из основного дерева: build/ib (4,0K)…
+✓ база скопирована
+✓ build/.ibsrv/ibases.json (конфиг публикации под базу ворктри)
+
+=== Проверка воркспейса ===
+✓ v8project.local.yaml
+✓ v8project.yaml
+✓ .dsh/1c/contour.json
+✓ .dsh/1c/testpilot/profiles.yaml
+• .agents/skills/ нет и в основном дереве — гейты пака в ворктри недоступны
+• .agents/packs/ нет и в основном дереве — не переносится
+✓ tools/
+✓ build/tools/
+✓ build/.ibsrv/ibases.json
+✓ .dsh/1c/contour = test
+
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-g03ygtal/tpenv/wt-ready" }
+Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-g03ygtal/tpenv/wt-ready"
+
+  - tpenv: команда прогона с корнем дерева и абсолютным путём пакета: .local.yaml: infobases.origin.connection: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → build/ib
+✓ v8project.local.yaml
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → ../../../build/ib
+✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
+✓ .dsh/1c/db-instances.yaml (машино-локальный)
+✓ build/tools/ (дополнено отсутствующее: 1)
+
+• контур: test (локальная файловая база внутри дерева)
+• копирую файловую базу из основного дерева: build/ib (4,0K)…
+✓ база скопирована
+✓ build/.ibsrv/ibases.json (конфиг публикации под базу ворктри)
+
+=== Проверка воркспейса ===
+✓ v8project.local.yaml
+✓ v8project.yaml
+✓ .dsh/1c/contour.json
+✓ .dsh/1c/testpilot/profiles.yaml
+• .agents/skills/ нет и в основном дереве — гейты пака в ворктри недоступны
+• .agents/packs/ нет и в основном дереве — не переносится
+✓ tools/
+✓ build/tools/
+✓ build/.ibsrv/ibases.json
+✓ .dsh/1c/contour = test
+
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-g03ygtal/tpenv/wt-ready" }
+Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-g03ygtal/tpenv/wt-ready"
+
+  - tpenv: WARN с путём, источником и причиной: ases.origin.connection: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → build/ib
+✓ v8project.local.yaml
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → ../../../build/ib
+✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
+✓ .dsh/1c/db-instances.yaml (машино-локальный)
+✓ build/tools/ (дополнено отсутствующее: 1)
+
+• контур: test (локальная файловая база внутри дерева)
+• копирую файловую базу из основного дерева: build/ib (4,0K)…
+✓ база скопирована
+✓ build/.ibsrv/ibases.json (конфиг публикации под базу ворктри)
+
+=== Проверка воркспейса ===
+✓ v8project.local.yaml
+✓ v8project.yaml
+✓ .dsh/1c/contour.json
+✓ .dsh/1c/testpilot/profiles.yaml
+• .agents/skills/ нет и в основном дереве — гейты пака в ворктри недоступны
+• .agents/packs/ нет и в основном дереве — не переносится
+✓ tools/
+✓ build/tools/
+✓ build/.ibsrv/ibases.json
+✓ .dsh/1c/contour = test
+
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-g03ygtal/tpenv/wt-missing-python" }
+Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-g03ygtal/tpenv/wt-missing-python"
+
+  - tpenv: при WARN команда прогона напечатана: ases.origin.connection: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → build/ib
+✓ v8project.local.yaml
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → ../../../build/ib
+✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
+✓ .dsh/1c/db-instances.yaml (машино-локальный)
+✓ build/tools/ (дополнено отсутствующее: 1)
+
+• контур: test (локальная файловая база внутри дерева)
+• копирую файловую базу из основного дерева: build/ib (4,0K)…
+✓ база скопирована
+✓ build/.ibsrv/ibases.json (конфиг публикации под базу ворктри)
+
+=== Проверка воркспейса ===
+✓ v8project.local.yaml
+✓ v8project.yaml
+✓ .dsh/1c/contour.json
+✓ .dsh/1c/testpilot/profiles.yaml
+• .agents/skills/ нет и в основном дереве — гейты пака в ворктри недоступны
+• .agents/packs/ нет и в основном дереве — не переносится
+✓ tools/
+✓ build/tools/
+✓ build/.ibsrv/ibases.json
+✓ .dsh/1c/contour = test
+
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-g03ygtal/tpenv/wt-missing-python" }
+Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-g03ygtal/tpenv/wt-missing-python"
+
+  - tpenv: WARN называет путь, источник, причину и модуль: ocal.yaml: infobases.origin.connection: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → build/ib
+✓ v8project.local.yaml
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → ../../../build/ib
+✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
+✓ .dsh/1c/db-instances.yaml (машино-локальный)
+✓ build/tools/ (дополнено отсутствующее: 1)
+
+• контур: test (локальная файловая база внутри дерева)
+• копирую файловую базу из основного дерева: build/ib (4,0K)…
+✓ база скопирована
+✓ build/.ibsrv/ibases.json (конфиг публикации под базу ворктри)
+
+=== Проверка воркспейса ===
+✓ v8project.local.yaml
+✓ v8project.yaml
+✓ .dsh/1c/contour.json
+✓ .dsh/1c/testpilot/profiles.yaml
+• .agents/skills/ нет и в основном дереве — гейты пака в ворктри недоступны
+• .agents/packs/ нет и в основном дереве — не переносится
+✓ tools/
+✓ build/tools/
+✓ build/.ibsrv/ibases.json
+✓ .dsh/1c/contour = test
+
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-g03ygtal/tpenv/wt-module" }
+Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-g03ygtal/tpenv/wt-module"
+
+  - tpenv: при WARN о модуле команда прогона напечатана: ocal.yaml: infobases.origin.connection: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → build/ib
+✓ v8project.local.yaml
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → ../../../build/ib
+✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
+✓ .dsh/1c/db-instances.yaml (машино-локальный)
+✓ build/tools/ (дополнено отсутствующее: 1)
+
+• контур: test (локальная файловая база внутри дерева)
+• копирую файловую базу из основного дерева: build/ib (4,0K)…
+✓ база скопирована
+✓ build/.ibsrv/ibases.json (конфиг публикации под базу ворктри)
+
+=== Проверка воркспейса ===
+✓ v8project.local.yaml
+✓ v8project.yaml
+✓ .dsh/1c/contour.json
+✓ .dsh/1c/testpilot/profiles.yaml
+• .agents/skills/ нет и в основном дереве — гейты пака в ворктри недоступны
+• .agents/packs/ нет и в основном дереве — не переносится
+✓ tools/
+✓ build/tools/
+✓ build/.ibsrv/ibases.json
+✓ .dsh/1c/contour = test
+
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-g03ygtal/tpenv/wt-module" }
+Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-g03ygtal/tpenv/wt-module"
+
+  - tpenv: невалидный ключ при живом venv — WARN без подмены: aml: infobases.origin.connection: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → build/ib
+✓ v8project.local.yaml
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → ../../../build/ib
+✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
+✓ .dsh/1c/db-instances.yaml (машино-локальный)
+✓ build/tools/ (дополнено отсутствующее: 1)
+
+• контур: test (локальная файловая база внутри дерева)
+• копирую файловую базу из основного дерева: build/ib (4,0K)…
+✓ база скопирована
+✓ build/.ibsrv/ibases.json (конфиг публикации под базу ворктри)
+
+=== Проверка воркспейса ===
+✓ v8project.local.yaml
+✓ v8project.yaml
+✓ .dsh/1c/contour.json
+✓ .dsh/1c/testpilot/profiles.yaml
+• .agents/skills/ нет и в основном дереве — гейты пака в ворктри недоступны
+• .agents/packs/ нет и в основном дереве — не переносится
+✓ tools/
+✓ build/tools/
+✓ build/.ibsrv/ibases.json
+✓ .dsh/1c/contour = test
+
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-g03ygtal/tpenv/wt-live-venv" }
+Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-g03ygtal/tpenv/wt-live-venv"
+
+  - tpenv: при невалидном ключе команда прогона напечатана: aml: infobases.origin.connection: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → build/ib
+✓ v8project.local.yaml
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → ../../../build/ib
+✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
+✓ .dsh/1c/db-instances.yaml (машино-локальный)
+✓ build/tools/ (дополнено отсутствующее: 1)
+
+• контур: test (локальная файловая база внутри дерева)
+• копирую файловую базу из основного дерева: build/ib (4,0K)…
+✓ база скопирована
+✓ build/.ibsrv/ibases.json (конфиг публикации под базу ворктри)
+
+=== Проверка воркспейса ===
+✓ v8project.local.yaml
+✓ v8project.yaml
+✓ .dsh/1c/contour.json
+✓ .dsh/1c/testpilot/profiles.yaml
+• .agents/skills/ нет и в основном дереве — гейты пака в ворктри недоступны
+• .agents/packs/ нет и в основном дереве — не переносится
+✓ tools/
+✓ build/tools/
+✓ build/.ibsrv/ibases.json
+✓ .dsh/1c/contour = test
+
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-g03ygtal/tpenv/wt-live-venv" }
+Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-g03ygtal/tpenv/wt-live-venv"
+
+1 = 1
+
+$ rm -rf "$TMP"
