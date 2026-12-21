@@ -1,17 +1,17 @@
 # Тикет 05, К5.1 — канон правила адреса 1c-db (Г7)
-# Ветка: worktree-db-url-05; база: 4e0c128; код-коммиты: aca484f, ec8b466, ddb29c9
+# Ветка: worktree-db-url-05; база: 4e0c128; код-коммиты: aca484f, ec8b466, ddb29c9, f3dc113
 # Носители: skills/1c-db-data/SKILL.md (REST-раздел),
 # skills/1c-unica-worktree/SKILL.md, skills/1c-test-contour/SKILL.md,
-# docs/reference/contour-components.md
+# docs/reference/contour-components.md, skills/1c-ibcmd-delivery/SKILL.md
 #
 # Краснота на базовом коммите 4e0c128: tests/test_worktree_canon.py exit=1
-# (30 провалов), tests/test_unica_worktree_skill.py exit=1 (4 провала);
+# (32 провала), tests/test_unica_worktree_skill.py exit=1 (4 провала);
 # полный вывод — red-on-base.log.
 
 ## python3 tests/test_worktree_canon.py
   OK  1c-db-data: файл есть
   OK  1c-db-data: слова правила Г1 — действительный факт
-  OK  1c-db-data: слова правила Г1 — db-share
+  OK  1c-db-data: слова правила Г1 — годный `db-share`
   OK  1c-db-data: слова правила Г1 — только самому основному дереву
   OK  1c-db-data: слова правила Г1 — явный адрес
   OK  1c-db-data: слова правила Г1 — эффективный канал
@@ -20,7 +20,7 @@
   OK  1c-db-data: снят безусловный совет адреса
   OK  1c-unica-worktree: файл есть
   OK  1c-unica-worktree: слова правила Г1 — действительный факт
-  OK  1c-unica-worktree: слова правила Г1 — db-share
+  OK  1c-unica-worktree: слова правила Г1 — годный `db-share`
   OK  1c-unica-worktree: слова правила Г1 — только самому основному дереву
   OK  1c-unica-worktree: слова правила Г1 — явный адрес
   OK  1c-unica-worktree: слова правила Г1 — эффективный канал
@@ -29,7 +29,7 @@
   OK  1c-unica-worktree: снят безусловный совет адреса
   OK  1c-test-contour: файл есть
   OK  1c-test-contour: слова правила Г1 — действительный факт
-  OK  1c-test-contour: слова правила Г1 — db-share
+  OK  1c-test-contour: слова правила Г1 — годный `db-share`
   OK  1c-test-contour: слова правила Г1 — только самому основному дереву
   OK  1c-test-contour: слова правила Г1 — явный адрес
   OK  1c-test-contour: слова правила Г1 — эффективный канал
@@ -38,7 +38,7 @@
   OK  1c-test-contour: снят безусловный совет адреса
   OK  contour-components: файл есть
   OK  contour-components: слова правила Г1 — действительный факт
-  OK  contour-components: слова правила Г1 — db-share
+  OK  contour-components: слова правила Г1 — годный `db-share`
   OK  contour-components: слова правила Г1 — только самому основному дереву
   OK  contour-components: слова правила Г1 — явный адрес
   OK  contour-components: слова правила Г1 — эффективный канал
@@ -87,12 +87,10 @@
 
 ## python3 .agents/skills/kb-search/gitmark.py lint --strict
 
-[32m✓ чисто[0m  (324 файлов · —)
+[32m✓ чисто[0m  (325 файлов · —)
 [exit code: 0]
 
 ## Проверка имён по .forbidden-names.txt
 Машино-локальный .forbidden-names.txt взят из корня репозитория; команда — по AGENTS.md.
-Изменённые файлы тикета: чисто (0 совпадений, grep rc=1).
-Полная проверка поставляемого слоя: единственное совпадение на базовом коммите —
-skills/1c-ibcmd-delivery/SKILL.md:155:`DataProcessor.РХ_НастройкиОбменаССайтом.Form.Форма`, а `ibcmd config import`
-skills/1c-ibcmd-delivery/SKILL.md тикетом не тронут.
+Полная проверка поставляемого слоя: 0 совпадений, grep rc=1 (чисто).
+Строка skills/1c-ibcmd-delivery/SKILL.md переписана без имени объекта и хроники.

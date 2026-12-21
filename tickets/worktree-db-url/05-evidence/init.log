@@ -1,8 +1,18 @@
 # Тикет 05, К5.3 — напоминание init и неизменность стартера (Г8)
-# Ветка: worktree-db-url-05; база: 4e0c128; код-коммиты: aca484f, ec8b466, ddb29c9
+# Ветка: worktree-db-url-05; база: 4e0c128; код-коммиты: aca484f, ec8b466, ddb29c9, f3dc113
 # Краснота на базовом коммите 4e0c128: tests/test_init_worktree.py exit=1
-# (FAIL reminder: строка напоминания, без своего стенда и db-share,
-# исполнимая команда, --share-base); полный вывод — red-on-base.log.
+# (7 провалов напоминания); полный вывод — red-on-base.log.
+
+## Фактический вывод напоминания на временном дереве
+# Источник: временные деревья фикстуры tests/test_init_worktree.py.
+Обычный запуск (свежий ворктри, local и db-share нет):
+Напоминание: без своего стенда и без db-share адрес 1c-db в ворктри появится после подъёма своего стенда: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" "/tmp/t5-reminder-z9err77i/reminder/wt-reminder"
+Запуск с --share-base:
+Напоминание: адрес 1c-db в ворктри даёт владелец db-share: /tmp/t5-reminder-z9err77i/reminder/main
+Повторный запуск с существующим db-share:
+Напоминание: адрес 1c-db в ворктри даёт владелец db-share: /tmp/t5-reminder-z9err77i/reminder/main
+Запуск со своим действительным фактом:
+Напоминание: адрес 1c-db в ворктри даёт свой действительный факт: http://127.0.0.1:6999/mcp
 
 ## python3 tests/test_init_worktree.py
   OK  file: init exit 0
@@ -52,6 +62,10 @@
   OK  reminder: строка напоминания --share-base
   OK  reminder: при --share-base адрес даёт владелец
   OK  reminder: --share-base contour.local.json не скопирован
+  OK  reminder: повторный init exit 0
+  OK  reminder: существующий db-share называет владельца
+  OK  reminder: init со своим фактом exit 0
+  OK  reminder: свой факт называет адрес факта
   OK  empty-share: пустой аргумент — rc 2
   OK  empty-share: назван флаг и пустой путь
   OK  empty-share: db-share не создан
@@ -202,7 +216,7 @@
   OK  T1: дисплей — аренда display_lease.py с ключом и explicit
   OK  T1: невидимый дефолт Linux — HEADLESS=1 при DBMODE=proxy
   OK  T1: --visible берёт адрес из contour.local.json
-  OK  Т6: чужой на 35225 — стенд поднялся на 35226
+  OK  Т6: чужой на 46921 — стенд поднялся на 46922
   OK  spec: docs/plans/tree-base-isolation.md, «Контур» — подъём печатает контур test (источник locality) для локальной базы без маркера
   OK  Т6: фактический url и желаемый — в contour.local.json
   OK  Т1: local несёт root — realpath корня дерева
@@ -216,7 +230,7 @@
   OK  Т1: --stop удалил запись реестра своего порта
   OK  Т6: свой живой прокси переиспользуется — тот же порт, без роста
   OK  Т1: --stop-proxy удалил запись реестра своего порта
-  OK  Т6: гонка — ровно один прокси на 35226, оба старта на нём
+  OK  Т6: гонка — ровно один прокси на 46922, оба старта на нём
   OK  Т6: local после гонки несёт фактический url
   OK  Т6: print-config показывает фактический порт из local
   OK  Т6: смена желаемого url в contour снимает дрейф local
@@ -235,11 +249,22 @@
 docs/reference/contour-components.md
 scripts/init_worktree.sh
 skills/1c-db-data/SKILL.md
+skills/1c-ibcmd-delivery/SKILL.md
 skills/1c-test-contour/SKILL.md
 skills/1c-unica-worktree/SKILL.md
 tests/test_init_worktree.py
 tests/test_unica_worktree_skill.py
 tests/test_worktree_canon.py
+tickets/worktree-db-url/05-canon-init.md
+tickets/worktree-db-url/05-evidence/all-python-tests.log
+tickets/worktree-db-url/05-evidence/canon.log
+tickets/worktree-db-url/05-evidence/diff.txt
+tickets/worktree-db-url/05-evidence/init.log
+tickets/worktree-db-url/05-evidence/panel.md
+tickets/worktree-db-url/05-evidence/pnpm-test.log
+tickets/worktree-db-url/05-evidence/pnpm-typecheck.log
+tickets/worktree-db-url/05-evidence/red-on-base.log
+tickets/worktree-db-url/05-evidence/sessions-base.log
 [exit code: 0]
 
 ## Поиск scripts/start_1c_db.sh в изменённых файлах

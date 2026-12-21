@@ -1,11 +1,11 @@
-# Тикет 05 — краснота новых тестов на базовом коммите 4e0c128
-# Команда: git archive 4e0c128 в /tmp + новые/обновлённые тесты из ветки;
+# Тикет 05 — краснота новых тестов на базовом коммите 4e0c128 (после правок панели 1)
+# Команда: git archive 4e0c128 в /tmp + тесты из ветки;
 # python3 tests/test_worktree_canon.py; python3 tests/test_unica_worktree_skill.py; python3 tests/test_init_worktree.py
 # Базовый коммит 4e0c128 (до правок тикета 05); новые/обновлённые тесты скопированы из ветки
 == tests/test_worktree_canon.py ==
   OK  1c-db-data: файл есть
  FAIL 1c-db-data: слова правила Г1 — действительный факт
-  OK  1c-db-data: слова правила Г1 — db-share
+ FAIL 1c-db-data: слова правила Г1 — годный `db-share`
  FAIL 1c-db-data: слова правила Г1 — только самому основному дереву
  FAIL 1c-db-data: слова правила Г1 — явный адрес
  FAIL 1c-db-data: слова правила Г1 — эффективный канал
@@ -14,7 +14,7 @@
  FAIL 1c-db-data: снят безусловный совет адреса
   OK  1c-unica-worktree: файл есть
  FAIL 1c-unica-worktree: слова правила Г1 — действительный факт
-  OK  1c-unica-worktree: слова правила Г1 — db-share
+ FAIL 1c-unica-worktree: слова правила Г1 — годный `db-share`
  FAIL 1c-unica-worktree: слова правила Г1 — только самому основному дереву
  FAIL 1c-unica-worktree: слова правила Г1 — явный адрес
  FAIL 1c-unica-worktree: слова правила Г1 — эффективный канал
@@ -23,7 +23,7 @@
   OK  1c-unica-worktree: снят безусловный совет адреса
   OK  1c-test-contour: файл есть
  FAIL 1c-test-contour: слова правила Г1 — действительный факт
- FAIL 1c-test-contour: слова правила Г1 — db-share
+ FAIL 1c-test-contour: слова правила Г1 — годный `db-share`
  FAIL 1c-test-contour: слова правила Г1 — только самому основному дереву
  FAIL 1c-test-contour: слова правила Г1 — явный адрес
  FAIL 1c-test-contour: слова правила Г1 — эффективный канал
@@ -32,7 +32,7 @@
   OK  1c-test-contour: снят безусловный совет адреса
   OK  contour-components: файл есть
  FAIL contour-components: слова правила Г1 — действительный факт
- FAIL contour-components: слова правила Г1 — db-share
+ FAIL contour-components: слова правила Г1 — годный `db-share`
  FAIL contour-components: слова правила Г1 — только самому основному дереву
  FAIL contour-components: слова правила Г1 — явный адрес
  FAIL contour-components: слова правила Г1 — эффективный канал
@@ -47,8 +47,9 @@
  FAIL 1c-db-data REST: команда подъёма
  FAIL 1c-db-data REST: нет старого совета читать 1c_db.url
 
-провалено проверок: 30
+провалено проверок: 32
   - 1c-db-data: слова правила Г1 — действительный факт: 
+  - 1c-db-data: слова правила Г1 — годный `db-share`: 
   - 1c-db-data: слова правила Г1 — только самому основному дереву: 
   - 1c-db-data: слова правила Г1 — явный адрес: 
   - 1c-db-data: слова правила Г1 — эффективный канал: 
@@ -56,18 +57,19 @@
   - 1c-db-data: снят безусловный совет адреса: `1c_db.url` в `contour.json` или `contour.local.json`
   - 1c-db-data: снят безусловный совет адреса: Адрес сервера `1c-db` — из `.dsh/1c/contour.json`
   - 1c-unica-worktree: слова правила Г1 — действительный факт: 
+  - 1c-unica-worktree: слова правила Г1 — годный `db-share`: 
   - 1c-unica-worktree: слова правила Г1 — только самому основному дереву: 
   - 1c-unica-worktree: слова правила Г1 — явный адрес: 
   - 1c-unica-worktree: слова правила Г1 — эффективный канал: 
   - 1c-unica-worktree: исполнимая команда подъёма: --- name: 1c-unica-worktree description: "Привязка воркспейса Unica в DSH: upstream-плагин подаёт воркспейс на каждый вызов из cwd сессии агента, поэтому работа в git-ворктри — это сессия, открытая в каталоге ворктри (или переключение cwd). Диагноз «The host did not supply workspace context», провер
   - 1c-test-contour: слова правила Г1 — действительный факт: 
-  - 1c-test-contour: слова правила Г1 — db-share: 
+  - 1c-test-contour: слова правила Г1 — годный `db-share`: 
   - 1c-test-contour: слова правила Г1 — только самому основному дереву: 
   - 1c-test-contour: слова правила Г1 — явный адрес: 
   - 1c-test-contour: слова правила Г1 — эффективный канал: 
   - 1c-test-contour: исполнимая команда подъёма: --- name: 1c-test-contour description: "E2E-тестирование 1С без человека: агент сам пишет e2e-тест (pytest: GUI через Python API 1c-testpilot, API через HTTP-публикацию), сам гонит его, сверяет журнал регистрации. Применяй при покрытии бизнес-сценариев и HTTP-сервисов тестами, приёмке после правок, 
   - contour-components: слова правила Г1 — действительный факт: 
-  - contour-components: слова правила Г1 — db-share: 
+  - contour-components: слова правила Г1 — годный `db-share`: 
   - contour-components: слова правила Г1 — только самому основному дереву: 
   - contour-components: слова правила Г1 — явный адрес: 
   - contour-components: слова правила Г1 — эффективный канал: 
@@ -151,6 +153,10 @@ tests/test_unica_worktree_skill.py exit=1
  FAIL reminder: строка напоминания --share-base
  FAIL reminder: при --share-base адрес даёт владелец
   OK  reminder: --share-base contour.local.json не скопирован
+  OK  reminder: повторный init exit 0
+ FAIL reminder: существующий db-share называет владельца
+  OK  reminder: init со своим фактом exit 0
+ FAIL reminder: свой факт называет адрес факта
   OK  empty-share: пустой аргумент — rc 2
   OK  empty-share: назван флаг и пустой путь
   OK  empty-share: db-share не создан
@@ -226,7 +232,7 @@ tests/test_unica_worktree_skill.py exit=1
   OK  new: существующий путь — отказ rc 2
   OK  new: существующая ветка — отказ rc 2
 
-провалено проверок: 5
+провалено проверок: 7
   - reminder: строка напоминания обычного запуска: а внутри дерева)
 • копирую файловую базу из основного дерева: build/ib (4,0K)…
 ✓ база скопирована
@@ -244,9 +250,9 @@ tests/test_unica_worktree_skill.py exit=1
 ✓ build/.ibsrv/ibases.json
 ✓ .dsh/1c/contour = test
 
-Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-rew4vced/reminder/wt-reminder" }
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-ox0v4ukq/reminder/wt-reminder" }
 Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
-проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-rew4vced/reminder/wt-reminder"
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-ox0v4ukq/reminder/wt-reminder"
 
   - reminder: без своего стенда и db-share адрес после подъёма: 
   - reminder: исполнимая команда подъёма: 
@@ -263,12 +269,14 @@ tests/test_unica_worktree_skill.py exit=1
 ✓ build/tools/
 ✓ build/.ibsrv/ibases.json
 ✓ .dsh/1c/contour = test
-✓ .dsh/1c/db-share: /tmp/init-worktree-rew4vced/reminder/main
+✓ .dsh/1c/db-share: /tmp/init-worktree-ox0v4ukq/reminder/main
 
-Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-rew4vced/reminder/wt-reminder-share" }
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-ox0v4ukq/reminder/wt-reminder-share" }
 Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
-проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-rew4vced/reminder/wt-reminder-share"
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-ox0v4ukq/reminder/wt-reminder-share"
 ⚠ .dsh/1c/db-share не покрыт git-ignore — добавь строку в .gitignore: .dsh/1c/db-share
 
   - reminder: при --share-base адрес даёт владелец: 
+  - reminder: существующий db-share называет владельца: 
+  - reminder: свой факт называет адрес факта: 
 tests/test_init_worktree.py exit=1

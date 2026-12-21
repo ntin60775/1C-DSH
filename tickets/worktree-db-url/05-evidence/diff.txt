@@ -1,18 +1,20 @@
-# Тикет 05 — дифф кода и тестов тикета
-# Ветка: worktree-db-url-05; база: 4e0c128; код-коммиты: aca484f, ec8b466, ddb29c9
+# Тикет 05 — дифф кода и тестов тикета (после правок панели 1)
+# Ветка: worktree-db-url-05; база: 4e0c128; код-коммит: f3dc113
 
-$ git diff --name-only 4e0c128..HEAD
+$ git diff --name-only 4e0c128..f3dc113 -- docs scripts skills tests tickets/worktree-db-url/05-canon-init.md
 docs/reference/contour-components.md
 scripts/init_worktree.sh
 skills/1c-db-data/SKILL.md
+skills/1c-ibcmd-delivery/SKILL.md
 skills/1c-test-contour/SKILL.md
 skills/1c-unica-worktree/SKILL.md
 tests/test_init_worktree.py
 tests/test_unica_worktree_skill.py
 tests/test_worktree_canon.py
+tickets/worktree-db-url/05-canon-init.md
 [exit code: 0]
 
-$ git diff 4e0c128..HEAD
+$ git diff 4e0c128..f3dc113 -- docs scripts skills tests tickets/worktree-db-url/05-canon-init.md
 diff --git a/docs/reference/contour-components.md b/docs/reference/contour-components.md
 index 122c838..aa583d5 100644
 --- a/docs/reference/contour-components.md
@@ -59,18 +61,48 @@ index 122c838..aa583d5 100644
  ## Процессный слой (не поставляется)
  
 diff --git a/scripts/init_worktree.sh b/scripts/init_worktree.sh
-index 21604ba..7cb3232 100755
+index 21604ba..84bc854 100755
 --- a/scripts/init_worktree.sh
 +++ b/scripts/init_worktree.sh
-@@ -566,6 +566,12 @@ if [[ -n "$SHARE_REAL" ]]; then
+@@ -566,6 +566,42 @@ if [[ -n "$SHARE_REAL" ]]; then
  	fi
  fi
  
++DB_REMINDER_KIND="stand"
++DB_REMINDER_VALUE=""
 +if [[ -n "$SHARE_REAL" ]]; then
-+	echo "Напоминание: адрес 1c-db в ворктри даёт владелец db-share: $SHARE_REAL"
++	DB_REMINDER_KIND="share"
++	DB_REMINDER_VALUE="$SHARE_REAL"
 +else
-+	echo "Напоминание: без своего стенда и без db-share адрес 1c-db в ворктри появится после подъёма своего стенда: bash \"\$DSH_1C_ROOT/scripts/start_1c_db.sh\" \"$WORKTREE\""
++	DB_REMINDER_RAW="$(python3 - "$SELF_DIR" "$WORKTREE" <<'PY'
++import sys
++sys.path.insert(0, sys.argv[1])
++import contour_paths
++
++decision = contour_paths.resolve_db(sys.argv[2])
++kind = decision.get("kind")
++if kind == "own":
++    print("own\t" + decision.get("url", ""))
++elif kind == "share":
++    print("share\t" + decision.get("owner", ""))
++PY
++)"
++	if [[ -n "$DB_REMINDER_RAW" ]]; then
++		IFS=$'\t' read -r DB_REMINDER_KIND DB_REMINDER_VALUE <<<"$DB_REMINDER_RAW"
++	fi
 +fi
++
++case "$DB_REMINDER_KIND" in
++own)
++	echo "Напоминание: адрес 1c-db в ворктри даёт свой действительный факт: $DB_REMINDER_VALUE"
++	;;
++share)
++	echo "Напоминание: адрес 1c-db в ворктри даёт владелец db-share: $DB_REMINDER_VALUE"
++	;;
++*)
++	echo "Напоминание: без своего стенда и без db-share адрес 1c-db в ворктри появится после подъёма своего стенда: bash \"\$DSH_1C_ROOT/scripts/start_1c_db.sh\" \"$WORKTREE\""
++	;;
++esac
 +
  echo ""
  echo "Воркспейс готов. Проверь: unica.project.status { \"cwd\": \"$WORKTREE\" }"
@@ -153,11 +185,28 @@ index c736aa3..dcfe128 100644
  Опасные REST-операции (`execute_code` и др.) гейт распознаёт и в bash —
  прод-контур блокируется одинаково.
  
+diff --git a/skills/1c-ibcmd-delivery/SKILL.md b/skills/1c-ibcmd-delivery/SKILL.md
+index 5fc8ddc..ec55e6c 100644
+--- a/skills/1c-ibcmd-delivery/SKILL.md
++++ b/skills/1c-ibcmd-delivery/SKILL.md
+@@ -151,9 +151,9 @@ GeneratedTypes заимствованного объекта остаются р
+ 
+ `unica.run {op: push}` для загрузки расширения из исходников и `.cf`/`.cfe`
+ не маршрут: канон контура — `ibcmd`, это же записано в `AGENTS.md` проекта.
+-Проверено 18.12.2026: `push` из `main` упал на `XDTO: Свойство 'Type'` в
+-`DataProcessor.РХ_НастройкиОбменаССайтом.Form.Форма`, а `ibcmd config import`
+-и `apply --force` из тех же исходников прошли и сменили поколение.
++`push` падает на `XDTO: Свойство 'Type'` в форме обработки; используй
++`ibcmd config import` и `apply --force` из тех же исходников — они меняют
++поколение.
+ 
+ Если `apply` падает на контролируемом свойстве (`InterfaceCompatibilityMode`
+ и т. п.), дескриптор не править наугад: источник истины — дескриптор
 diff --git a/skills/1c-test-contour/SKILL.md b/skills/1c-test-contour/SKILL.md
-index 3924b53..450e64e 100644
+index 3924b53..ea960b0 100644
 --- a/skills/1c-test-contour/SKILL.md
 +++ b/skills/1c-test-contour/SKILL.md
-@@ -263,8 +263,19 @@ NER/regex-эшелон, гарантии нет. Вне границ «как е
+@@ -263,11 +263,22 @@ NER/regex-эшелон, гарантии нет. Вне границ «как е
  [1c-onec-db](https://github.com/ntin60775/1c-onec-db) (pytest-плагин, ставит
  `"$DSH_1C_ROOT/scripts/install_testpilot.sh"`) — conftest в проекте не нужен.
  Подключение —
@@ -177,13 +226,28 @@ index 3924b53..450e64e 100644
 +исполнимую команду подъёма
 +`bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" <корень>`.
  Фикстура сверяет принадлежность базы: прокси отдаёт чужую базу — прогон
- не стартует; из ворктри — свой прокси и `ONEC_DB_URL` (скилл
- `1c-unica-worktree`).
+-не стартует; из ворктри — свой прокси и `ONEC_DB_URL` (скилл
+-`1c-unica-worktree`).
++не стартует; из ворктри — свой действительный факт или годный `db-share` и
++`ONEC_DB_URL` (скилл `1c-unica-worktree`).
+ BSL выполняется на сервере, результат читается из переменной `Результат`;
+ сложные значения возвращай JSON-строкой и парси в тесте:
+ 
 diff --git a/skills/1c-unica-worktree/SKILL.md b/skills/1c-unica-worktree/SKILL.md
-index 68f8fcf..03710f1 100644
+index 68f8fcf..a7f217e 100644
 --- a/skills/1c-unica-worktree/SKILL.md
 +++ b/skills/1c-unica-worktree/SKILL.md
-@@ -60,14 +60,24 @@ whenToUse: "Создание или использование git-ворктр
+@@ -50,7 +50,8 @@ whenToUse: "Создание или использование git-ворктр
+    данные `build/.ibsrv`) — тоже. `contour.local.json` не копируется: факт
+    url — свойство дерева, его пишет только свой стенд. Унаследованный
+    local (`root` чужого дерева) факта не даёт: `doctor --fix` в ворктри
+-   удаляет копию, строки базы появятся только со своим стендом. Абсолютный
++   удаляет копию, строки базы появятся после подъёма своего стенда или
++   объявления годного `db-share`. Абсолютный
+    `File=` в скопированном `v8project.local.yaml` (и `base` профилей
+    testpilot) нормализуется в относительный путь копии; путь вне основного
+    дерева — отказ init. Маркер `.dsh/1c/contour` скрипт ставит сам: `test`
+@@ -60,14 +61,24 @@ whenToUse: "Создание или использование git-ворктр
     инициализации unica-вызов блокируется, а гейт пака отвечает «паков нет:
     гейтов 0». `--empty-ib` — когда копия базы не нужна (первая сборка из
     исходников).
@@ -195,10 +259,10 @@ index 68f8fcf..03710f1 100644
 -   `bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" <путь>`. Общая база с другим
 -   деревом — только явный `--share-base <корень>` при init (`db-share`);
 -   свой поднятый стенд выводит дерево из шаринга со следующей сессии.
-+2. **Поднять свой стенд — он обязателен для тулов базы.** Правило адреса:
-+   действительный факт своего дерева сильнее `db-share`, годный `db-share`
-+   даёт адрес владельца. Без своего действительного факта url или
-+   объявленного годного `db-share` ворктри не получает тулов базы:
++2. **Получить адрес 1c-db: свой действительный факт или годный `db-share`.**
++   Правило адреса: действительный факт своего дерева сильнее `db-share`,
++   годный `db-share` даёт адрес владельца. Без действительного факта своего
++   дерева или годного `db-share` ворктри не получает тулов базы:
 +   `1c-db`, инстансы `1c-db-<имя>` и `1c-testpilot` не монтируются, а в
 +   сессию приходит заметка с причиной. Желаемый адрес основного дерева
 +   разрешай только самому основному дереву, а не ворктри. Явный адрес
@@ -216,13 +280,13 @@ index 68f8fcf..03710f1 100644
  3. Открыть сессию в каталоге ворктри (новая сессия или рестарт с этим
     каталогом) либо переключить cwd текущей сессии. Плагин подставит cwd сам;
     отдельный запуск сервера не нужен. Сюда же ведёт подсказка гейта
-@@ -109,13 +119,14 @@ whenToUse: "Создание или использование git-ворктр
+@@ -109,13 +120,14 @@ whenToUse: "Создание или использование git-ворктр
  корня ворктри. Дефолт плагина `:6003` без своего канала указывает на
  прокси основного дерева: тесты молча пишут и читают чужую базу. Строки
  MCP при пропуске не монтируются (шаг 2 выше), но прогон по `ONEC_DB_URL`
 -с дефолтом уйдёт на порт основного дерева — адрес бери из своего стенда.
 +с дефолтом уйдёт на порт основного дерева — адрес бери из своего
-+действительного факта.
++действительного факта или годного `db-share`.
  Порядок:
  
 -1. Свой порт: `1c_db.url` в `contour.json` ворктри (свободный порт;
@@ -236,15 +300,25 @@ index 68f8fcf..03710f1 100644
     `bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" <ворктри>`
     — база ворктри из его local-слоя (файловая — своя копия, серверная —
 diff --git a/tests/test_init_worktree.py b/tests/test_init_worktree.py
-index 6144ade..4b1d95f 100644
+index 6144ade..17fd515 100644
 --- a/tests/test_init_worktree.py
 +++ b/tests/test_init_worktree.py
-@@ -337,6 +337,45 @@ def case_existing_marker(base: Path) -> None:
+@@ -20,6 +20,7 @@ invariant: docs/plans/tree-base-isolation.md, «Модель» — база во
+ `git worktree`; ожидаемые пути берутся из раскладки фикстуры, не из кода
+ скрипта. Запуск: python3 tests/test_init_worktree.py
+ """
++import json
+ import os
+ import re
+ import subprocess
+@@ -337,6 +338,76 @@ def case_existing_marker(base: Path) -> None:
  	      "маркер уже стоит" in out and "prod" in out, out[-500:])
  
  
 +def case_init_reminder(base: Path) -> None:
-+	"""Напоминание init: обычный запуск и --share-base."""
++	"""Напоминание init: обычный запуск, --share-base, свой факт, db-share."""
++	# spec: docs/plans/worktree-db-url.md, Г8 — напоминание init по
++	# состоянию дерева; tickets/worktree-db-url/05-canon-init.md, К5.3.
 +	main = make_main(base / "reminder")
 +	seed_main(main, f"File={main}/build/ib")
 +	worktree = add_worktree(main, base / "reminder" / "wt-reminder")
@@ -281,11 +355,40 @@ index 6144ade..4b1d95f 100644
 +	check("reminder: --share-base contour.local.json не скопирован",
 +	      not (shared / ".dsh" / "1c" / "contour.local.json").exists())
 +
++	again = run_init(shared)
++	out_again = again.stdout + again.stderr
++	lines = [line for line in again.stdout.splitlines()
++	         if "1c-db" in line and "напомин" in line.lower()]
++	line = lines[0] if lines else ""
++	check("reminder: повторный init exit 0", again.returncode == 0,
++	      out_again[-800:])
++	check("reminder: существующий db-share называет владельца",
++	      "владелец" in line and "db-share" in line
++	      and "start_1c_db.sh" not in line, line)
++
++	own = add_worktree(main, base / "reminder" / "wt-reminder-own")
++	(own / ".dsh" / "1c").mkdir(parents=True, exist_ok=True)
++	desired = "http://127.0.0.1:6999/mcp"
++	(own / ".dsh" / "1c" / "contour.local.json").write_text(
++		json.dumps({"1c_db": {"url": desired, "desired_url": desired,
++		                      "root": str(own.resolve())}}),
++		encoding="utf-8")
++	result = run_init(own)
++	out = result.stdout + result.stderr
++	lines = [line for line in result.stdout.splitlines()
++	         if "1c-db" in line and "напомин" in line.lower()]
++	line = lines[0] if lines else ""
++	check("reminder: init со своим фактом exit 0", result.returncode == 0,
++	      out[-800:])
++	check("reminder: свой факт называет адрес факта",
++	      "действительный факт" in line and desired in line
++	      and "start_1c_db.sh" not in line, line)
++
 +
  def case_empty_share(base: Path) -> None:
  	"""Пустой --share-base (и --share-base=) — отказ rc 2, не молчание."""
  	main = make_main(base / "emptyshare")
-@@ -638,6 +677,7 @@ def main() -> int:
+@@ -638,6 +709,7 @@ def main() -> int:
  		case_blank_comment_context(base)
  		case_lowercase_file(base)
  		case_existing_marker(base)
@@ -294,10 +397,19 @@ index 6144ade..4b1d95f 100644
  		case_outside_v8project(base)
  		case_outside_profile(base)
 diff --git a/tests/test_unica_worktree_skill.py b/tests/test_unica_worktree_skill.py
-index 4e237c7..49090dd 100644
+index 4e237c7..1a0d527 100644
 --- a/tests/test_unica_worktree_skill.py
 +++ b/tests/test_unica_worktree_skill.py
-@@ -37,6 +37,11 @@ def main() -> int:
+@@ -1,6 +1,8 @@
+ #!/usr/bin/env python3
+ """Тесты скилла 1c-unica-worktree: поставка и полнота канона.
+ 
++spec: docs/plans/worktree-db-url.md, Г7 — маркеры правила адреса 1c-db в
++каноне скилла; tickets/worktree-db-url/05-canon-init.md, К5.1.
+ Запуск: python3 tests/test_unica_worktree_skill.py
+ """
+ import subprocess
+@@ -37,6 +39,11 @@ def main() -> int:
  		"workspaceRootOrigin",               # канал привязки смотрят unica.view
  		"structuredContent",                 # данные не в content
  		"init_worktree.sh",                  # инициализация воркспейса
@@ -311,7 +423,7 @@ index 4e237c7..49090dd 100644
  
 diff --git a/tests/test_worktree_canon.py b/tests/test_worktree_canon.py
 new file mode 100644
-index 0000000..9ef34ef
+index 0000000..52ae80c
 --- /dev/null
 +++ b/tests/test_worktree_canon.py
 @@ -0,0 +1,94 @@
@@ -378,7 +490,7 @@ index 0000000..9ef34ef
 +		lower = text.lower()
 +		for marker in (
 +			"действительный факт",
-+			"db-share",
++			"годный `db-share`",
 +			"только самому основному дереву",
 +			"явный адрес",
 +			"эффективный канал",
@@ -409,3 +521,65 @@ index 0000000..9ef34ef
 +
 +if __name__ == "__main__":
 +	sys.exit(main())
+diff --git a/tickets/worktree-db-url/05-canon-init.md b/tickets/worktree-db-url/05-canon-init.md
+index f9ab328..ee6cf51 100644
+--- a/tickets/worktree-db-url/05-canon-init.md
++++ b/tickets/worktree-db-url/05-canon-init.md
+@@ -28,6 +28,7 @@
+ 
+ `skills/1c-db-data/SKILL.md`, `skills/1c-unica-worktree/SKILL.md`,
+ `skills/1c-test-contour/SKILL.md`, `docs/reference/contour-components.md`,
++`skills/1c-ibcmd-delivery/SKILL.md` (проверка имён, К5.1),
+ `scripts/init_worktree.sh`, `tests/test_worktree_canon.py` (новый),
+ `tests/test_init_worktree.py`, `tests/test_unica_worktree_skill.py`.
+ 
+@@ -35,3 +36,49 @@
+ 
+ Механика `start_1c_db.sh` и `init_worktree.sh` (не меняется, кроме строки
+ напоминания); живая приёмка (Т6).
++
++## Панель
++
++Панель: reviewer-spec → minimax-high, high; reviewer-tests → minimax-high, high; reviewer-code → minimax-high, high; reviewer-kb → minimax-high, high.
++
++Агрегат прогона 1 — в `05-evidence/panel.md`. Обязательные правки: нет
++разбора расхождений; в `init.log` нет напечатанной строки напоминания;
++новый кейс `test_init_worktree.py` без трассировки; `1c-unica-worktree`
++называет свой стенд обязательным и теряет `db-share`. Необязательные:
++проверка имён не чиста из-за унаследованной строки
++`skills/1c-ibcmd-delivery/SKILL.md:155`; напоминание init не проверяет
++свой факт; ещё две формулировки теряют `db-share`; маркеры
++`test_unica_worktree_skill.py` без трассировки. К5.2 закрывает оркестратор
++после приёмки формулировок оператором.
++
++## Расхождения (разбор прогона)
++
++Панель прогона 1: обязательные правки 1–5 и необязательные 6–10 закрыты
++в этом проходе. К5.2 (файл `canon-acceptance.md`) — вне среза воркера:
++файл заполняет оркестратор после приёмки формулировок оператором.
++
++- Нет раздела разбора расхождений — дефект оформления: раздел добавлен.
++- В `init.log` нет напечатанной строки напоминания — дефект доказательства:
++  на временном дереве снят фактический вывод строки для обычного запуска и
++  для `--share-base`; строки внесены в `init.log`.
++- Новый кейс `test_init_worktree.py` без трассировки — дефект оформления:
++  добавлена `# spec:` к Г8/К5.3.
++- `1c-unica-worktree` называет свой стенд обязательным — дефект канона:
++  пункт 2 переписан как «свой действительный факт или годный `db-share`»;
++  при `db-share` адрес даёт владелец.
++- `1c-unica-worktree` теряет `db-share` в разделе канала — дефект канона:
++  адрес берётся из своего действительного факта или годного `db-share`.
++- Проверка имён не чиста из-за унаследованной строки
++  `skills/1c-ibcmd-delivery/SKILL.md:155` — дефект поставляемого слоя:
++  абзац переписан без имени объекта и хроники, полная проверка по
++  `.forbidden-names.txt` даёт ноль совпадений; лог и носители обновлены.
++- Напоминание init не учитывает состояние дерева — дефект: init берёт
++  исход `resolve_db`; для свежего дерева печатает команду своего стенда,
++  для `db-share` — владельца, для своего факта — адрес факта. Тесты
++  добавлены.
++- `1c-unica-worktree` теряет `db-share` в строке «строки базы только со
++  своим стендом» — дефект канона: добавлен годный `db-share`.
++- `1c-test-contour` теряет `db-share` в строке про свой прокси — дефект
++  канона: добавлен годный `db-share`.
++- Маркеры Г7 в `test_unica_worktree_skill.py` без трассировки — дефект
++  оформления: добавлена `spec:` в docstring.

@@ -1,5 +1,5 @@
-# Тикет 05 — затронутые проверки (pnpm)
-# Ветка: worktree-db-url-05; база: 4e0c128; код-коммиты: aca484f, ec8b466
+# Тикет 05 — затронутые проверки (pnpm), после правок панели 1
+# Ветка: worktree-db-url-05; база: 4e0c128; код-коммиты: aca484f, ec8b466, ddb29c9, f3dc113
 
 ## pnpm typecheck
 $ tsc -p tsconfig.json --noEmit
