@@ -34,6 +34,11 @@
 #   7. --share-base: пишет .dsh/1c/db-share строкой realpath(корень) и
 #      предупреждает, если файл не покрыт git-ignore
 #   8. Проверяет результат и при ошибке печатает точный список недостающего
+#   9. Проверяет тестовое окружение testpilot резолвером целевого дерева
+#      (contour.json дерева, TESTPILOT_PYTHON, стандартные venv/pipx) и
+#      импорт pytest, onec_db, testpilot; неготовность — WARN без отказа
+#      инициализации. Печатает готовую команду run_e2e.sh с корнем дерева
+#      и абсолютным путём пакета.
 #
 # НЕ делает (в отличие от канона omp): не ставит плагины — контур живёт в
 # пакете DSH на машине ($DSH_1C_ROOT), проектные данные попадают в ворктри
@@ -565,6 +570,45 @@ if [[ -n "$SHARE_REAL" ]]; then
 		echo "⚠ git check-ignore .dsh/1c/db-share: rc $IGNORE_RC — игнор не проверен" >&2
 	fi
 fi
+
+# 9. Тестовое окружение testpilot: интерпретатор выбирается резолвером по
+# contour.json целевого дерева (не основного), затем TESTPILOT_PYTHON и
+# стандартные venv/pipx; выбор и проверка — contour_paths, второй копии
+# правила нет. Неготовность — WARN, инициализация не падает. Команда
+# прогона печатается всегда: корень дерева и абсолютный путь пакета.
+echo ""
+echo "=== Тестовое окружение testpilot ==="
+TP_ENV="$(python3 - "$SELF_DIR" "$WORKTREE" <<'PY'
+import shlex, sys
+sys.path.insert(0, sys.argv[1])
+import contour_paths
+item = contour_paths.resolve_testpilot_python(sys.argv[2])
+print("TP_PY=" + shlex.quote(item["python"] or ""))
+print("TP_SOURCE=" + shlex.quote(item["source"] or ""))
+print("TP_REASON=" + shlex.quote(item["reason"] or ""))
+print("TP_OK=" + ("1" if item["ok"] else "0"))
+PY
+)" || TP_ENV="TP_PY='' TP_SOURCE='не задано' TP_REASON='резолвер contour_paths.py не выполнен' TP_OK=0"
+eval "$TP_ENV"
+TP_READY=0
+TP_MISSING=""
+if [[ "${TP_OK:-0}" == "1" ]]; then
+	TP_READY=1
+	for MODULE in pytest onec_db testpilot; do
+		if ! "$TP_PY" -c "import $MODULE" >/dev/null 2>&1; then
+			TP_READY=0
+			TP_MISSING="${TP_MISSING:+$TP_MISSING, }$MODULE"
+		fi
+	done
+fi
+if [[ $TP_READY -eq 1 ]]; then
+	echo "✓ интерпретатор testpilot: $TP_PY ($TP_SOURCE); модули pytest, onec_db, testpilot — есть"
+elif [[ "${TP_OK:-0}" != "1" ]]; then
+	echo "⚠ WARN: интерпретатор testpilot: $TP_PY ($TP_SOURCE) — ${TP_REASON:-отказ резолвера}; модули не проверены (pytest, onec_db, testpilot); поставь окружение: scripts/install_testpilot.sh" >&2
+else
+	echo "⚠ WARN: интерпретатор testpilot: $TP_PY ($TP_SOURCE) — нет модулей: $TP_MISSING; поставь окружение: scripts/install_testpilot.sh" >&2
+fi
+echo "Команда прогона: cd \"$WORKTREE\" && bash \"$SELF_DIR/run_e2e.sh\" [профиль] [TESTS…]"
 
 echo ""
 echo "Воркспейс готов. Проверь: unica.project.status { \"cwd\": \"$WORKTREE\" }"
