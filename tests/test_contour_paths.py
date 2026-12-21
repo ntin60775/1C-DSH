@@ -135,6 +135,9 @@ def main() -> int:
 		      cp.channel_url("http://h/mcp", "ch") == "http://h/mcp?channel=ch", "")
 		check("channel_url: & к url с query",
 		      cp.channel_url("http://h/mcp?x=1", "ch") == "http://h/mcp?x=1&channel=ch", "")
+		check("channel_url: существующий channel заменяется, не дублируется",
+		      cp.channel_url("http://h/mcp?channel=old&x=1", "ch")
+		      == "http://h/mcp?x=1&channel=ch", "")
 
 		# ── идентичность дерева и верификация факта (Т1) ──
 		# spec: docs/plans/tree-base-isolation.md, «Готово» 1 — own/foreign/
@@ -440,7 +443,8 @@ def main() -> int:
 		def rule_tree(name, contour_url=rule_desired, *, worktree=False,
 		              marker=True, contour_present=True,
 		              share=None, contour_bytes=None, local_bytes=None,
-		              share_bytes=None, channel=None):
+		              share_bytes=None, channel=None,
+		              instances=None, instances_bytes=None):
 			tree = rule_root / name
 			tree.mkdir()
 			if marker:
@@ -467,6 +471,13 @@ def main() -> int:
 					path.write_bytes(share_bytes)
 				else:
 					path.write_text(share, encoding="utf-8")
+			if instances is not None or instances_bytes is not None:
+				path = tree / ".dsh" / "1c" / "db-instances.yaml"
+				path.parent.mkdir(parents=True, exist_ok=True)
+				if instances_bytes is not None:
+					path.write_bytes(instances_bytes)
+				else:
+					path.write_text(instances, encoding="utf-8")
 			if worktree:
 				(tree / ".git").write_text("gitdir: /nonexistent\n",
 				                            encoding="utf-8")
@@ -527,6 +538,20 @@ def main() -> int:
 		              "desired": rule_desired, "channel": "default",
 		              "owner": str(owner_fact_tree.resolve())},
 		      str(got))
+		# годный share: канал берётся у владельца, а не у дерева
+		owner_fact_channel = rule_tree(
+			"rule-owner-fact-channel", contour_url=owner_desired,
+			channel="owner-ch")
+		with_local(owner_fact_channel, owner_fact, owner_desired)
+		share_owner_channel = rule_tree(
+			"rule-share-owner-channel", worktree=True,
+			channel="wt-ch",
+			share=f"{owner_fact_channel.resolve()}\n")
+		got = outcome(share_owner_channel, empty_state)
+		check("правило share: канал — владельца, не дерева",
+		      got.get("kind") == "share"
+		      and got.get("channel") == "owner-ch"
+		      and got.get("url") == owner_fact, str(got))
 
 		# годный share: владелец основное дерево без факта
 		share_owner_main = rule_tree(
@@ -791,9 +816,10 @@ def main() -> int:
 			"rule-explicit-main", channel="base2")
 		got = outcome(explicit_main, empty_state, explicit=rule_desired)
 		check("правило explicit: совпал по схеме, хосту, порту, пути и "
-		      "каналу из contour.json",
+		      "каналу из contour.json; адрес получает эффективный канал",
 		      got.get("kind") == "desired"
-		      and got.get("url") == rule_desired, str(got))
+		      and got.get("url") == rule_desired + "?channel=base2"
+		      and got.get("channel") == "base2", str(got))
 		got = outcome(
 			explicit_main, empty_state,
 			explicit=rule_desired + "?channel=base2")
@@ -817,6 +843,46 @@ def main() -> int:
 			explicit_default, empty_state,
 			explicit=rule_desired + "?channel=other")
 		check("правило explicit: отдельного отсутствующего канала нет",
+		      got.get("kind") == "skip"
+		      and got.get("cause") == "explicit-channel", str(got))
+		# каналы объявленных инстансов допустимы для дерева
+		instance_yaml = (
+			"instances:\n"
+			"  inst2:\n"
+			"    channel: ch2\n"
+			"    connection: File=build/ib2\n"
+			"    user: u\n"
+			'    password: ""\n')
+		explicit_instances = rule_tree(
+			"rule-explicit-instances", instances=instance_yaml)
+		got = outcome(
+			explicit_instances, empty_state,
+			explicit=rule_desired + "?channel=ch2")
+		check("правило explicit: канал объявленного инстанса принят",
+		      got.get("kind") == "desired"
+		      and got.get("url") == rule_desired + "?channel=ch2"
+		      and got.get("channel") == "ch2", str(got))
+		got = outcome(
+			explicit_instances, empty_state,
+			explicit=rule_desired + "?channel=ch3")
+		check("правило explicit: необъявленный канал — отказ",
+		      got.get("kind") == "skip"
+		      and got.get("cause") == "explicit-channel", str(got))
+		got = outcome(
+			explicit_instances, empty_state,
+			explicit=rule_desired.replace(":6100", ":6199") + "?channel=ch2")
+		check("правило explicit: канал инстанса не отменяет проверку "
+		      "схемы/хоста/порта/пути",
+		      got.get("kind") == "skip"
+		      and got.get("cause") == "explicit-url", str(got))
+		explicit_bad_instances = rule_tree(
+			"rule-explicit-bad-instances",
+			instances_bytes=b"\xff\xfe\n")
+		got = outcome(
+			explicit_bad_instances, empty_state,
+			explicit=rule_desired + "?channel=ch2")
+		check("правило explicit: нечитаемый db-instances.yaml прав на "
+		      "канал не даёт",
 		      got.get("kind") == "skip"
 		      and got.get("cause") == "explicit-channel", str(got))
 		for label, bad in (

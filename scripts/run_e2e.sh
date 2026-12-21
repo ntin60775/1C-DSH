@@ -216,7 +216,7 @@ def address_refusal(decision):
     root_real = str(root.resolve())
     reason = decision.get("reason") or "адрес не разрешён"
     return (f"адрес 1c-db не разрешён для {root_real}: {reason}\n"
-            f'  подними стенд своего дерева: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" {root_real}')
+            f'  подними стенд своего дерева: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" {shlex.quote(root_real)}')
 
 decision = cp.resolve_db(root)
 if decision.get("kind") == "skip":
@@ -229,14 +229,12 @@ for idx, name in enumerate((first, second), 1):
     if error is not None:
         print(("E2E_INSTANCE_FAIL" if idx == 1 else "E2E_INSTANCE2_FAIL") + "=" + shlex.quote(error))
         sys.exit(0)
-    base_url = decision["url"]
-    existing = cp._query_channel(base_url)
     if name:
         use_channel = channel
-        url = cp.channel_url(base_url, channel)
+        url = cp.channel_url(decision["url"], channel)
     else:
-        use_channel = existing or decision["channel"]
-        url = base_url if existing else cp.channel_url(base_url, use_channel)
+        use_channel = cp.db_effective_channel(decision)
+        url = cp.db_effective_url(decision)
     print(f"E2E_CHANNEL{'' if idx == 1 else '2'}=" + shlex.quote(use_channel))
     print(f"E2E_DB_URL{'' if idx == 1 else '2'}=" + shlex.quote(url))
     channels.append({"server": server, "url": url})

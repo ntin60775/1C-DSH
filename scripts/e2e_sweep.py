@@ -32,13 +32,16 @@ workflow идёт в тот же канал),
 --timeout SEC (общий бюджет всех вызовов, по умолчанию 120; socket-timeout
 не спасает — прокси в long-poll без клиента капает SSE keep-alive),
 --json (машинный вывод {found_before, deleted, found_after, failed}; при
-недоступности {"error": "client-unavailable"|"proxy", ...}).
+отказе адреса {"error": "address-not-allowed", "cause", "detail", "root"}
+и exit 4; при недоступности {"error": "client-unavailable"|"proxy", ...}
+и exit 2).
 
 Запуск: python3 e2e_sweep.py <project-root> [--apply] [--json]
 [--url http://127.0.0.1:6003/mcp?channel=<канал>]
 """
 import json
 import os
+import shlex
 import signal
 import sys
 import urllib.error
@@ -266,10 +269,7 @@ def resolve_url(root: Path, explicit):
 	decision = contour_paths.resolve_db(root, explicit=explicit)
 	if decision.get("kind") == "skip":
 		return None, decision
-	url = decision["url"]
-	if explicit is None and not contour_paths._query_channel(url):
-		url = contour_paths.channel_url(url, decision["channel"])
-	return url, decision
+	return contour_paths.db_effective_url(decision), decision
 
 
 def _arm_deadline(seconds: int):
@@ -339,7 +339,7 @@ def main() -> int:
 		print(f"✗ адрес 1c-db не разрешён: {root_real}: {reason}",
 		      file=sys.stderr)
 		print('  подними стенд: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" '
-		      + root_real, file=sys.stderr)
+		      + shlex.quote(root_real), file=sys.stderr)
 		if as_json:
 			print(json.dumps({
 				"error": "address-not-allowed",

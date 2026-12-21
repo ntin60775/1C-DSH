@@ -625,6 +625,22 @@ def _db_skip(cause, url, desired, channel, reason, owner, state_dir):
 	}
 
 
+def _declared_channels(root):
+	"""Каналы инстансов, объявленные в `db-instances.yaml` дерева.
+
+	Нечитаемый или битый контейнер прав не даёт: пустое множество —
+	явный адрес с таким каналом отвергнется как неизвестный.
+	"""
+	hit = find_input(root, "db-instances.yaml")
+	if hit is None:
+		return set()
+	try:
+		records = parse_instances_at(hit[0])
+	except (OSError, UnicodeError, ValueError):
+		return set()
+	return {rec["channel"] or rec["name"] for rec in records}
+
+
 def _resolve_db_share(tree_root, own_desired, channel, share_root,
                       state_dir):
 	"""Адрес по годному `db-share`: факт или желание владельца.
@@ -657,9 +673,11 @@ def _resolve_db_share(tree_root, own_desired, channel, share_root,
 		share_root, "contour.local.json")
 	local_note = f"; {owner_local_error}" if owner_local_error else ""
 	fact = actual_db_url(owner_contour, owner_local, share_root, state_dir)
+	owner_channel = _db_channel(owner_contour)
 	if fact["kind"] == "own":
-		return _db_resolved("share", fact["url"], own_desired, channel,
-		                    share_root)
+		return _db_resolved(
+			"share", fact["url"], own_desired,
+			_query_channel(fact["url"]) or owner_channel, share_root)
 	if fact["kind"] == "no-fact":
 		if is_worktree(share_root):
 			return _db_skip(
@@ -667,8 +685,9 @@ def _resolve_db_share(tree_root, own_desired, channel, share_root,
 				f"db-share: владелец-ворктри {share_root} без "
 				f"действительного факта{local_note}", share_root,
 				state_dir)
-		return _db_resolved("share", fact["desired"], own_desired, channel,
-		                    share_root)
+		return _db_resolved(
+			"share", fact["desired"], own_desired,
+			_query_channel(fact["desired"]) or owner_channel, share_root)
 	if fact["kind"] == "foreign":
 		return _db_skip(
 			"share-broken", fact["desired"], own_desired, channel,
@@ -699,7 +718,12 @@ def resolve_db(root, state_dir=None, explicit=None):
 
 	Явный адрес (`--url`, `ONEC_DB_URL`) сужает выбор, но не расширяет его:
 	принимается только при совпадении схемы, хоста, порта, пути и
-	эффективного канала с разрешённым адресом дерева.
+	эффективного канала с разрешённым адресом дерева. Каналы, объявленные
+	в `db-instances.yaml` дерева, допустимы для этого дерева: явный адрес
+	с таким каналом принимается при совпадении схемы, хоста, порта и пути;
+	нечитаемый контейнер инстансов прав на чужой канал не даёт, неизвестный
+	канал — отказ. Эффективный канал адреса возвращается в `url` (явный
+	адрес без query получает канал дерева).
 
 	@returns типизированный исход: `own`/`share`/`desired` либо `skip` с
 	         `cause`, `url`, `port`, `port_owner`, `owner`, `reason`.
@@ -786,15 +810,20 @@ def resolve_db(root, state_dir=None, explicit=None):
 			f"явный адрес {explicit} не совпадает с разрешённым {allowed}",
 			None, state_dir)
 	explicit_channel = _query_channel(explicit) or channel
-	allowed_channel = _query_channel(allowed) or channel
-	if explicit_channel != allowed_channel:
+	allowed_channel = _query_channel(allowed) or decision.get("channel") \
+		or channel
+	declared = _declared_channels(root)
+	if explicit_channel != allowed_channel \
+			and explicit_channel not in declared:
 		return _db_skip(
 			"explicit-channel", allowed, desired, channel,
 			f"явный адрес {explicit} несёт канал {explicit_channel}, "
-			f"а разрешённый {allowed} — {allowed_channel}",
+			f"а разрешённый {allowed} — {allowed_channel}; канал не "
+			f"совпал и не объявлен в db-instances.yaml дерева",
 			None, state_dir)
 	accepted = dict(decision)
-	accepted["url"] = explicit
+	accepted["url"] = channel_url(explicit, explicit_channel)
+	accepted["channel"] = explicit_channel
 	return accepted
 
 
@@ -947,7 +976,31 @@ def profile_at(path: Path, name: str):
 	return None
 
 
+def db_effective_channel(decision):
+	"""Эффективный канал разрешённого адреса: query url, иначе channel."""
+	return _query_channel(decision.get("url", "")) \
+		or decision.get("channel") or "default"
+
+
+def db_effective_url(decision):
+	"""Адрес запроса с эффективным каналом (явный query не теряется)."""
+	url = decision["url"]
+	if _query_channel(url):
+		return url
+	return channel_url(url, db_effective_channel(decision))
+
+
 def channel_url(url: str, channel: str) -> str:
-	"""url с привязкой MCP-сессии к каналу прокси (?channel=)."""
-	sep = "&" if "?" in url else "?"
-	return f"{url}{sep}channel={channel}"
+	"""url с привязкой MCP-сессии к каналу прокси (?channel=).
+
+	Существующий параметр `channel` заменяется, а не дублируется; прочие
+	параметры query сохраняются.
+	"""
+	split = urllib.parse.urlsplit(url)
+	pairs = [(key, value) for key, value in
+	         urllib.parse.parse_qsl(split.query, keep_blank_values=True)
+	         if key != "channel"]
+	pairs.append(("channel", channel))
+	query = urllib.parse.urlencode(pairs)
+	return urllib.parse.urlunsplit(
+		(split.scheme, split.netloc, split.path, query, split.fragment))

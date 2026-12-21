@@ -26,14 +26,17 @@ spec: docs/plans/worktree-db-url.md, Г2 — адрес 1c-db разрешает
 """
 import json
 import os
+import shlex
 import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 from _lib import check, script_env, summary  # noqa: E402
+from test_e2e_sweep import FakeProxy  # noqa: E402
 
 REPO = Path(__file__).resolve().parent.parent
 RUN = REPO / "scripts" / "run_e2e.sh"
@@ -57,7 +60,7 @@ INSTANCES = (
 def make_proj(root: Path, *, instances=None, profile_instance=False, drift=False,
               worktree=False, contour_url="http://127.0.0.1:6999/mcp",
               channel=None, contour_bytes=None, local=None, local_bytes=None,
-              share=None, share_bytes=None):
+              share=None, share_bytes=None, real_sweep=False):
 	(root / ".dsh" / "1c").mkdir(parents=True, exist_ok=True)
 	(root / ".dsh" / "1c" / "testpilot").mkdir(parents=True, exist_ok=True)
 	(root / "v8project.yaml").write_text("infobases:\n  origin:\n", encoding="utf-8")
@@ -100,23 +103,26 @@ def make_proj(root: Path, *, instances=None, profile_instance=False, drift=False
 	sdir.mkdir(parents=True, exist_ok=True)
 	shutil.copy(RUN, sdir / "run_e2e.sh")
 	shutil.copy(REPO / "scripts" / "contour_paths.py", sdir / "contour_paths.py")
-	# свип-заглушка: запоминает переданный --url, отчёт machine-readable;
-	# FAKE_SWEEP_RC=4 моделирует отказ адреса у свипа
-	(sdir / "e2e_sweep.py").write_text(
-		"import os, sys, pathlib\n"
-		"args = sys.argv\n"
-		"u = args[args.index('--url') + 1] if '--url' in args else ''\n"
-		"d = pathlib.Path(args[1]) / 'test-results'\n"
-		"d.mkdir(parents=True, exist_ok=True)\n"
-		"(d / 'sweep-url.txt').write_text(u, encoding='utf-8')\n"
-		"with (d / 'sweep-urls.txt').open('a', encoding='utf-8') as f: f.write(u + '\\n')\n"
-		"rc = int(os.environ.get('FAKE_SWEEP_RC', '0'))\n"
-		"if rc == 4:\n"
-		"    sys.stderr.write('✗ адрес 1c-db не разрешён: fake\\n')\n"
-		"elif rc == 0:\n"
-		"    print('{\"found_before\": 0, \"deleted\": 0, \"found_after\": 0}')\n"
-		"sys.exit(rc)\n",
-		encoding="utf-8")
+	if real_sweep:
+		shutil.copy(REPO / "scripts" / "e2e_sweep.py", sdir / "e2e_sweep.py")
+	else:
+		# свип-заглушка: запоминает переданный --url, отчёт machine-readable;
+		# FAKE_SWEEP_RC=4 моделирует отказ адреса у свипа
+		(sdir / "e2e_sweep.py").write_text(
+			"import os, sys, pathlib\n"
+			"args = sys.argv\n"
+			"u = args[args.index('--url') + 1] if '--url' in args else ''\n"
+			"d = pathlib.Path(args[1]) / 'test-results'\n"
+			"d.mkdir(parents=True, exist_ok=True)\n"
+			"(d / 'sweep-url.txt').write_text(u, encoding='utf-8')\n"
+			"with (d / 'sweep-urls.txt').open('a', encoding='utf-8') as f: f.write(u + '\\n')\n"
+			"rc = int(os.environ.get('FAKE_SWEEP_RC', '0'))\n"
+			"if rc == 4:\n"
+			"    sys.stderr.write('✗ адрес 1c-db не разрешён: fake\\n')\n"
+			"elif rc == 0:\n"
+			"    print('{\"found_before\": 0, \"deleted\": 0, \"found_after\": 0}')\n"
+			"sys.exit(rc)\n",
+			encoding="utf-8")
 	# обёртка python: import pytest и прогон фиктивны, heredoc'ы — настоящий python3
 	py = root / "fakepy"
 	py.write_text(
@@ -149,7 +155,8 @@ def swept(root: Path) -> str:
 def refusal_ok(r, root: Path):
 	"""Отказ адреса run_e2e: exit 2, корень и команда подъёма, свип не стартовал."""
 	root_real = str(root.resolve())
-	command = ('bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" ' + root_real)
+	command = ('bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" '
+	           + shlex.quote(root_real))
 	return (r.returncode == 2 and root_real in r.stderr and command in r.stderr
 	        and "E2E_SUMMARY_JSON" not in r.stdout and swept(root) == ""
 	        and not (root / "test-results").exists())
@@ -234,7 +241,7 @@ def main() -> int:
 		owner = base / "owner-share"
 		make_proj(owner, contour_url="http://127.0.0.1:6101/mcp", channel="owner-ch")
 		proj = base / "wt-share"
-		py = make_proj(proj, worktree=True, channel="owner-ch",
+		py = make_proj(proj, worktree=True, channel="wt-ch",
 		               share=str(owner.resolve()) + "\n")
 		r = run(proj, py, "main", "tests/e2e")
 		check("ворктри с годным db-share: прогон зелёный",
@@ -242,6 +249,17 @@ def main() -> int:
 		check("ворктри с годным db-share: свип в канале владельца",
 		      swept(proj) == "http://127.0.0.1:6101/mcp?channel=owner-ch",
 		      swept(proj))
+
+		# канал инстанса заменяет query-канал базового адреса, а не дублирует
+		proj = base / "instance-url-channel"
+		py = make_proj(proj, instances=INSTANCES,
+		               contour_url="http://127.0.0.1:6999/mcp?channel=old")
+		r = run(proj, py, "--instance", "inst2", "main", "tests/e2e")
+		check("канал инстанса заменяет query-канал адреса",
+		      r.returncode == 0
+		      and swept(proj) == "http://127.0.0.1:6999/mcp?channel=ch2"
+		      and swept(proj).count("channel=") == 1,
+		      f"{swept(proj)!r} {(r.stdout + r.stderr)[:300]}")
 
 		# владелец db-share — ворктри без факта: отказ
 		owner_wt = base / "owner-worktree"
@@ -274,6 +292,22 @@ def main() -> int:
 		      and "WARN: постпроверка" not in r.stderr
 		      and "адрес 1c-db для постпроверки не разрешён" in r.stderr,
 		      f"rc={r.returncode} {(r.stdout + r.stderr)[:500]}")
+
+		# связка с настоящим свипом: --instance с каналом объявленного
+		# инстанса доходит до прокси в этом канале
+		with FakeProxy() as srv:
+			threading.Thread(target=srv.serve_forever, daemon=True).start()
+			url = f"http://127.0.0.1:{srv.server_address[1]}/mcp"
+			srv.cleaned = True
+			proj = base / "link-real-sweep"
+			py = make_proj(proj, instances=INSTANCES, contour_url=url,
+			               real_sweep=True)
+			r = run(proj, py, "--instance", "inst2", "main", "tests/e2e")
+			check("связка с настоящим свипом: --instance прошёл",
+			      r.returncode == 0, (r.stdout + r.stderr)[:600])
+			check("связка с настоящим свипом: запросы в канал инстанса",
+			      any("channel=ch2" in p for p in srv.paths),
+			      str(srv.paths[:5]))
 
 		# Т1: чужой root факта в ворктри без share — отказ
 		other = base / "other-tree"

@@ -19,6 +19,7 @@ spec: docs/plans/worktree-db-url.md, Г3 — без явного адреса с
 """
 import json
 import os
+import shlex
 import subprocess
 import sys
 import tempfile
@@ -41,6 +42,15 @@ ITEMS = [
 	{"t": "Документ.Платёжка", "g": "guid-doc-1", "n": "Е2Е-0101-1"},
 ]
 
+INSTANCES = (
+	"instances:\n"
+	"  inst2:\n"
+	"    channel: ch2\n"
+	"    connection: File=build/ib2\n"
+	"    user: u\n"
+	'    password: ""\n'
+)
+
 
 class FakeProxy(ThreadingHTTPServer):
 	def __init__(self, clean_after_apply: bool = True):
@@ -48,6 +58,7 @@ class FakeProxy(ThreadingHTTPServer):
 		self.cleaned = False
 		self.clean_after_apply = clean_after_apply
 		self.requests = 0
+		self.paths = []
 		self.checks = 0
 		self.deleted_calls = 0
 		self.hang_calls = False
@@ -87,6 +98,7 @@ class Handler(BaseHTTPRequestHandler):
 
 	def do_POST(self):
 		self.server.requests += 1
+		self.server.paths.append(self.path)
 		req = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
 		method = req.get("method", "")
 		if method == "initialize":
@@ -148,6 +160,7 @@ def run_sweep(*args, env=None):
 def make_tree(base: Path, name: str, *, url=None, channel=None,
               contour=True, contour_bytes=None, local=None,
               local_bytes=None, share=None, share_bytes=None,
+              instances=None, instances_bytes=None,
               worktree=False) -> Path:
 	tree = base / name
 	(tree / ".dsh" / "1c").mkdir(parents=True, exist_ok=True)
@@ -174,6 +187,12 @@ def make_tree(base: Path, name: str, *, url=None, channel=None,
 			target.write_bytes(share_bytes)
 		else:
 			target.write_text(share, encoding="utf-8")
+	if instances is not None or instances_bytes is not None:
+		target = tree / ".dsh" / "1c" / "db-instances.yaml"
+		if instances_bytes is not None:
+			target.write_bytes(instances_bytes)
+		else:
+			target.write_text(instances, encoding="utf-8")
 	if worktree:
 		(tree / ".git").write_text("gitdir: /nonexistent\n", encoding="utf-8")
 	return tree
@@ -188,13 +207,15 @@ def with_fact(tree: Path, fact_url: str, desired_url: str):
 
 def reset(srv: FakeProxy):
 	srv.requests = 0
+	srv.paths = []
 	srv.checks = 0
 	srv.deleted_calls = 0
 
 
 def refusal_message(r, tree: Path):
 	root_real = str(tree.resolve())
-	command = ('bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" ' + root_real)
+	command = ('bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" '
+	           + shlex.quote(root_real))
 	return r.returncode == 4 and root_real in r.stderr and command in r.stderr
 
 
@@ -248,6 +269,22 @@ def main() -> int:
 			check("url с ?channel=: apply работает в канал",
 			      r.returncode == 0 and data.get("deleted") == 3 and srv.deleted_calls == 1,
 			      str(data) + f", calls={srv.deleted_calls}")
+
+			# ── канал объявленного инстанса дерева принят явным адресом ──
+			declared = make_tree(base, "declared", url=url, instances=INSTANCES)
+			srv.cleaned = True
+			reset(srv)
+			r = run_sweep(declared, "--url", f"{url}?channel=ch2", env=env_base)
+			check("явный адрес с каналом объявленного инстанса: принят",
+			      r.returncode == 0 and srv.requests > 0
+			      and all("channel=ch2" in p for p in srv.paths),
+			      f"rc={r.returncode}, requests={srv.requests}, "
+			      f"paths={srv.paths[:2]}, {r.stderr[:300]}")
+			reset(srv)
+			r = run_sweep(declared, "--url", f"{url}?channel=other", env=env_base)
+			check("необъявленный канал при объявленных инстансах: exit 4 без сети",
+			      refusal_message(r, declared) and srv.requests == 0,
+			      f"rc={r.returncode}, requests={srv.requests}, {r.stderr[:300]}")
 
 			# ── apply: не удаляется → exit 3, неудачи названы ──
 			srv.cleaned = False
@@ -350,6 +387,29 @@ def main() -> int:
 			      refusal_message(r, main_bad_contour) and srv.requests == 0,
 			      f"rc={r.returncode}, requests={srv.requests}, {r.stderr[:300]}")
 
+			# ── нечитаемый контейнер инстансов прав на канал не даёт ──
+			bad_instances = make_tree(base, "bad-instances", url=url,
+			                          instances_bytes=b"\xff\xfe\n")
+			srv.cleaned = True
+			reset(srv)
+			r = run_sweep(bad_instances, "--url", f"{url}?channel=ch2", env=env_base)
+			check("нечитаемый db-instances.yaml прав на канал не даёт: exit 4 без сети",
+			      refusal_message(r, bad_instances) and srv.requests == 0,
+			      f"rc={r.returncode}, requests={srv.requests}, {r.stderr[:300]}")
+			reset(srv)
+			r = run_sweep(bad_instances, env=env_base)
+			check("нечитаемый db-instances.yaml: желаемый адрес дерева работает",
+			      r.returncode == 0 and srv.requests > 0,
+			      f"rc={r.returncode}, requests={srv.requests}, {r.stderr[:300]}")
+
+			# ── ворктри с пробелом в пути: команда подъёма экранирована ──
+			space_tree = make_tree(base, "wt with space", url=url, worktree=True)
+			reset(srv)
+			r = run_sweep(space_tree, env=env_base)
+			check("отказ называет экранированный путь с пробелом",
+			      refusal_message(r, space_tree) and srv.requests == 0,
+			      f"rc={r.returncode}, requests={srv.requests}, {r.stderr[:300]}")
+
 			# ── Г3: нечитаемый contour.local.json ──
 			wt_bad_local = make_tree(base, "wt-bad-local", url=url,
 			                         worktree=True, local_bytes=b"\xff\xfe\n")
@@ -406,6 +466,17 @@ def main() -> int:
 			check("явный адрес с чужим каналом: exit 4 без сети",
 			      refusal_message(r, main_tree) and srv.requests == 0,
 			      f"rc={r.returncode}, requests={srv.requests}, {r.stderr[:300]}")
+			chan_explicit = make_tree(base, "chan-explicit", url=url,
+			                          channel="base2")
+			srv.cleaned = True
+			reset(srv)
+			r = run_sweep(chan_explicit, "--url", url, env=env_base)
+			check("явный адрес без ?channel при непустом канале дерева: "
+			      "запросы идут с эффективным каналом",
+			      r.returncode == 0 and srv.requests > 0
+			      and all("channel=base2" in p for p in srv.paths),
+			      f"rc={r.returncode}, requests={srv.requests}, "
+			      f"paths={srv.paths[:2]}, {r.stderr[:300]}")
 			reset(srv)
 			r = run_sweep(main_tree, "--url", "http://127.0.0.1:1/mcp", env=env_base)
 			check("явный чужой адрес: exit 4 без сети",
@@ -437,27 +508,34 @@ def main() -> int:
 			      f"rc={r.returncode}, requests={srv.requests}, {r.stdout}{r.stderr}")
 
 			# ── Г3: годный db-share — адрес владельца (включая переезд порта) ──
-			owner_main = make_tree(base, "owner-main", url=url, channel="owner")
+			owner_main = make_tree(base, "owner-main", url=url,
+			                       channel="owner-ch")
 			share_ok = make_tree(
-				base, "share-ok", url=old_url, channel="owner",
+				base, "share-ok", url=old_url, channel="wt-ch",
 				worktree=True, share=str(owner_main.resolve()) + "\n")
 			srv.cleaned = True
 			reset(srv)
 			r = run_sweep(share_ok, env=env_base)
-			check("годный db-share (владелец основное дерево): адрес владельца",
-			      r.returncode == 0 and srv.requests > 0,
-			      f"rc={r.returncode}, requests={srv.requests}, {r.stdout}{r.stderr}")
+			check("годный db-share (владелец основное дерево): адрес и канал владельца",
+			      r.returncode == 0 and srv.requests > 0
+			      and all("channel=owner-ch" in p for p in srv.paths)
+			      and not any("wt-ch" in p for p in srv.paths),
+			      f"rc={r.returncode}, requests={srv.requests}, "
+			      f"paths={srv.paths[:2]}, {r.stdout}{r.stderr}")
 			owner_move = make_tree(base, "owner-move", url=old_url,
-			                       channel="owner")
+			                       channel="owner-ch")
 			with_fact(owner_move, url, old_url)
 			share_move = make_tree(
-				base, "share-move", url=old_url, channel="owner",
+				base, "share-move", url=old_url, channel="wt-ch",
 				worktree=True, share=str(owner_move.resolve()) + "\n")
 			reset(srv)
 			r = run_sweep(share_move, env=env_base)
-			check("годный db-share с переездом порта владельца: фактический адрес",
-			      r.returncode == 0 and srv.requests > 0,
-			      f"rc={r.returncode}, requests={srv.requests}, {r.stdout}{r.stderr}")
+			check("годный db-share с переездом порта владельца: фактический адрес и канал владельца",
+			      r.returncode == 0 and srv.requests > 0
+			      and all("channel=owner-ch" in p for p in srv.paths)
+			      and not any("wt-ch" in p for p in srv.paths),
+			      f"rc={r.returncode}, requests={srv.requests}, "
+			      f"paths={srv.paths[:2]}, {r.stdout}{r.stderr}")
 
 	# ── маркер кастомный доходит до запроса (в коде ПОДОБНО с маркером) ──
 	with FakeProxy() as srv:
