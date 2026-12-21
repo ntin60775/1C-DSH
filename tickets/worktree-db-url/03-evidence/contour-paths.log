@@ -1,4 +1,5 @@
 # Тикет 03 — регрессия правила адреса
+# Ветка: worktree-db-url-03, голова: fe00aa6
 # Команда: python3 tests/test_contour_paths.py
   OK  LAYOUT_DIRS: канон и промежуточная, legacy снят
   OK  state_root: DSH_1C_STATE_DIR задаёт корень

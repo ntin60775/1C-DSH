@@ -1,3 +1,4 @@
 # Тикет 03 — pnpm typecheck
+# Ветка: worktree-db-url-03, голова: fe00aa6
 $ tsc -p tsconfig.json --noEmit
 [exit code: 0]

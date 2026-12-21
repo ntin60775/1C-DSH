@@ -1,5 +1,5 @@
 # Тикет 03, К3.1 — диагностика db_status.py и start_1c_db.sh --status
-# Ветка: worktree-db-url-03, голова: 1a4ac8a
+# Ветка: worktree-db-url-03, голова: fe00aa6
 # Команда: python3 tests/test_db_status.py
   OK  критерий 1: --status снимает состояние (rc 0), стенд не поднимая
   OK  T5: --status печатает эффективный контур той же функцией правила
@@ -34,10 +34,13 @@
   OK  Г4: явный ONEC_DB_URL в ворктри без стенда не даёт адреса и не пробует прокси
   OK  Г4: явный чужой адрес отвергнут той же проверкой — exit 2 с причиной, корнем и командой; ни свой, ни чужой прокси не пробуется
   OK  Г4: явный адрес с чужим каналом отвергнут и не пробует прокси
+  OK  Г4: явный адрес без query при канале дерева treechan — проба идёт в эффективный канал запроса, не в default
   OK  Г4: нечитаемый contour.json в ворктри — отказ, явный чужой адрес права не даёт, прокси не пробуется
   OK  Г4: нечитаемый contour.local.json в ворктри — отказ без права на желаемый адрес, прокси не пробуется
   OK  Г4: ворктри со своим действительным фактом — состояние снято с фактического адреса
   OK  Г4: ворктри с годным db-share — состояние снято с адреса и эффективного канала владельца
+  OK  Г4: битый db-share в ворктри — exit 2 с причиной, корнем и командой; прокси не пробуется
+  OK  Г4: db-share на владельца-ворктри без факта — exit 2 с причиной, корнем и командой; прокси не пробуется
   OK  Г4: основное дерево без факта — желаемый адрес, состояние снято
   OK  критерий 4: в каноне 1c-test-contour нет вызова pgrep (рецепта диагностики таймаута)
 
@@ -116,7 +119,7 @@
   OK  T1: дисплей — аренда display_lease.py с ключом и explicit
   OK  T1: невидимый дефолт Linux — HEADLESS=1 при DBMODE=proxy
   OK  T1: --visible берёт адрес из contour.local.json
-  OK  Т6: чужой на 46935 — стенд поднялся на 46936
+  OK  Т6: чужой на 46975 — стенд поднялся на 46976
   OK  spec: docs/plans/tree-base-isolation.md, «Контур» — подъём печатает контур test (источник locality) для локальной базы без маркера
   OK  Т6: фактический url и желаемый — в contour.local.json
   OK  Т1: local несёт root — realpath корня дерева
@@ -130,7 +133,7 @@
   OK  Т1: --stop удалил запись реестра своего порта
   OK  Т6: свой живой прокси переиспользуется — тот же порт, без роста
   OK  Т1: --stop-proxy удалил запись реестра своего порта
-  OK  Т6: гонка — ровно один прокси на 46936, оба старта на нём
+  OK  Т6: гонка — ровно один прокси на 46976, оба старта на нём
   OK  Т6: local после гонки несёт фактический url
   OK  Т6: print-config показывает фактический порт из local
   OK  Т6: смена желаемого url в contour снимает дрейф local
@@ -146,8 +149,8 @@
 [exit code: 0]
 
 # ── Краснота на базовом коммите e6caa67 ──
-# Новые тесты (коммит 1a4ac8a) прогнаны на базовых scripts/ (git archive e6caa67);
-# временное дерево: /tmp/worktree-db-url-03-base-vze5uV
+# Новые тесты (коммит fe00aa6) прогнаны на базовых scripts/ (git archive e6caa67);
+# временное дерево: /tmp/worktree-db-url-03-base2-qsJR65
 # Команда: python3 tests/test_db_status.py
   OK  критерий 1: --status снимает состояние (rc 0), стенд не поднимая
   OK  T5: --status печатает эффективный контур той же функцией правила
@@ -182,24 +185,30 @@
  FAIL Г4: явный ONEC_DB_URL в ворктри без стенда не даёт адреса и не пробует прокси
  FAIL Г4: явный чужой адрес отвергнут той же проверкой — exit 2 с причиной, корнем и командой; ни свой, ни чужой прокси не пробуется
  FAIL Г4: явный адрес с чужим каналом отвергнут и не пробует прокси
+ FAIL Г4: явный адрес без query при канале дерева treechan — проба идёт в эффективный канал запроса, не в default
  FAIL Г4: нечитаемый contour.json в ворктри — отказ, явный чужой адрес права не даёт, прокси не пробуется
  FAIL Г4: нечитаемый contour.local.json в ворктри — отказ без права на желаемый адрес, прокси не пробуется
   OK  Г4: ворктри со своим действительным фактом — состояние снято с фактического адреса
  FAIL Г4: ворктри с годным db-share — состояние снято с адреса и эффективного канала владельца
+ FAIL Г4: битый db-share в ворктри — exit 2 с причиной, корнем и командой; прокси не пробуется
+ FAIL Г4: db-share на владельца-ворктри без факта — exit 2 с причиной, корнем и командой; прокси не пробуется
   OK  Г4: основное дерево без факта — желаемый адрес, состояние снято
   OK  критерий 4: в каноне 1c-test-contour нет вызова pgrep (рецепта диагностики таймаута)
 
-провалено проверок: 10
+провалено проверок: 13
   - проект без контура с ONEC_DB_URL: явный адрес не расширяет разрешённый — exit 2 с причиной, корнем и командой, прокси не пробуется: rc=0, err='', log='/1c/status?channel=default\n'
-  - Г4: ворктри без факта и db-share — --status exit 2 с причиной, realpath корня и исполнимой командой подъёма: rc=0, out='── состояние стенда 1c-db ──\nкорень: /tmp/db-status-t6-mo9docx_/wt-noaddr\nurl: http://127.0.0.1:47335/mcp\nконтур: test (источник locality)\nпорт 47335: свободен (в видимых LISTEN)\nпроцессы с базой в cmdline (3):\n  pid 630484 (bash): File=/tmp/db-status-t6-mo9docx_/stand/build/ib\n  pid 630485 (bash): File=/tmp/db-status-t6-mo9docx_/stand/build/ib-other\n  pid 630620 (bash): File=/tmp/db-status-t6-mo9docx_/inst/build/ib2\nбаза: File=/tmp/db-status-t6-mo9docx_/wt-noaddr/build/ib\nлок 1Cv8.1CL: /tmp/db-status-t6-mo9docx_/wt-noaddr/build/ib/1Cv8.1CL — есть\nstand-замок: свободен\nдисплей: не занят (аренды нет)\nканал: владелец порта не определён — проба канала не делалась\n'
+  - Г4: ворктри без факта и db-share — --status exit 2 с причиной, realpath корня и исполнимой командой подъёма: rc=0, out='── состояние стенда 1c-db ──\nкорень: /tmp/db-status-t6-dyg1jjjx/wt-noaddr\nurl: http://127.0.0.1:44997/mcp\nконтур: test (источник locality)\nпорт 44997: свободен (в видимых LISTEN)\nпроцессы с базой в cmdline (3):\n  pid 726616 (bash): File=/tmp/db-status-t6-dyg1jjjx/stand/build/ib\n  pid 726617 (bash): File=/tmp/db-status-t6-dyg1jjjx/stand/build/ib-other\n  pid 726817 (bash): File=/tmp/db-status-t6-dyg1jjjx/inst/build/ib2\nбаза: File=/tmp/db-status-t6-dyg1jjjx/wt-noaddr/build/ib\nлок 1Cv8.1CL: /tmp/db-status-t6-dyg1jjjx/wt-noaddr/build/ib/1Cv8.1CL — есть\nstand-замок: свободен\nдисплей: не занят (аренды нет)\nканал: владелец порта не определён — проба канала не делалась\n'
   - Г4: отказ не пробует основной прокси и не зовёт ss или /1c/status: log='', ss=True
-  - Г4: db_status.py напрямую — тот же отказ exit 2 без единой пробы: rc=0, out='── состояние стенда 1c-db ──\nкорень: /tmp/db-status-t6-mo9docx_/wt-noaddr\nurl: http://127.0.0.1:47335/mcp\nконтур: test (источник locality)\nпорт 47335: свободен (в видимых LISTEN)\nпроцессы с базой в cmdline (3):\n  pid 630484 (bash): File=/tmp/db-status-t6-mo9docx_/stand/build/ib\n  pid 630485 (bash): File=/tmp/db-status-t6-mo9docx_/stand/build/ib-other\n  pid 630620 (bash): File=/tmp/db-status-t6-mo9docx_/inst/build/ib2\nбаза: File=/tmp/db-status-t6-mo9docx_/wt-noaddr/build/ib\nлок 1Cv8.1CL: /tmp/db-status-t6-mo9docx_/wt-noaddr/build/ib/1Cv8.1CL — есть\nstand-замок: свободен\nдисплей: не занят (аренды нет)\nканал: владелец порта не определён — проба канала не делалась\n', log='', ss=True
+  - Г4: db_status.py напрямую — тот же отказ exit 2 без единой пробы: rc=0, out='── состояние стенда 1c-db ──\nкорень: /tmp/db-status-t6-dyg1jjjx/wt-noaddr\nurl: http://127.0.0.1:44997/mcp\nконтур: test (источник locality)\nпорт 44997: свободен (в видимых LISTEN)\nпроцессы с базой в cmdline (3):\n  pid 726616 (bash): File=/tmp/db-status-t6-dyg1jjjx/stand/build/ib\n  pid 726617 (bash): File=/tmp/db-status-t6-dyg1jjjx/stand/build/ib-other\n  pid 726817 (bash): File=/tmp/db-status-t6-dyg1jjjx/inst/build/ib2\nбаза: File=/tmp/db-status-t6-dyg1jjjx/wt-noaddr/build/ib\nлок 1Cv8.1CL: /tmp/db-status-t6-dyg1jjjx/wt-noaddr/build/ib/1Cv8.1CL — есть\nstand-замок: свободен\nдисплей: не занят (аренды нет)\nканал: владелец порта не определён — проба канала не делалась\n', log='', ss=True
   - Г4: явный ONEC_DB_URL в ворктри без стенда не даёт адреса и не пробует прокси: rc=0, err='', log='/1c/status?channel=default\n'
   - Г4: явный чужой адрес отвергнут той же проверкой — exit 2 с причиной, корнем и командой; ни свой, ни чужой прокси не пробуется: rc=0, err='', свой='', чужой='', ss=True
   - Г4: явный адрес с чужим каналом отвергнут и не пробует прокси: rc=0, err='', log='/1c/status?channel=other\n'
+  - Г4: явный адрес без query при канале дерева treechan — проба идёт в эффективный канал запроса, не в default: rc=0, log='/1c/status?channel=treechan\n', out='── состояние стенда 1c-db ──\nкорень: /tmp/db-status-t6-dyg1jjjx/main-tree-channel\nurl: http://127.0.0.1:41553/mcp\nконтур: test (источник locality)\nпорт 41553: слушает pid 726966 (python3) — прокси тулкита\nпроцессы с базой в cmdline (3):\n  pid 726616 (bash): File=/tmp/db-status-t6-dyg1jjjx/stand/build/ib\n  pid 726617 (bash): File=/tmp/db-status-t6-dyg1jjjx/stand/build/ib-other\n  pid 726817 (bash): File=/tmp/db-status-t6-dyg1jjjx/inst/build/ib2\nбаза: File=/tmp/db-status-t6-dyg1jjjx/main-tree-channel/build/ib\nлок 1Cv8.1CL: /tmp/db-status-t6-dyg1jjjx/main-tree-channel/build/ib/1Cv8.1CL — есть\nstand-замок: свободен\nдисплей: не занят (аренды нет)\nканал: клиент опрашивает канал — last_seen_at: 2026'
   - Г4: нечитаемый contour.json в ворктри — отказ, явный чужой адрес права не даёт, прокси не пробуется: rc=0, err='', log='/1c/status?channel=default\n'
   - Г4: нечитаемый contour.local.json в ворктри — отказ без права на желаемый адрес, прокси не пробуется: rc=0, err='', log='/1c/status?channel=default\n'
-  - Г4: ворктри с годным db-share — состояние снято с адреса и эффективного канала владельца: rc=0, out='── состояние стенда 1c-db ──\nкорень: /tmp/db-status-t6-mo9docx_/wt-valid-share\nurl: http://127.0.0.1:60729/mcp\nконтур: test (источник share)\nпорт 60729: свободен (в видимых LISTEN)\nпроцессы с базой в cmdline (3):\n  pid 630484 (bash): File=/tmp/db-status-t6-mo9docx_/stand/build/ib\n  pid 630485 (bash): File=/tmp/db-status-t6-mo9docx_/stand/build/ib-other\n  pid 630620 (bash): File=/tmp/db-status-t6-mo9docx_/inst/build/ib2\nбаза: File=/tmp/db-status-t6-mo9docx_/wt-valid-share/build/ib\nлок 1Cv8.1CL: /tmp/db-status-t6-mo9docx_/wt-valid-share/build/ib/1Cv8.1CL — есть\nstand-замок: свободен\nдисплей: не занят (аренды нет)\nканал: владелец порта не определён — проба канала не делалась\n'
+  - Г4: ворктри с годным db-share — состояние снято с адреса и эффективного канала владельца: rc=0, out='── состояние стенда 1c-db ──\nкорень: /tmp/db-status-t6-dyg1jjjx/wt-valid-share\nurl: http://127.0.0.1:36031/mcp\nконтур: test (источник share)\nпорт 36031: свободен (в видимых LISTEN)\nпроцессы с базой в cmdline (3):\n  pid 726616 (bash): File=/tmp/db-status-t6-dyg1jjjx/stand/build/ib\n  pid 726617 (bash): File=/tmp/db-status-t6-dyg1jjjx/stand/build/ib-other\n  pid 726817 (bash): File=/tmp/db-status-t6-dyg1jjjx/inst/build/ib2\nбаза: File=/tmp/db-status-t6-dyg1jjjx/wt-valid-share/build/ib\nлок 1Cv8.1CL: /tmp/db-status-t6-dyg1jjjx/wt-valid-share/build/ib/1Cv8.1CL — есть\nstand-замок: свободен\nдисплей: не занят (аренды нет)\nканал: владелец порта не определён — проба канала не делалась\n'
+  - Г4: битый db-share в ворктри — exit 2 с причиной, корнем и командой; прокси не пробуется: rc=0, err='', log='/1c/status?channel=default\n'
+  - Г4: db-share на владельца-ворктри без факта — exit 2 с причиной, корнем и командой; прокси не пробуется: rc=0, err='', log='/1c/status?channel=default\n'
 [exit code: 1]
 # Команда: python3 tests/test_start_1c_db.py
   OK  без epf_path резолв идёт в файл текущей ОС + mode по ОС
@@ -273,7 +282,7 @@
   OK  T1: дисплей — аренда display_lease.py с ключом и explicit
   OK  T1: невидимый дефолт Linux — HEADLESS=1 при DBMODE=proxy
   OK  T1: --visible берёт адрес из contour.local.json
-  OK  Т6: чужой на 43541 — стенд поднялся на 43542
+  OK  Т6: чужой на 41985 — стенд поднялся на 41986
   OK  spec: docs/plans/tree-base-isolation.md, «Контур» — подъём печатает контур test (источник locality) для локальной базы без маркера
   OK  Т6: фактический url и желаемый — в contour.local.json
   OK  Т1: local несёт root — realpath корня дерева
@@ -287,7 +296,7 @@
   OK  Т1: --stop удалил запись реестра своего порта
   OK  Т6: свой живой прокси переиспользуется — тот же порт, без роста
   OK  Т1: --stop-proxy удалил запись реестра своего порта
-  OK  Т6: гонка — ровно один прокси на 43542, оба старта на нём
+  OK  Т6: гонка — ровно один прокси на 41986, оба старта на нём
   OK  Т6: local после гонки несёт фактический url
   OK  Т6: print-config показывает фактический порт из local
   OK  Т6: смена желаемого url в contour снимает дрейф local
@@ -300,5 +309,5 @@
   OK  Г4: --status в ворктри со своим действительным фактом — rc 0 и фактический адрес
 
 провалено проверок: 1
-  - Г4: --status в ворктри без факта и db-share — exit 2 с причиной, realpath корня и командой подъёма: rc=0, out='── состояние стенда 1c-db ──\nкорень: /tmp/start-1c-db-cfg-tqnggfc9/status-wt\nurl: http://127.0.0.1:55823/mcp\nконтур: prod (источник locality)\nпорт 55823: свободен (в видимых LISTEN)\nпроцессы с базой в cmdline: не найдено\nбаза: не резолвится — привязки дерева нет\nлок 1Cv8.1CL: не проверен (привязка базы не резолвится)\nstand-замок: не проверен (привязка базы не резолвится)\nдисплей: не занят (аренды нет)\nканал: владелец порта не определён — проба канала не делалась\n'
+  - Г4: --status в ворктри без факта и db-share — exit 2 с причиной, realpath корня и командой подъёма: rc=0, out='── состояние стенда 1c-db ──\nкорень: /tmp/start-1c-db-cfg-ehnmucnt/status-wt\nurl: http://127.0.0.1:48963/mcp\nконтур: prod (источник locality)\nпорт 48963: свободен (в видимых LISTEN)\nпроцессы с базой в cmdline: не найдено\nбаза: не резолвится — привязки дерева нет\nлок 1Cv8.1CL: не проверен (привязка базы не резолвится)\nstand-замок: не проверен (привязка базы не резолвится)\nдисплей: не занят (аренды нет)\nканал: владелец порта не определён — проба канала не делалась\n'
 [exit code: 1]
