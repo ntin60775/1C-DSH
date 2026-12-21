@@ -1,0 +1,150 @@
+К2.1 — run_e2e.sh: адрес 1c-db по правилу дерева (тикет 02, worktree-db-url)
+
+Ветка: worktree-db-url-02; база: 9779ca3; коммит кода и тестов: 0a053f0.
+Рабочий каталог: .agents/worktrees/worktree-db-url-02
+
+## python3 tests/test_run_e2e.py
+
+  OK  моно: прогон зелёный
+  OK  моно: свип получил разрешённый адрес
+  OK  моно: сводка печатается
+  OK  моно с переездом порта: свип в фактическом адресе
+  OK  T2: профиль без desktop — exit 2 до pytest
+  OK  T2: прогон не стартовал (нет сводки)
+  OK  флаг: прогон зелёный
+  OK  флаг: свип в канале инстанса
+  OK  флаг: канал назван в выводе
+  OK  профиль: свип в канале из поля instance
+  OK  флаг перекрывает поле профиля
+  OK  env: инстанс из E2E_INSTANCE
+  OK  drift: фактический порт из local-слоя
+  OK  ворктри без факта и db-share: exit 2 до pytest и свипа
+  OK  ворктри без факта: сообщение называет причину
+  OK  ворктри с годным db-share: прогон зелёный
+  OK  ворктри с годным db-share: свип в канале владельца
+  OK  владелец-ворктри без факта: exit 2, свип не стартовал
+  OK  свой факт и db-share: побеждает свой факт
+  OK  exit 4 свипа: красный прогон, не WARN
+  OK  чужой root в local ворктри: exit 2, свип не стартовал
+  OK  чужой root в основном дереве: желаемый адрес
+  OK  порт факта занят чужим деревом: exit 2, свип не стартовал
+  OK  нечитаемый вход (wt-bad-contour): exit 2, свип не стартовал
+  OK  нечитаемый вход (main-bad-contour): exit 2, свип не стартовал
+  OK  нечитаемый вход (wt-bad-local): exit 2, свип не стартовал
+  OK  нечитаемый вход (main-bad-share): exit 2, свип не стартовал
+  OK  нет конфига: exit 2 и ленивый инит
+  OK  чужой инстанс: exit 2 без фолбэка
+  OK  канал кириллицей: exit 2
+  OK  --instance=X без позиционных: зелёный, канал инстанса
+  OK  T5: два инстанса — прогон зелёный
+  OK  T5: оба канала названы
+  OK  T5: E2E_CHANNELS_JSON содержит оба адреса
+  OK  T5: свип прошёл в оба канала
+  OK  T5: второй отчёт свипа создан
+  OK  T5: неизвестный --instance2 — exit 2
+
+все проверки прошли
+
+[exit code: 0]
+
+## Краснота на базовом коммите
+
+База: 9779ca3; во временной копии /tmp/t2-base-9779ca3 скрипты базового коммита, тесты — текущие (tests/test_run_e2e.py).
+Команда: python3 /tmp/t2-base-9779ca3/tests/test_run_e2e.py
+
+  OK  моно: прогон зелёный
+ FAIL моно: свип получил разрешённый адрес
+  OK  моно: сводка печатается
+ FAIL моно с переездом порта: свип в фактическом адресе
+  OK  T2: профиль без desktop — exit 2 до pytest
+  OK  T2: прогон не стартовал (нет сводки)
+  OK  флаг: прогон зелёный
+  OK  флаг: свип в канале инстанса
+  OK  флаг: канал назван в выводе
+  OK  профиль: свип в канале из поля instance
+  OK  флаг перекрывает поле профиля
+  OK  env: инстанс из E2E_INSTANCE
+  OK  drift: фактический порт из local-слоя
+ FAIL ворктри без факта и db-share: exit 2 до pytest и свипа
+ FAIL ворктри без факта: сообщение называет причину
+  OK  ворктри с годным db-share: прогон зелёный
+ FAIL ворктри с годным db-share: свип в канале владельца
+ FAIL владелец-ворктри без факта: exit 2, свип не стартовал
+ FAIL свой факт и db-share: побеждает свой факт
+ FAIL exit 4 свипа: красный прогон, не WARN
+ FAIL чужой root в local ворктри: exit 2, свип не стартовал
+ FAIL чужой root в основном дереве: желаемый адрес
+ FAIL порт факта занят чужим деревом: exit 2, свип не стартовал
+ FAIL нечитаемый вход (wt-bad-contour): exit 2, свип не стартовал
+ FAIL нечитаемый вход (main-bad-contour): exit 2, свип не стартовал
+ FAIL нечитаемый вход (wt-bad-local): exit 2, свип не стартовал
+ FAIL нечитаемый вход (main-bad-share): exit 2, свип не стартовал
+  OK  нет конфига: exit 2 и ленивый инит
+  OK  чужой инстанс: exit 2 без фолбэка
+  OK  канал кириллицей: exit 2
+  OK  --instance=X без позиционных: зелёный, канал инстанса
+  OK  T5: два инстанса — прогон зелёный
+  OK  T5: оба канала названы
+  OK  T5: E2E_CHANNELS_JSON содержит оба адреса
+  OK  T5: свип прошёл в оба канала
+  OK  T5: второй отчёт свипа создан
+  OK  T5: неизвестный --instance2 — exit 2
+
+провалено проверок: 15
+  - моно: свип получил разрешённый адрес: 
+  - моно с переездом порта: свип в фактическом адресе: '' E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6998/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6998/mcp?channel=default"}]
+E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
+W
+  - ворктри без факта и db-share: exit 2 до pytest и свипа: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}]
+E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
+WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
+→ сеанс общий: tests/e2e
+
+  - ворктри без факта: сообщение называет причину: WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
+→ сеанс общий: tests/e2e
+
+  - ворктри с годным db-share: свип в канале владельца: 
+  - владелец-ворктри без факта: exit 2, свип не стартовал: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}]
+E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
+WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
+→ сеанс общий: tests/e2e
+
+  - свой факт и db-share: побеждает свой факт: '' E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6998/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6998/mcp?channel=default"}]
+E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
+W
+  - exit 4 свипа: красный прогон, не WARN: rc=3 E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}]
+E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
+WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
+→ сеанс общий: tests/e2e
+✗ остатки Е2Е-данных после зачистки — см. /tmp/tmp9fk_bzfb/sweep-refuse/test-results/e2e-sweep.json:
+   файл 
+  - чужой root в local ворктри: exit 2, свип не стартовал: ✗ инстанс second: local-факт принадлежит чужому дереву /tmp/tmp9fk_bzfb/other-tree — свип не поднимаю: подними стенд своего дерева
+
+  - чужой root в основном дереве: желаемый адрес: '' ✗ инстанс : local-факт принадлежит чужому дереву /tmp/tmp9fk_bzfb/other-tree — свип не поднимаю: подними стенд своего дерева
+
+  - порт факта занят чужим деревом: exit 2, свип не стартовал: ✗ инстанс second: порт 1c-db держит живое чужое дерево /tmp/tmp9fk_bzfb/other-tree — свип не поднимаю: подними стенд своего дерева
+
+  - нечитаемый вход (wt-bad-contour): exit 2, свип не стартовал: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6003/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6003/mcp?channel=default"}]
+E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
+WARN: contour.json: не читается — адрес 1c-db взят по умолчанию
+WARN: contour.json: не читается — адрес 1c-db взят по умолчанию
+WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
+→ сеан
+  - нечитаемый вход (main-bad-contour): exit 2, свип не стартовал: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6003/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6003/mcp?channel=default"}]
+E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
+WARN: contour.json: не читается — адрес 1c-db взят по умолчанию
+WARN: contour.json: не читается — адрес 1c-db взят по умолчанию
+WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
+→ сеан
+  - нечитаемый вход (wt-bad-local): exit 2, свип не стартовал: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}]
+E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
+WARN: contour.local.json: не читается — адрес 1c-db взят по умолчанию
+WARN: contour.local.json: не читается — адрес 1c-db взят по умолчанию
+WARN: пробник раскладки не отдал файл, rc 0 — прогон одним се
+  - нечитаемый вход (main-bad-share): exit 2, свип не стартовал: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}]
+E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
+WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
+→ сеанс общий: tests/e2e
+
+
+[exit code: 1] — новые исходы на базе красные

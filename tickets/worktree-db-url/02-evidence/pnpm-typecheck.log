@@ -1,0 +1,5 @@
+## pnpm typecheck
+
+$ pnpm typecheck
+$ tsc -p tsconfig.json --noEmit
+[exit code: 0]
