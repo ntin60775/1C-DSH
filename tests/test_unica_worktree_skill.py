@@ -37,6 +37,11 @@ def main() -> int:
 		"workspaceRootOrigin",               # канал привязки смотрят unica.view
 		"structuredContent",                 # данные не в content
 		"init_worktree.sh",                  # инициализация воркспейса
+		"действительный факт",               # правило адреса 1c-db (Г7)
+		"db-share",                          # объявленная общая база
+		"только самому основному дереву",   # желаемый адрес — не ворктри
+		"эффективный канал",                 # явный адрес сверяется с каналом
+		'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" <корень>',
 	):
 		check(f"маркер канона: {marker}", marker in text, "")
 

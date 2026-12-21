@@ -3,7 +3,7 @@ node_type: reference
 title: Инвентаризация компонентов контура 1С на DSH
 service: _platform
 status: active
-updated: 2026-12-17
+updated: 2026-12-21
 tags: [inventory, components, dsh, preset, gates, skills, delivery]
 links:
   part_of: [README.md]
@@ -123,6 +123,22 @@ Python — stdlib без зависимостей; bash — стартеры и 
 — каркас топологии проекта; doctor проверяет им обязательный минимум
 (`project.topology`).
 
+### Адрес 1c-db в дереве
+
+Адрес 1c-db разрешает одно правило `scripts/contour_paths.py` → `resolve_db`:
+свой действительный факт своего дерева сильнее `db-share`; годный `db-share`
+даёт адрес владельца (основное дерево или дерево с действительным фактом,
+цепочки нет). Желаемый адрес основного дерева без факта разрешай только
+самому основному дереву. Ворктри без своего действительного факта и без
+годного `db-share` адреса не получает; отказ называет `realpath` корня и
+исполнимую команду подъёма
+`bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" <корень>`. Явный адрес (`--url`,
+`ONEC_DB_URL`) проверяй правилом: эффективный канал — `channel` из query
+явного адреса, иначе `1c_db.channel` из `contour.json`, иначе `default`;
+другой канал — отказ, каналы объявленных в `db-instances.yaml` дерева
+инстансов допустимы. Доставка (`src/delivery/config.ts` → `resolveDb`)
+зеркалит правило.
+
 ### Шаблоны и workflow
 
 - `templates/`: `agents-section.md` (секция AGENTS.md проекта между маркерами
@@ -185,7 +201,7 @@ Python — stdlib без зависимостей; bash — стартеры и 
 | `KD_START_SCRIPT` | подмена скрипта старта станции КД (тестовый шов и нестандартная поставка) | `src/gates/kd-session-start.ts` |
 | `KD_RULES_PYTHON` | интерпретатор с pyyaml для станции КД; умолчание — venv станции | `scripts/kd_register_project.py` |
 | `ONEC_MCP_TOOLKIT_DIR` | путь чекаута тулкита при установке прокси 1c-db | `scripts/install_1c_mcp_proxy.sh`, `scripts/start_1c_db.sh` |
-| `ONEC_DB_URL` | перекрытие адреса 1c-db для скриптов и прогонов из ворктри | `scripts/db_status.py`, `scripts/e2e_sweep.py` |
+| `ONEC_DB_URL` | явный адрес 1c-db для скриптов и прогонов из ворктри; сужает выбор и проверяется правилом адреса дерева | `scripts/db_status.py`, `scripts/e2e_sweep.py` |
 
 ## Процессный слой (не поставляется)
 
