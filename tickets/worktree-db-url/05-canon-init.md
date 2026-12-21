@@ -35,3 +35,17 @@
 
 Механика `start_1c_db.sh` и `init_worktree.sh` (не меняется, кроме строки
 напоминания); живая приёмка (Т6).
+
+## Панель
+
+Панель: reviewer-spec → minimax-high, high; reviewer-tests → minimax-high, high; reviewer-code → minimax-high, high; reviewer-kb → minimax-high, high.
+
+Агрегат прогона 1 — в `05-evidence/panel.md`. Обязательные правки: нет
+разбора расхождений; в `init.log` нет напечатанной строки напоминания;
+новый кейс `test_init_worktree.py` без трассировки; `1c-unica-worktree`
+называет свой стенд обязательным и теряет `db-share`. Необязательные:
+проверка имён не чиста из-за унаследованной строки
+`skills/1c-ibcmd-delivery/SKILL.md:155`; напоминание init не проверяет
+свой факт; ещё две формулировки теряют `db-share`; маркеры
+`test_unica_worktree_skill.py` без трассировки. К5.2 закрывает оркестратор
+после приёмки формулировок оператором.
