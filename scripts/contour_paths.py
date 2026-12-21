@@ -182,6 +182,160 @@ def _string(source, key, default=""):
 	return value if isinstance(value, str) and value else default
 
 
+# ── резолвер интерпретатора testpilot ────────────────────────────────────────
+# Одно правило выбора для run_e2e.sh, doctor и init_worktree.sh (спека
+# worktree-test-python, Г1): ключ 1c.testpilot.python в contour.json по
+# раскладке .dsh/1c → .dsh, затем TESTPILOT_PYTHON, затем существующие
+# стандартные venv и pipx. Выбор и проверка разделены: возвращаются
+# путь-кандидат, источник и причина отказа; явно заданный негодный путь
+# не подменяется следующим источником.
+TESTPILOT_PYTHON_KEY = "1c.testpilot.python"
+TESTPILOT_PYTHON_ENV = "TESTPILOT_PYTHON"
+TESTPILOT_PYTHON_UNSET = "не задано"
+TESTPILOT_INSTALL_HINT = "scripts/install_testpilot.sh"
+TESTPILOT_SOURCES = (
+	("venv", ".local/venvs/1c-testpilot/bin/python"),
+	("pipx", ".local/pipx/venvs/1c-testpilot/bin/python"),
+)
+
+
+def _testpilot_standard_path(home, relative):
+	return os.path.normpath(str(Path(home) / relative))
+
+
+def _testpilot_path(value, root, home):
+	"""Путь из ключа/переменной: ~ и ~/ раскрываются, относительный — от корня."""
+	raw = value.strip()
+	if raw == "~" or raw.startswith("~/"):
+		raw = str(Path(home)) + raw[1:]
+	path = Path(raw)
+	if not path.is_absolute():
+		path = Path(root) / path
+	return os.path.normpath(str(path))
+
+
+def _testpilot_explicit_problem(path):
+	"""Причина отказа явно заданного пути либо None. Путь не подменяется."""
+	try:
+		target = Path(path)
+		if not target.is_file():
+			return "путь не существует"
+		if not os.access(str(target), os.X_OK):
+			return "файл не исполняется"
+	except (OSError, ValueError) as error:
+		return f"путь не проверяется: {error}"
+	return None
+
+
+def _testpilot_contour(root):
+	"""Первый существующий contour.json по раскладке: (path, label) или None.
+
+	Существующий нечитаемый вход `.dsh/1c` не уступает `.dsh`: путь
+	возвращается, а ошибку чтения назовёт разбор.
+	"""
+	root_path = Path(root)
+	for name in LAYOUT_DIRS:
+		path = root_path / name / "contour.json"
+		if path.is_file() or os.path.lexists(str(path)):
+			return path, f"{name}/contour.json"
+	return None
+
+
+def _testpilot_contour_key(root):
+	"""Значение ключа 1c.testpilot.python: (value, label, error).
+
+	Пустое значение — «не задано» (пустая строка). Битый или нечитаемый
+	contour.json возвращает ошибку с именем файла и не читает следующую
+	раскладку.
+	"""
+	hit = _testpilot_contour(root)
+	if hit is None:
+		return "", None, None
+	path, label = hit
+	if not path.is_file():
+		return "", label, f"{label}: не читается"
+	data, error = load_json(path)
+	if error:
+		prefix = path.name + ": "
+		detail = error[len(prefix):] if error.startswith(prefix) else error
+		return "", label, f"{label}: {detail}"
+	value = _object(_object(data, "1c"), "testpilot").get("python")
+	return (value.strip() if isinstance(value, str) else ""), label, None
+
+
+def resolve_testpilot_python(root, env=None, home=None):
+	"""Правило выбора интерпретатора testpilot (Г1 спеки).
+
+	Порядок источников: 1c.testpilot.python из contour.json (раскладка
+	.dsh/1c → .dsh), затем TESTPILOT_PYTHON, затем существующие
+	$HOME/.local/venvs/1c-testpilot/bin/python и
+	$HOME/.local/pipx/venvs/1c-testpilot/bin/python. Поиска по PATH нет.
+	Путь из ключа или переменной может быть абсолютным, относительным от
+	корня дерева или с ~ / ~/; пустое значение — «не задано».
+
+	@returns `{python, source, ok, reason}`: python — всегда путь-кандидат
+	         (и при отказе), source — откуда взят кандидат либо «не задано»,
+	         ok — выбор годен, reason — причина отказа либо None. Явно
+	         заданный негодный путь остаётся кандидатом и к следующему
+	         источнику не ведёт. Битый или нечитаемый contour.json —
+	         отказ с именем файла, кандидат — по оставшимся источникам;
+	         исчерпание источников — отказ с подсказкой
+	         scripts/install_testpilot.sh и кандидатом стандартного venv.
+	"""
+	environment = os.environ if env is None else env
+	home_path = home if home is not None \
+		else (environment.get("HOME") or str(Path.home()))
+	standards = [(label, _testpilot_standard_path(home_path, relative))
+	             for label, relative in TESTPILOT_SOURCES]
+	default_python = standards[0][1]
+
+	key_value, label, contour_error = _testpilot_contour_key(root)
+	if contour_error is None and key_value:
+		source = f"{label}: {TESTPILOT_PYTHON_KEY}"
+		candidate = _testpilot_path(key_value, root, home_path)
+		problem = _testpilot_explicit_problem(candidate)
+		if problem is None:
+			return {"python": candidate, "source": source, "ok": True,
+			        "reason": None}
+		return {"python": candidate, "source": source, "ok": False,
+		        "reason": f"{TESTPILOT_PYTHON_KEY}: {problem}: {candidate}"}
+
+	env_raw = environment.get(TESTPILOT_PYTHON_ENV)
+	env_value = env_raw.strip() if isinstance(env_raw, str) else ""
+	if env_value:
+		candidate = _testpilot_path(env_value, root, home_path)
+		problem = _testpilot_explicit_problem(candidate)
+		reason = contour_error
+		if problem is not None:
+			env_reason = f"{TESTPILOT_PYTHON_ENV}: {problem}: {candidate}"
+			reason = f"{reason}; {env_reason}" if reason else env_reason
+		if reason is not None:
+			return {"python": candidate, "source": TESTPILOT_PYTHON_ENV,
+			        "ok": False, "reason": reason}
+		return {"python": candidate, "source": TESTPILOT_PYTHON_ENV,
+		        "ok": True, "reason": None}
+
+	for source, candidate in standards:
+		try:
+			exists = Path(candidate).is_file()
+		except (OSError, ValueError):
+			exists = False
+		if not exists:
+			continue
+		if contour_error:
+			return {"python": candidate, "source": source, "ok": False,
+			        "reason": contour_error}
+		return {"python": candidate, "source": source, "ok": True,
+		        "reason": None}
+
+	reason = (f"интерпретатор testpilot не найден — поставь: "
+	          f"{TESTPILOT_INSTALL_HINT}")
+	if contour_error:
+		reason = f"{contour_error}; {reason}"
+	return {"python": default_python, "source": TESTPILOT_PYTHON_UNSET,
+	        "ok": False, "reason": reason}
+
+
 def tree_key(root) -> str:
 	"""Ключ дерева: sha1(realpath корня), первые 8 знаков.
 
