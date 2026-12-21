@@ -3,7 +3,7 @@ node_type: plan
 title: "Ограничения поверхности Unica: одно ограничение — один рецепт разового обхода"
 service: _platform
 status: active
-unit: open
+unit: done
 upgrade: record
 updated: 2026-12-21
 tags: [plan, unica, skills, 1c-extension]

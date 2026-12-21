@@ -16,10 +16,6 @@ updated: 2026-12-21
 
 ## Открытые
 
-- [unica-surface-limits.md](unica-surface-limits.md) — ограничения
-  поверхности Unica в контурных скиллах и docs: точное ограничение и
-  рецепт разового обхода на каждое, проекции ишью в Unica.
-  План-гейт 21.12.
 - [worktree-db-url.md](worktree-db-url.md) — адрес 1c-db из ворктри:
   свой стенд, `db-share` или отказ во всех инструментах и шаблоне теста;
   явный адрес проходит то же правило, `doctor` — FAIL.
@@ -36,6 +32,10 @@ updated: 2026-12-21
 
 ## Завершённые
 
+- [unica-surface-limits.md](unica-surface-limits.md) — ограничения
+  поверхности Unica в контурных скиллах и docs: точное ограничение и
+  рецепт разового обхода на каждое, проекции ишью в Unica.
+  План-гейт 21.12, Т1 принят, юнит закрыт 21.12.
 - [worktree-test-python.md](worktree-test-python.md) — один интерпретатор
   testpilot для pytest и MCP: резолвер `1c.testpilot.python`, единая
   команда `run_e2e.sh`, проверки `doctor` и `init_worktree.sh`; контракт
