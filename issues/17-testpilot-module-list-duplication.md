@@ -1,6 +1,6 @@
 # Список модулей testpilot продублирован в doctor, init_worktree и run_e2e
 
-- Статус: open
+- Статус: closed
 - Метки: enhancement
 - Источник: панель ревью тикета 03 юнита worktree-test-python
 - Проекция: —
@@ -18,3 +18,9 @@
    `scripts/contour_paths.py`.
 2. Использовать его в `doctor.py`, `init_worktree.sh` и `run_e2e.sh`.
 3. Тест: перечень модулей в трёх проверках берётся из одного источника.
+
+## Сделано
+
+Перечень вынесен в `scripts/contour_paths.py` (`TESTPILOT_MODULES`);
+`doctor.py`, `init_worktree.sh` и `run_e2e.sh` берут его оттуда; тест —
+в `tests/test_testpilot_python.py`.
