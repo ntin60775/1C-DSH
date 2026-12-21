@@ -16,6 +16,7 @@ metadata:
 
 - **Совместимые сценарии.** `run_compatible_scenario(framework="vanessa")` и
   `framework="tester"` выполняют `.feature` и BSL-сценарии через клиент.
+  Ванесса-сценарии в контуре не поддерживаются: носитель тестов — pytest.
   `check_only=True` проверяет сценарий без запуска клиента. В MCP инструмент
   `tc_run_compatible_scenario` доступен только при
   `TC1C_COMPATIBLE_SCENARIOS=true`; Python API работает всегда. `VAParams.json`
