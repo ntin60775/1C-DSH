@@ -146,7 +146,7 @@ E2E_SUMMARY_JSON {"collected": 7, "passed": 5, "failed": 2, "errors": 0, "skippe
     `File="/home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl/build/ib";`
 Строка соединения содержит путь копии ворктри build/ib, не основной базы дилера.
 
-## Вердикт К6.2
+## Вердикт К6.2 первого прогона (до исправления шаблона)
 Совпало: contour.local.json несёт root=realpath ворктри и порт 6404; порт
 отличен от основного 6003; шаблон Г6 поставлен из ветки и его прогон
 разрешил адрес ворктри (http://127.0.0.1:6404/mcp?channel=default);
@@ -156,3 +156,78 @@ E2E_SUMMARY_JSON {"collected": 7, "passed": 5, "failed": 2, "errors": 0, "skippe
 Справочник.Контрагенты в базе дилера; свип из run_e2e не достигнут.
 Проектные тесты дилера, включая захардкоженный адрес, в прогон не входили
 (выборка — только tests/e2e/test_contour_basics.py).
+
+================================================================================
+## Повтор К6.2 после решения оператора и исправления шаблона Г6 (21.12, 17:55–18:04)
+
+Решение оператора: не хардкодить Справочник.Контрагенты, брать существующий
+объект из метаданных базы (без списка запасных имён). Шаблон Г6 изменён:
+get_metadata (meta_type=Справочник) → список справочников; get_metadata(filter=…) →
+реквизиты; строковый реквизит (стандартные первыми) с первыми 5 значениями,
+дающий токен анонимизации; метаданные и прогрев проверяются на этом объекте.
+Ответ get_metadata приходит текстом TOON (или JSON) — разбирается в шаблоне.
+
+Ворктри: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl-r2
+(realpath совпадает), ветка live06-dburl-r2, копия базы build/ib, маркер test.
+Желаемый порт 6404 (свободен; основной 6003 не занимался).
+Шаблон поставлен из ветки 18:00:51:
+  python3 "$DSH_1C_ROOT/skills/1c-project-layout/scripts/scaffold.py" e2e-baseline --dir "$WT"
+sha256 tests/e2e/test_contour_basics.py =
+839224b54cdeaa87f12f6ea5b5470b05f75e9948e3248ae3dc47a4b7d42903fe (совпал с шаблоном ветки).
+
+Подъём своего стенда 17:55:33–17:56:43, exit 0:
+  WAIT_DEADLINE=300 bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" "$WT"
+  прокси pid 1604325 на 6404; клиент pid 1605092; дисплей :91.
+  contour.local.json.root =
+  /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl-r2
+
+Прогон шаблона 18:00:51–18:01:38, exit 0:
+  bash "$DSH_1C_ROOT/scripts/run_e2e.sh" main tests/e2e/test_contour_basics.py
+Вывод:
+WARN: пароль для профиля main не найден (password в профиле нет, env TC1C_MAIN_PASSWORD пуста, v8project.local.yaml без password)
+E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6404/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6404/mcp?channel=default"}]
+→ сеанс общий: tests/e2e/test_contour_basics.py
+============================= test session starts ==============================
+platform linux -- Python 3.13.5, pytest-9.1.1, pluggy-1.6.0 -- /home/prog7/.local/venvs/1c-testpilot/bin/python
+cachedir: .pytest_cache
+rootdir: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl-r2
+plugins: 1c-testpilot-1.10.0, allure-pytest-2.16.2, anyio-4.15.1, 1c-onec-db-0.1.7
+collecting ... collected 7 items
+
+tests/e2e/test_contour_basics.py::test_health PASSED                     [ 14%]
+tests/e2e/test_contour_basics.py::test_status_endpoint PASSED            [ 28%]
+tests/e2e/test_contour_basics.py::test_warmup_tokens PASSED              [ 42%]
+tests/e2e/test_contour_basics.py::test_person_literal_tokenized PASSED   [ 57%]
+tests/e2e/test_contour_basics.py::test_number_not_tokenized PASSED       [ 71%]
+tests/e2e/test_contour_basics.py::test_metadata_structure PASSED         [ 85%]
+tests/e2e/test_contour_basics.py::test_link_validator_rejects_garbage PASSED [100%]
+
+- generated xml file: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl-r2/test-results/e2e-junit.xml -
+============================== 7 passed in 39.24s ==============================
+E2E_SUMMARY_JSON {"collected": 7, "passed": 7, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": true, "sessions": 1}
+Свип из run_e2e (test-results/e2e-sweep.json):
+{"found_before": 0, "deleted": 0, "found_after": 0, "failed": []}
+Свип очистил копию ворктри: found_before=0, deleted=0, found_after=0, failed=[];
+e2e-sweep.err пуст (0 байт). Адрес прогона — http://127.0.0.1:6404/mcp?channel=default.
+
+Новая сессия ворктри 18:03:25–18:03:42 (профиль web, cwd = ворктри, preset standard):
+live06-after-r2-6404; tools mcp__1c-db=13, mcp__1c-testpilot=11, mcp__1c-kd=74;
+заметки о несмонтированной базе нет (только заметка о ворктри).
+Вызов mcp__1c-db__execute_code с кодом:
+  Результат = СтрокаСоединенияИнформационнойБазы();
+Ответ tool/result:
+  {
+    "success": true,
+    "data": "\"File=\\\"/home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl-r2/build/ib\\\";\"",
+    "error": null
+  }
+Ответ модели:
+  `File="/home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl-r2/build/ib";`
+
+## Вердикт К6.2 после повтора
+Совпало: contour.local.json несёт root=realpath ворктри и порт 6404 (не 6003);
+шаблон Г6 из ветки определил существующий объект по метаданным базы,
+прогон разрешил адрес ворктри и прошёл 7 из 7 (exit 0); штатный свип
+выполнен и чист (0 остатков), строки соединения и данные — в копии ворктри;
+новая сессия видит mcp__1c-db на своём адресе, строка соединения — копия
+ворктри. Проектные тесты дилера в выборку не входили.

@@ -1,0 +1,37 @@
+# Тикет 04 — дополнение: живой прогон шаблона Г6 на базе дилера
+
+Дата: 2026-12-21, 18:00–18:01, Europe/Kaliningrad.
+Ворктри дилера: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl-r2
+Шаблон установлен из ветки, sha256 839224b54cdeaa87f12f6ea5b5470b05f75e9948e3248ae3dc47a4b7d42903fe.
+DSH_1C_ROOT=/home/prog7/home/dev/personal/1C-DSH/.agents/worktrees/worktree-db-url-06.
+
+Команда: bash "$DSH_1C_ROOT/scripts/run_e2e.sh" main tests/e2e/test_contour_basics.py
+Время: 18:00:51–18:01:38, exit 0.
+Вывод:
+WARN: пароль для профиля main не найден (password в профиле нет, env TC1C_MAIN_PASSWORD пуста, v8project.local.yaml без password)
+E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6404/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6404/mcp?channel=default"}]
+→ сеанс общий: tests/e2e/test_contour_basics.py
+============================= test session starts ==============================
+platform linux -- Python 3.13.5, pytest-9.1.1, pluggy-1.6.0 -- /home/prog7/.local/venvs/1c-testpilot/bin/python
+cachedir: .pytest_cache
+rootdir: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl-r2
+plugins: 1c-testpilot-1.10.0, allure-pytest-2.16.2, anyio-4.15.1, 1c-onec-db-0.1.7
+collecting ... collected 7 items
+
+tests/e2e/test_contour_basics.py::test_health PASSED                     [ 14%]
+tests/e2e/test_contour_basics.py::test_status_endpoint PASSED            [ 28%]
+tests/e2e/test_contour_basics.py::test_warmup_tokens PASSED              [ 42%]
+tests/e2e/test_contour_basics.py::test_person_literal_tokenized PASSED   [ 57%]
+tests/e2e/test_contour_basics.py::test_number_not_tokenized PASSED       [ 71%]
+tests/e2e/test_contour_basics.py::test_metadata_structure PASSED         [ 85%]
+tests/e2e/test_contour_basics.py::test_link_validator_rejects_garbage PASSED [100%]
+
+- generated xml file: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl-r2/test-results/e2e-junit.xml -
+============================== 7 passed in 39.24s ==============================
+E2E_SUMMARY_JSON {"collected": 7, "passed": 7, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": true, "sessions": 1}
+
+Свип run_e2e (test-results/e2e-sweep.json):
+{"found_before": 0, "deleted": 0, "found_after": 0, "failed": []}
+e2e-sweep.err: 0 байт (ошибок нет).
+База дилера не имеет Справочник.Контрагенты; шаблон выбрал существующий объект
+по метаданным и прошёл 7 из 7. Основная база не адресат: прогон шёл в копию ворктри.

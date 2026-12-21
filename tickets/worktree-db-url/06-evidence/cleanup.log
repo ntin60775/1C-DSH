@@ -67,3 +67,36 @@ diff до/после: суммы равны, git status равен. Файл 1Cv
 дилера удалены; сумма 1Cv8.1CD и git status корня дилера до и после
 совпали. Временный каталог пробы /tmp/live06-dburl удалён после сборки
 артефактов.
+
+================================================================================
+## Повтор К6.2 (live06-dburl-r2): уборка 18:03–18:04
+
+- 18:03:48 session/delete live06-after-r2-6404 →
+  {"ok":true,"value":{"deleted":true}};
+  запись session_projcache/live06-after-r2-6404.json и пустой каталог
+  сессии ворктри удалены.
+- 18:03:48 временный экземпляр профиля web (pid 1617601, порт 44247)
+  остановлен SIGTERM по группе; alive_after=no.
+- 18:03:58–18:04:00 bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" "$WT" --stop
+  exit 0:
+    • клиент 1С остановлен
+    • WM остановлен
+    • аренда дисплея снята
+    • прокси остановлен
+  Реестр proxies/6404.json снят; слушателей порта 6404 — 0; процессов с
+  основой ворктри — 0; local-факт остался (канон --stop). Порт 6003 и
+  erp-mini не тронуты.
+- 18:04:00 git worktree remove --force /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl-r2 и
+  git branch -D live06-dburl-r2:
+  ветка live06-dburl-r2 удалена (была 50ceefb); каталог ворктри отсутствует;
+  пустой .agents/worktrees снят; git worktree list — только основное дерево.
+- Сверка до/после (база и корень дилера):
+  до:    sha256 1Cv8.1CD = b29fcd2e49330654c3d1b837d99d90d16a5f55dbefce1e31385bc8c95127c3d2;
+         git status --short: M .gitignore
+  после: sha256 1Cv8.1CD = b29fcd2e49330654c3d1b837d99d90d16a5f55dbefce1e31385bc8c95127c3d2;
+         git status --short: M .gitignore
+  diff до/после: суммы и git status равны.
+- Ссылок live06-* в ~/.dsh не осталось (find = 0). Временный каталог
+  пробы /tmp/live06-dburl-r2 удалён после сборки артефактов.
+
+Итог повтора К6.3: совпало.

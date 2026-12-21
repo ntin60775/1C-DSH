@@ -1,0 +1,334 @@
+# Тикет 04 — дополнение: шаблон Г6 определяет объект по метаданным базы
+
+Дата: 2026-12-21, Europe/Kaliningrad.
+Ветка: worktree-db-url-06. Решение оператора: не хардкодить Справочник.Контрагенты;
+шаблон выбирает существующий справочник и строковый реквизит через get_metadata.
+
+## python3 tests/test_e2e_baseline.py — exit 0
+  OK  шаблон: адрес разрешает contour_paths.resolve_db
+  OK  шаблон: вход контура напрямую не читается
+  OK  шаблон: правило подъёма — $DSH_1C_ROOT/scripts/start_1c_db.sh
+  OK  шаблон: без DSH_1C_ROOT — явная ошибка
+  OK  шаблон: нет захардкоженного объекта метаданных
+  OK  шаблон: хардкода порта нет
+  OK  ворктри без факта и db-share: ошибка pytest с корнем и командой подъёма
+  OK  ворктри без факта и db-share: стенд не поднимается
+  OK  ворктри с действительным фактом — свой адрес
+  OK  ворктри: свой факт сильнее db-share
+  OK  ворктри с годным db-share — адрес владельца
+  OK  ворктри с db-share на владельца с фактом — его факт
+  OK  основное дерево — желаемый адрес
+  OK  без DSH_1C_ROOT — явная ошибка без сырого contour.json
+  OK  без DSH_1C_ROOT — стенд не поднимается
+  OK  шаблон: канал дерева во всех REST-запросах
+  OK  спящий прокси разрешённого адреса — автоподъём по своему корню
+  OK  db-share: автоподъём называет корень владельца, а не ворктри
+
+все проверки прошли
+
+## python3 tests/test_project_layout.py — exit 0
+  OK  structure exit 0
+  OK  каталог src/cf создан
+  OK  каталог src/cfe создан
+  OK  каталог src/epf создан
+  OK  каталог src/erf создан
+  OK  каталог tests/e2e создан
+  OK  каталог tools создан
+  OK  каталог vendor создан
+  OK  без компонента tools/mcp каталога нет
+  OK  без компонента docs каталога нет
+  OK  без компонента kd2-rules каталога нет
+  OK  AGENTS.md в src
+  OK  AGENTS.md в src/cf
+  OK  AGENTS.md в src/cfe
+  OK  AGENTS.md в src/epf
+  OK  AGENTS.md в src/erf
+  OK  AGENTS.md в tests/e2e
+  OK  AGENTS.md в tools
+  OK  AGENTS.md в vendor
+  OK  корневой AGENTS.md с именем проекта
+  OK  таблица: src/cf и build есть
+  OK  таблица: tools/ и vendor/ в обязательной части
+  OK  таблица: tools/mcp и docs отсутствуют
+  OK  packagedef создан в корне
+  OK  packagedef пуст (0 байт)
+  OK  повтор exit 0
+  OK  повтор: файлы не перезаписаны
+  OK  повтор: packagedef не перезаписан
+  OK  повтор: лог содержит skip
+  OK  kinds=cf: src/cf есть
+  OK  kinds=cf: src/cfe нет
+  OK  компоненты все: tools/mcp и docs с AGENTS.md
+  OK  компонент kd2-rules: каталог и AGENTS.md
+  OK  kd2_rules.md упоминает rules_dir и git
+  OK  устаревший компонент tests-e2e — громкий отказ
+  OK  таблица kinds=cf без src/cfe
+  OK  таблица p2: kd2-rules в компонентной части
+  OK  неизвестный kind: exit 2
+  OK  dry-run exit 0
+  OK  dry-run: файлов нет
+  OK  --force восстановил шаблон
+  OK  --force перезаписал packagedef пустым
+  OK  каркас: main + path + EXTENSION-комментарий
+  OK  каркас: инфобазы не в общем файле
+  OK  каркас: дефолт File= — абсолютный путь build/ib (гард onec_db)
+  OK  local-оверлей создан
+  OK  существующий v8project.yaml не перезаписан
+  OK  --ib-connection попадает в local-слой
+  OK  --ib-connection не утекает в общий файл
+  OK  git exit 0
+  OK  git init сработал
+  OK  gitignore: 1С-строки есть
+  OK  gitattributes создан
+  OK  remote origin задан
+  OK  append: своя строка цела
+  OK  append: build/ не задублирован
+  OK  append: недостающие строки добавлены
+  OK  чужой корневой AGENTS.md не перезаписан
+  OK  таблица отдана в stdout
+  OK  all exit 0
+  OK  all: структура + v8project + git вместе
+  OK  all: packagedef в корне
+  OK  registry: контракт schema=contour-consumers/1
+  OK  registry: required схемы покрыты каркасом
+  OK  registry: каркас ссылается на схему
+  OK  registry: gitignore-шаблон держит файл вне git
+  OK  инстансы Т4: gitignore-шаблон держит db-instances.yaml и contour.local.json вне git
+  OK  Т6: gitignore-шаблон держит tmp-файл local-записи вне git
+  OK  spec: docs/plans/tree-base-isolation.md, «Готово» п. 7 — gitignore-шаблон держит db-share вне git
+  OK  check: пустой каталог → exit 1
+  OK  check: miss-строки машиночитаемы
+  OK  check: итог зовёт полный ритуал, не дефолты
+  OK  check: без юнит-наследия подсказки про мигратор нет
+  OK  check: после all → exit 0 (все kinds, tests/e2e, tools, vendor)
+  OK  check: частичный — ругается только на недостающее
+  OK  check: юнит-наследие опознано подсказкой о переносе
+  OK  check: смешанное наследие (куча miss) — path	ritual
+  OK  check: чистое наследие — финал про перенос
+  OK  check: path-маркер переноса для чистого наследия
+  OK  check: наследие + ещё miss — полный ритуал возвращается
+  OK  check: path-маркер ritual в смешанном кейсе
+  OK  e2e-baseline exit 0
+  OK  файл test_contour_basics.py создан
+  OK  conftest.py набором не ставится
+  OK  набор: пробы канона на месте
+  OK  набор: нет захардкоженного каталога проекта
+  OK  набор: пример соло-фикстуры на месте
+  OK  набор: самодостаточен — импорт conftest отсутствует
+  OK  набор: без имён проектов и хардкода портов
+  OK  набор: адрес разрешает правило контура, а не contour.json
+  OK  набор: отказ называет команду подъёма, без DSH_1C_ROOT — явная ошибка
+  OK  повтор: файл skip
+  OK  чужой conftest проекта не тронут
+  OK  --force перезаписал набор: подъём канала в on
+  OK  dry-run exit 0 и без файлов
+  OK  --remove exit 0
+  OK  --remove: файл набора снят
+  OK  --remove: повтор без файлов — skip, exit 0
+  OK  --remove: правленый файл набора остался
+  OK  --remove: WARN про правленый файл
+  OK  --remove: шаблонный тест снят при первом прогоне
+  OK  --remove: свой тест проекта не тронут
+  OK  --force --remove: правленый файл набора снят
+  OK  --force --remove: свой тест проекта не тронут
+  OK  Т2: скэфолд exit 0
+  OK  Т2: AGENTS каталогов развёрнуты
+  OK  Т2 epf: канон ChildItems с порядком секций
+  OK  Т2 epf: маршрут сборки/разбора через 1c-ibcmd-delivery
+  OK  Т2 epf: ссылка на reference epf-binary
+  OK  Т2 epf: маршрут каркаса и правки узлов
+  OK  Т2 epf: разные UUID и примитивные колонки
+  OK  Т2 epf: класс epf/erf назван
+  OK  Т2 epf: привязка к классу обработок
+  OK  Т2 epf: противоречащая строка про Unica удалена
+  OK  Т2 epf: финальный перевод строки
+  OK  Т2 erf: тот же канон разметки
+  OK  Т2 erf: маршрут сборки/разбора и reference
+  OK  Т2 erf: каркас erf-init и правка unica.apply
+  OK  Т2 erf: разные UUID и примитивные колонки
+  OK  Т2 erf: привязка к классу отчётов
+  OK  Т2 erf: противоречащая строка про Unica удалена
+  OK  Т2 erf: финальный перевод строки
+  OK  Т2: канон в обоих шаблонах совпадает (без рассинхрона)
+
+все проверки прошли
+
+## python3 tests/test_contour_paths.py — exit 0
+  OK  LAYOUT_DIRS: канон и промежуточная, legacy снят
+  OK  state_root: DSH_1C_STATE_DIR задаёт корень
+  OK  state_root: ~user — литерал, не раскрывается
+  OK  state_root: ~/ раскрывается в домашний каталог
+  OK  state_root: без переменной — ~/.dsh/state/1c
+  OK  find_input: промежуточная .dsh читается
+  OK  find_input: канон .dsh/1c перекрывает .dsh
+  OK  find_input: отсутствующий вход — None
+  OK  разбор: одна запись base2 из шаблона
+  OK  разбор: поля шаблона прочитаны
+  OK  разбор: _seen несёт присутствующие ключи
+  OK  разбор: канал не задан — в записи пусто (фолбэк на потребителе)
+  OK  разбор: password отсутствует в _seen (пустой валиден, отсутствие — нет)
+  OK  скаляр: кавычки сняты, inline-комментарий вне кавычек срезан
+  OK  fail-loud: табуляция
+  OK  fail-loud: имя инстанса
+  OK  fail-loud: канал
+  OK  fail-loud: не разобрал строку
+  OK  channel_url: ? к url без query
+  OK  channel_url: & к url с query
+  OK  channel_url: существующий channel заменяется, не дублируется
+  OK  tree_key: sha1(realpath корня), первые 8
+  OK  actual_db_url: own — свой root, фактический url
+  OK  actual_db_url: foreign — чужой root недействителен
+  OK  actual_db_url: no-fact — local нет
+  OK  actual_db_url: no-fact — local без root
+  OK  actual_db_url: смена желаемого снимает факт (no-fact)
+  OK  actual_db_url: port-foreign — порт факта держит живое чужое дерево
+  OK  actual_db_url: port-foreign — желаемый порт занят чужим деревом
+  OK  actual_db_url: неявный порт url — эффективный 80
+  OK  actual_db_url: запись с мёртвым pid владельцем не считается
+  OK  контур marker-test: test/marker
+  OK  контур marker-prod: prod/marker
+  OK  контур marker-empty: prod/marker
+  OK  контур marker-unknown: prod/marker
+  OK  контур marker-unreadable: prod/marker
+  OK  контур local-relative: test/locality
+  OK  контур local-absolute: test/locality
+  OK  контур server: prod/locality
+  OK  контур file-outside: prod/locality
+  OK  контур no-base: prod/locality
+  OK  контур legacy-test: test/legacy
+  OK  контур legacy-prod-over-locality: prod/legacy
+  OK  контур marker-prod-over-legacy: prod/marker
+  OK  контур marker-test-on-server: test/marker
+  OK  контур marker-unknown-legacy: prod/marker
+  OK  контур tilde-user: prod/locality
+  OK  контур local-dotdot-name: test/locality
+  OK  контур symlink-loop: prod/locality
+  OK  контур marker-non-utf8: prod/marker
+  OK  контур local-relative: эффективное подключение File=build/ib
+  OK  контур no-base: подключение не объявлено (None)
+  OK  контур share-test-test: test/share
+  OK  контур share-test-prod: prod/share
+  OK  контур share-prod-test: prod/share
+  OK  контур share-broken: test/locality
+  OK  контур share-self: test/locality
+  OK  контур share-multiline: test/locality
+  OK  контур share-relative: test/locality
+  OK  контур share-test-prod: источник называет владельца
+  OK  контур share-test-prod: root — корень владельца (для текста)
+  OK  контур share-unreadable: test/locality
+  OK  контур share-loop: test/locality (битый share не валит)
+  OK  реестр: запись создана
+  OK  реестр: версия и запись на месте
+  OK  реестр: mutate False — файл не переписан
+  OK  реестр: битый файл не чинится молча
+  OK  реестр: lock-файл не подменяется
+  OK  правило own: свой факт сильнее db-share
+  OK  правило share: владелец с фактом — его фактический адрес
+  OK  правило share: канал — владельца, не дерева
+  OK  правило share: основное дерево без факта — его желаемый адрес
+  OK  правило share: владелец-ворктри без факта — отказ
+  OK  правило share: владелец-ворктри с действительным фактом годен
+  OK  правило db-share rule-share-multiline-main: отказ независимо от дерева
+  OK  правило db-share rule-share-relative-main: отказ независимо от дерева
+  OK  правило db-share rule-share-empty-worktree: отказ независимо от дерева
+  OK  правило db-share rule-share-unreadable-main: отказ независимо от дерева
+  OK  правило db-share rule-share-unreadable-worktree: отказ независимо от дерева
+  OK  правило: ворктри без факта и без db-share — отказ
+  OK  правило: основное дерево без факта — желаемый адрес
+  OK  правило: отдельный проект без факта — свой желаемый адрес
+  OK  правило: чужой root в основном дереве — желаемый адрес
+  OK  правило: чужой root в ворктри с годным db-share — адрес владельца
+  OK  правило: желаемый порт занят живым чужим деревом — отказ
+  OK  правило: порт своего факта занят чужим деревом — отказ
+  OK  правило: основное дерево не монтирует желаемый url чужого порта
+  OK  правило: годный share раньше port-foreign своего желания
+  OK  правило share: чужой local владельца — отказ
+  OK  правило share: порт фактического адреса владельца занят третьим — отказ с фактическим адресом и портом
+  OK  правило share: нечитаемый local владельца-ворктри — отказ с файлом и ошибкой в причине
+  OK  правило share: владельца нет — отказ
+  OK  правило share: владелец не проект 1С — отказ
+  OK  правило share: db-share на само дерево — отказ
+  OK  правило share: чужой local ворктри не мешает шарингу
+  OK  правило: чужой local ворктри без share — отказ
+  OK  правило: нечитаемый contour.json ворктри — отказ
+  OK  правило: нечитаемый contour.json основного дерева — отказ без молчаливого адреса по умолчанию
+  OK  правило: нечитаемый contour.local.json ворктри — отказ
+  OK  правило: нечитаемый local основного дерева не даёт чужого факта — желаемый адрес
+  OK  правило explicit: совпал по схеме, хосту, порту, пути и каналу из contour.json; адрес получает эффективный канал
+  OK  правило explicit: query channel совпал с contour.json
+  OK  правило explicit: другой эффективный канал — отказ
+  OK  правило explicit: отсутствующий канал считается default
+  OK  правило explicit: отдельного отсутствующего канала нет
+  OK  правило explicit: канал объявленного инстанса принят
+  OK  правило explicit: необъявленный канал — отказ
+  OK  правило explicit: канал инстанса не отменяет проверку схемы/хоста/порта/пути
+  OK  правило explicit: нечитаемый db-instances.yaml прав на канал не даёт
+  OK  правило explicit: другой схема — отказ
+  OK  правило explicit: другой хост — отказ
+  OK  правило explicit: другой порт — отказ
+  OK  правило explicit: другой путь — отказ
+  OK  правило explicit: не расширяет набор разрешённых адресов
+
+все проверки прошли
+
+## pnpm test — exit 0
+✓ Lockfile passes supply-chain policies (verified 4d ago)
+Lockfile is up to date, resolution step is skipped
+Progress: resolved 1, reused 0, downloaded 0, added 0
+Packages: +77
++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++++
+Progress: resolved 77, reused 77, downloaded 0, added 77, done
+
+devDependencies:
++ @deepseek-ai/cordis 4.2.0
++ @deepseek-ai/dsh-agent 0.3.0-rc.2
++ @deepseek-ai/dsh-session 0.3.0-rc.2
++ @deepseek-ai/dsh-tools 0.3.0-rc.2
++ @deepseek-ai/dsh-working-directory 0.3.0-rc.2
++ @types/node 24.19.2
++ typescript 5.9.3
++ vitest 3.2.7
+
+Done in 1.2s using pnpm v11.15.1
+$ vitest run
+
+ RUN  v3.2.7 /home/prog7/home/dev/personal/1C-DSH/.agents/worktrees/worktree-db-url-06
+
+ ✓ tests/unit/delivery-mount.spec.ts (15 tests) 35ms
+ ✓ tests/unit/gate.spec.ts (17 tests) 35ms
+ ✓ tests/unit/lock.spec.ts (13 tests) 28ms
+ ✓ tests/unit/delivery.spec.ts (47 tests) 62ms
+ ✓ tests/unit/delivery-corpus.spec.ts (8 tests) 76ms
+ ✓ tests/parity/unica-source.spec.ts (63 tests) 64ms
+ ✓ tests/unit/layout-t6.spec.ts (24 tests) 78ms
+ ✓ tests/unit/unica-daemon.spec.ts (33 tests) 66ms
+ ✓ tests/unit/gates-t4.spec.ts (25 tests) 282ms
+ ✓ tests/unit/plugin.spec.ts (14 tests) 200ms
+ ✓ tests/unit/gates-t5.spec.ts (16 tests) 30ms
+ ✓ tests/unit/gates-t3.spec.ts (53 tests) 395ms
+ ✓ tests/unit/paths.spec.ts (13 tests) 20ms
+ ✓ tests/unit/bash-writes.spec.ts (53 tests) 41ms
+ ✓ tests/unit/no-legacy.spec.ts (2 tests) 153ms
+ ✓ tests/parity/corpus.spec.ts (4 tests) 15ms
+ ✓ tests/unit/tree.spec.ts (5 tests) 27ms
+ ✓ tests/unit/no-agents-packs.spec.ts (1 test) 17ms
+ ✓ tests/unit/no-designer.spec.ts (5 tests) 11ms
+ ✓ tests/unit/unica-name.spec.ts (5 tests) 13ms
+ ✓ tests/unit/bsl-style-split.spec.ts (5 tests) 6ms
+ ✓ tests/unit/visible-launch.spec.ts (18 tests) 11ms
+ ✓ tests/unit/outcomes.spec.ts (3 tests) 14ms
+ ✓ tests/parity/no-designer.spec.ts (22 tests) 37ms
+ ✓ tests/parity/gates.spec.ts (74 tests) 607ms
+ ✓ tests/parity/rest-gates.spec.ts (37 tests) 3331ms
+   ✓ kd-session-start/kd-no-station > станции нет на машине — молчим  1002ms
+   ✓ kd-session-start/kd-no-url > 1c-kd не разведён — будить нечего  1002ms
+   ✓ kd-session-start/kd-no-script > стартовый скрипт недоступен — молчим  1002ms
+
+ Test Files  26 passed (26)
+      Tests  575 passed (575)
+   Start at  18:02:34
+   Duration  4.79s (transform 2.26s, setup 0ms, collect 5.58s, tests 5.65s, environment 6ms, prepare 3.24s)
+
+
+## pnpm typecheck — exit 0
+$ tsc -p tsconfig.json --noEmit
