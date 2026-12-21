@@ -1,0 +1,127 @@
+$ git rev-parse HEAD
+871643d08b1dee92604247fecbb1d26abf8729ce
+
+$ python3 tests/test_run_e2e.py
+  OK  ворктри: прогон зелёный
+  OK  ворктри: pytest запущен интерпретатором из ключа ворктри
+  OK  ворктри: путь и источник названы в отчёте
+  OK  ворктри: в сводке python и python_source
+  OK  ворктри: не системный python3, не стандартный venv, не основное дерево
+все проверки прошли
+$? = 0
+
+# Сценарий Г4 проверяется кейсом case_worktree в tests/test_run_e2e.py:
+# временный git-репозиторий + git worktree add; в ворктри свой .dsh/1c/contour.json
+# с нестандартным 1c.testpilot.python; фейковый интерпретатор пишет $0 в
+# test-results/fake-python.txt; проверяется, что pytest запущен именно им.
+
+# Проверка красноты на базовом коммите f5b5cac (без изменения ветки)
+$ BASE=f5b5cac; TMP=$(mktemp -d); git archive "$BASE" | tar -x -C "$TMP"
+$ cp tests/test_testpilot_python.py tests/test_run_e2e.py tests/test_run_e2e_sessions.py "$TMP/tests/"
+$ tests in base tree: test_run_e2e.py
+
+$ (cd "$TMP" && python3 tests/test_run_e2e.py)
+  OK  моно: прогон зелёный
+  OK  моно: свип без --url
+  OK  моно: сводка печатается
+ FAIL моно: путь и источник в выводе и в сводке
+ FAIL моно: интерпретатор назван до запуска pytest
+ FAIL ключ: прогон зелёный и выбран Python из ключа
+ FAIL ключ: в сводке python/python_source
+ FAIL нет модуля pytest: exit 2 с путём, модулем и подсказкой
+ FAIL нет модуля pytest: pip install не вызывается
+ FAIL нет модуля onec_db: exit 2 с путём, модулем и подсказкой
+  OK  нет модуля onec_db: pip install не вызывается
+ FAIL нет модуля testpilot: exit 2 с путём, модулем и подсказкой
+  OK  нет модуля testpilot: pip install не вызывается
+  OK  моно: вызовов pip install нет
+ FAIL битый contour.json: exit 2 с именем файла до pytest
+ FAIL негодный ключ при живом venv: exit 2 без подмены
+ FAIL негодный TESTPILOT_PYTHON при живом venv: exit 2 без подмены
+  OK  T2: профиль без desktop — exit 2 до pytest
+  OK  T2: прогон не стартовал (нет сводки)
+  OK  флаг: прогон зелёный
+  OK  флаг: свип в канале инстанса
+  OK  флаг: канал назван в выводе
+  OK  профиль: свип в канале из поля instance
+  OK  флаг перекрывает поле профиля
+  OK  env: инстанс из E2E_INSTANCE
+  OK  drift: фактический порт из local-слоя
+  OK  Т1: чужой root в local — exit 2, свип не стартовал
+  OK  Т1: порт факта занят чужим деревом — exit 2, свип не стартовал
+  OK  нет конфига: exit 2 и ленивый инит
+  OK  чужой инстанс: exit 2 без фолбэка
+  OK  канал кириллицей: exit 2
+  OK  --instance=X без позиционных: зелёный, канал инстанса
+  OK  T5: два инстанса — прогон зелёный
+  OK  T5: оба канала названы
+  OK  T5: E2E_CHANNELS_JSON содержит оба адреса
+  OK  T5: свип прошёл в оба канала
+  OK  T5: второй отчёт свипа создан
+  OK  T5: неизвестный --instance2 — exit 2
+  OK  ворктри: прогон зелёный
+ FAIL ворктри: pytest запущен интерпретатором из ключа ворктри
+ FAIL ворктри: путь и источник названы в отчёте
+ FAIL ворктри: в сводке python и python_source
+ FAIL ворктри: не системный python3, не стандартный venv, не основное дерево
+
+провалено проверок: 15
+  - моно: путь и источник в выводе и в сводке: WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
+→ сеанс общий: tests/e2e
+ | {'collected': 0, 'passed': 0, 'failed': 0, 'errors': 0, 'skipped': 0, 'exit_code': 0, 'junit': False, 'sessions': 1}
+  - моно: интерпретатор назван до запуска pytest: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}]
+WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
+→ сеанс общий: tests/e2e
+FAKE_PYTEST
+E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
+
+  - ключ: прогон зелёный и выбран Python из ключа: ✗ окружение testpilot не найдено (~/.local/venvs/1c-testpilot)
+  поставь: scripts/install_testpilot.sh
+
+  - ключ: в сводке python/python_source: {}
+  - нет модуля pytest: exit 2 с путём, модулем и подсказкой: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}]
+FAKE_PYTEST
+E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
+WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
+→ сеанс общий: tests/e2e
+
+  - нет модуля pytest: pip install не вызывается: -c import pytest
+-m pip install -q pytest>=8,<10
+- /tmp/tmpm4g231pk/missing-pytest/.dsh/1c/testpilot/profiles.yaml main /tmp/tmpm4g231pk/missing-pytest
+-m pytest tests/e2e --collect-only -q --tc-profile main --tc-artifacts test-results -p dsh_e2e_probe
+-m pytest tests/e2e --tc-profile main --tc-arti
+  - нет модуля onec_db: exit 2 с путём, модулем и подсказкой: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}]
+FAKE_PYTEST
+E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
+WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
+→ сеанс общий: tests/e2e
+
+  - нет модуля testpilot: exit 2 с путём, модулем и подсказкой: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}]
+FAKE_PYTEST
+E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
+WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
+→ сеанс общий: tests/e2e
+
+  - битый contour.json: exit 2 с именем файла до pytest: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6003/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6003/mcp?channel=default"}]
+FAKE_PYTEST
+E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
+WARN: contour.json: не разобран (1:2) — адрес 1c-db взят по умолчанию
+WARN: contour.json: не разобран (1:2) — адрес 1c-db взят по умолчанию
+WARN: пробник раскладки не отдал файл, rc 0 — про
+  - негодный ключ при живом venv: exit 2 без подмены: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}]
+E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
+WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
+→ сеанс общий: tests/e2e
+
+  - негодный TESTPILOT_PYTHON при живом venv: exit 2 без подмены: ✗ окружение testpilot не найдено (~/.local/venvs/1c-testpilot)
+  поставь: scripts/install_testpilot.sh
+
+  - ворктри: pytest запущен интерпретатором из ключа ворктри: использован '/tmp/tmpm4g231pk/wt-home/.local/venvs/1c-testpilot/bin/python', ожидался /tmp/tmpm4g231pk/wt-pythons/worktree-python
+  - ворктри: путь и источник названы в отчёте: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6003/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6003/mcp?channel=default"}]
+E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
+WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
+→ сеанс общий: tests/e2e
+
+  - ворктри: в сводке python и python_source: {'collected': 0, 'passed': 0, 'failed': 0, 'errors': 0, 'skipped': 0, 'exit_code': 0, 'junit': False, 'sessions': 1}
+  - ворктри: не системный python3, не стандартный venv, не основное дерево: '/tmp/tmpm4g231pk/wt-home/.local/venvs/1c-testpilot/bin/python'
+$? = 1
