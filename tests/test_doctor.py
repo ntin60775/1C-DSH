@@ -63,6 +63,11 @@
         наружу; нечитаемый вход владельца share и NUL в `local.root` дают
         вердикт, а не traceback; миграция считает и называет нечитаемый
         local парка.
+  spec: docs/plans/worktree-test-python.md#Г5 — doctor проверяет
+        интерпретатор testpilot резолвером, импорты pytest/onec_db/testpilot,
+        скрипт testpilot пробным `--help` с таймаутом и отдаёт
+        python/pythonSource в `--json`; FAIL импорта/скрипта отражается в
+        состоянии записи сервера.
 
 Сеть: фикстуры без стаба пробуют только заведомо закрытый 127.0.0.1:1
 (проба `1c-db` даёт WARN, а не FAIL); проба канала — локальный стаб на
@@ -77,6 +82,7 @@ import subprocess
 import sys
 import tempfile
 import time
+import time as time_module
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -86,6 +92,7 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 import unica_bundle  # noqa: E402
 from unica_versions import load as load_unica_versions  # noqa: E402
+import doctor as doctor_module  # noqa: E402
 
 DOCTOR = REPO / "scripts" / "doctor.py"
 BUNDLE = "dsh-1c-contour"
@@ -625,9 +632,9 @@ def main() -> int:
 		      human.stdout[-800:])
 
 		# ── 1a0. Т3: doctor проверяет окружение testpilot резолвером ──
-		# spec: tickets/worktree-test-python/03-doctor-init-test-env.md,
-		# критерий К3.1 (Г5) — OK с путём, источником, импортами и командой;
-		# --json несёт python/pythonSource у сервера 1c-testpilot.
+		# spec: docs/plans/worktree-test-python.md#Г5 — OK с путём,
+		# источником, импортами и командой; --json несёт
+		# python/pythonSource у сервера 1c-testpilot.
 		tp_server = server_of(data, "1c-testpilot")
 		expected_python = str(python_of(fx))
 		expected_command = (f'cd "{fx.project}" && bash '
@@ -714,7 +721,8 @@ def main() -> int:
 			module_server = server_of(module_rep["data"], "1c-testpilot")
 			check(f"Т3: нет модуля {module} — JSON несёт кандидата",
 			      module_server.get("python") == str(python_of(fx_module))
-			      and module_server.get("pythonSource") == "venv",
+			      and module_server.get("pythonSource") == "venv"
+			      and module_server.get("state") == "missing",
 			      json.dumps(module_server, ensure_ascii=False))
 
 		# Скрипт testpilot отсутствует или не читается — FAIL с путём и
@@ -754,6 +762,7 @@ def main() -> int:
 		probe_rep = fx_probe.report(
 			extra_env={"DSH_1C_TESTPILOT": str(probe_script)})
 		probe_mcp = probe_rep["data"]["mcp"]
+		probe_server = server_of(probe_rep["data"], "1c-testpilot")
 		check("Т3: пробный --help с ненулевым кодом — FAIL",
 		      probe_rep["result"].returncode == 1
 		      and ("mcp", "mcp.testpilot-script") in failing(probe_rep["data"])
@@ -762,6 +771,36 @@ def main() -> int:
 		      and str(python_of(fx_probe)) in (probe_mcp["message"] or "")
 		      and "--help" in (probe_mcp["message"] or ""),
 		      json.dumps(probe_mcp, ensure_ascii=False)[:1000])
+		check("Т3: FAIL пробного скрипта — state сервера не ok",
+		      probe_server.get("state") == "down",
+		      json.dumps(probe_server, ensure_ascii=False))
+
+		# Пробный --help не завершается — таймаут даёт причину отказа
+		# (таймаут doctor для теста короткий: подменяем константу).
+		hang_dir = Path(tmp) / "t3-timeout"
+		hang_dir.mkdir(parents=True)
+		hang_python = hang_dir / "python"
+		hang_python.write_text(
+			"#!/bin/sh\nif [ \"$2\" = \"--help\" ]; then sleep 5; fi\nexit 0\n",
+			encoding="utf-8")
+		hang_python.chmod(0o755)
+		hang_script = hang_dir / "1c-testpilot"
+		hang_script.write_text("# testpilot\n", encoding="utf-8")
+		saved_timeout = doctor_module.TESTPILOT_PROBE_TIMEOUT
+		doctor_module.TESTPILOT_PROBE_TIMEOUT = 0.2
+		try:
+			started = time_module.monotonic()
+			timeout_problem = doctor_module._testpilot_script_problem(
+				str(hang_python), hang_script)
+			elapsed = time_module.monotonic() - started
+		finally:
+			doctor_module.TESTPILOT_PROBE_TIMEOUT = saved_timeout
+		check("Т3: пробный --help с таймаутом — FAIL по таймауту",
+		      isinstance(timeout_problem, str)
+		      and "не уложился" in timeout_problem
+		      and "0.2" in timeout_problem
+		      and elapsed < 3,
+		      f"problem={timeout_problem!r}, elapsed={elapsed:.2f}")
 
 		# Битый contour.json — FAIL с именем файла (отказ резолвера).
 		fx_broken_contour = t3_fixture(Path(tmp), "t3-broken-contour")

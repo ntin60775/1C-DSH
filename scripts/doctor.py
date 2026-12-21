@@ -1199,6 +1199,7 @@ def check_testpilot(report: Report, root: Path) -> dict:
 			report.fail("mcp", f"интерпретатор testpilot: {python} ({source}) — "
 			            f"{exec_error}", code="mcp.testpilot-python-run")
 			environment_ready = False
+			server["state"] = "down"
 		elif missing:
 			names = ", ".join(item[0] for item in missing)
 			details = "; ".join(
@@ -1209,6 +1210,7 @@ def check_testpilot(report: Report, root: Path) -> dict:
 				f"{TESTPILOT_INSTALL_HINT}",
 				code="mcp.testpilot-python-imports")
 			environment_ready = False
+			server["state"] = "missing"
 		if environment_ready and script_ready:
 			problem = _testpilot_script_problem(python, script)
 			if problem is not None:
@@ -1218,6 +1220,7 @@ def check_testpilot(report: Report, root: Path) -> dict:
 					f"{python} ({source}): {problem}",
 					code="mcp.testpilot-script")
 				script_ready = False
+				server["state"] = "down"
 
 	hit = find_input(root, "testpilot/profiles.yaml")
 	if hit is None:
