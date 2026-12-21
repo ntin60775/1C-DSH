@@ -21,7 +21,7 @@
 
 - [01 — Ворктри 1С: скрипт инициализации не переносит все локальные входы](01-worktree-ignored-inputs.md) — closed; метки: bug
 - [02 — Unica 0.18: bsl-analyzer не докачивается сам, doctor не сверяет артефакты с манифестом](02-unica-bsl-analyzer-doctor.md) — open; метки: bug
-- [03 — Ворктри 1С: прогон pytest требует venv тестпилота, команда не воспроизводится между агентами](03-worktree-test-python.md) — open; метки: bug
+- [03 — Ворктри 1С: прогон pytest требует venv тестпилота, команда не воспроизводится между агентами](03-worktree-test-python.md) — closed; метки: bug
 - [04 — Поставка расширения: навыки вели на unica.run push, push падает на Form.xml](04-push-vs-ibcmd-extension.md) — open; метки: bug
 - [05 — Ворктри 1С: init_worktree оставляет профиль testpilot для неперенесённой базы](05-worktree-init-secondary-base-profile.md) — open; метки: bug
 - [06 — После мержа тикета основная тестовая ИБ остаётся со старой версией расширения](06-post-merge-main-infobase.md) — open; метки: enhancement
@@ -41,6 +41,6 @@
 
 Открытые ишью в порядке выполнения; порядок — по эффекту на разработку 1С.
 
-- В работе: 14, 03 (юниты `worktree-db-url`, `worktree-test-python`).
+- В работе: 14 (юнит `worktree-db-url`).
 - Далее: 05 → 06 (контурная часть; OntoShip-часть — `ntin60775/ontoship-ntin#23`) → 02 → 04 → 16 → 15.
 - Ждёт Unica: 07, 08, 09 (проекция — `IngvarConsulting/unica#3763`), 10 (`#3764`), 11 (`#3765`).
