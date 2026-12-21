@@ -23,6 +23,8 @@ describe('bashWritesToSource', () => {
     `sed -i -e 's/a/b/' -e 's/c/d/' ${BSL}`,
     `sed -i -f fix.sed ${BSL}`,
     `sed -ie 's/a/b/' ${BSL}`,
+    `sed -ni 's/a/b/' ${BSL}`,
+    `sed --in-place 's/a/b/' ${BSL}`,
     `echo x | sed -i 's/a/b/' ${BSL}`,
     'echo x >> src/cf/CommonModules/Модуль.bsl',
     'echo x > tests/epf/Тест.epf',
@@ -65,6 +67,11 @@ describe('bashWritesToSource', () => {
     "sed -i 's/a/b/ /tmp/w.bsl",
     'sed -i \'s/a/b/\' src/docs/readme.md',
     'cat src/cf/CommonModules/Модуль.bsl',
+    // чтение исходника через sed без -i — не запись (issue 12)
+    `sed -n '1,140p' ${BSL}`,
+    `sed 's/a/b/' ${BSL}`,
+    `f=${BSL}; sed -n '1,140p' "$f"`,
+    "sed -n '1,140p' src/cfe/Расширение/Forms/Форма/Ext/Form/Module.bsl",
     // spec: docs/plans/external-epf-loop.md, «Готово» п. 5 — bash-ветка
     // читает тот же SOURCE_PREFIXES: внешние epf/erf вне гейта.
     'sed -i \'s/a/b/\' src/epf/Обработка/epf.epf',

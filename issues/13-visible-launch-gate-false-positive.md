@@ -1,6 +1,6 @@
 # Гейт visible-launch блокирует pgrep по тексту команды
 
-- Статус: open
+- Статус: closed
 - Метки: bug
 - Источник: сессия
 - Проекция: —
@@ -25,3 +25,13 @@ pgrep -af '1cv8c|1cv8 ' | grep -v pgrep | head
 2. Тест гейта: `pgrep`/`grep`/`ps` с шаблоном `1cv8` не отклоняются как
    запуск; фактический запуск `1cv8` на видимом экране по-прежнему
    отклоняется.
+
+## Сделано
+
+- `segmentsOf` в `src/command.ts` режет команду на сегменты с учётом
+  кавычек и экранирования: `|`, `&`, `;` внутри аргумента не становятся
+  разделителями команд. `pgrep -af '1cv8c|1cv8 ' | grep -v pgrep | head`
+  проходит; запуск `1cv8` по-прежнему блокируется.
+- Тесты: `tests/unit/visible-launch.spec.ts` и
+  `tests/unit/no-designer.spec.ts` (шаблоны в кавычках не блокируются),
+  вектор `vl-pgrep-pattern` в `tests/vectors/visible-launch.json`.

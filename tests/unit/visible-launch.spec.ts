@@ -35,6 +35,9 @@ describe('visible-launch: разбор команды', () => {
     'bash scripts/start_1c_db.sh . --headless',
     'ibcmd infobase --help',
     'strings /opt/1cv8/1cv8 | grep 1cv8',
+    "pgrep -af '1cv8c|1cv8 ' | grep -v pgrep | head",
+    "grep 'start 1cv8' build/log.txt",
+    "echo '1cv8c ENTERPRISE /F /tmp/ib | cat'",
     'v8-runner launch designer /F /tmp/ib',
   ])('allow: %s', (command) => {
     expect(visibleHit(command)).toBeNull()

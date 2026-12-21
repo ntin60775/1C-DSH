@@ -21,11 +21,46 @@ const WRAPPERS = new Set(['nohup', 'nice', 'ionice', 'stdbuf', 'sudo', 'doas', '
 
 /**
  * Сегменты командной строки: `;`, `&&`, `||`, `|`, `&`, перевод строки.
+ *
+ * Разделители внутри кавычек и экранированные — часть аргумента, а не
+ * разделители команд: шаблон `'1cv8c|1cv8 '` в аргументе — один токен.
  * @param command - командная строка.
  * @returns сегменты.
  */
 export function segmentsOf(command: string): string[] {
-  return command.split(/&&|\|\||[;|&\n]/)
+  const segments: string[] = []
+  let current = ''
+  let quote: "'" | '"' | null = null
+  for (let index = 0; index < command.length; index += 1) {
+    const char = command[index] as string
+    if (char === '\\' && quote !== "'") {
+      current += char
+      const next = command[index + 1]
+      if (next !== undefined) {
+        current += next
+        index += 1
+      }
+      continue
+    }
+    if (quote !== null) {
+      if (char === quote) quote = null
+      current += char
+      continue
+    }
+    if (char === "'" || char === '"') {
+      quote = char
+      current += char
+      continue
+    }
+    if (char === ';' || char === '|' || char === '&' || char === '\n') {
+      if (current.trim() !== '') segments.push(current)
+      current = ''
+      continue
+    }
+    current += char
+  }
+  if (current.trim() !== '') segments.push(current)
+  return segments
 }
 
 /**
