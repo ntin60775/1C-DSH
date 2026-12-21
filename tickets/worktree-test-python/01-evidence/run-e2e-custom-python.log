@@ -1,5 +1,5 @@
 $ git rev-parse HEAD
-871643d08b1dee92604247fecbb1d26abf8729ce
+beb385cb3d28794ac389f53df9bd02c9ac247976
 
 $ python3 tests/test_run_e2e.py
   OK  моно: прогон зелёный
@@ -9,11 +9,11 @@ $ python3 tests/test_run_e2e.py
   OK  моно: интерпретатор назван до запуска pytest
   OK  ключ: прогон зелёный и выбран Python из ключа
   OK  ключ: в сводке python/python_source
-  OK  нет модуля pytest: exit 2 с путём, модулем и подсказкой
+  OK  нет модуля pytest: exit 2 с путём, модулем, причиной и подсказкой
   OK  нет модуля pytest: pip install не вызывается
-  OK  нет модуля onec_db: exit 2 с путём, модулем и подсказкой
+  OK  нет модуля onec_db: exit 2 с путём, модулем, причиной и подсказкой
   OK  нет модуля onec_db: pip install не вызывается
-  OK  нет модуля testpilot: exit 2 с путём, модулем и подсказкой
+  OK  нет модуля testpilot: exit 2 с путём, модулем, причиной и подсказкой
   OK  нет модуля testpilot: pip install не вызывается
   OK  моно: вызовов pip install нет
   OK  битый contour.json: exit 2 с именем файла до pytest
@@ -62,11 +62,11 @@ $ (cd "$TMP" && python3 tests/test_run_e2e.py)
  FAIL моно: интерпретатор назван до запуска pytest
  FAIL ключ: прогон зелёный и выбран Python из ключа
  FAIL ключ: в сводке python/python_source
- FAIL нет модуля pytest: exit 2 с путём, модулем и подсказкой
+ FAIL нет модуля pytest: exit 2 с путём, модулем, причиной и подсказкой
  FAIL нет модуля pytest: pip install не вызывается
- FAIL нет модуля onec_db: exit 2 с путём, модулем и подсказкой
+ FAIL нет модуля onec_db: exit 2 с путём, модулем, причиной и подсказкой
   OK  нет модуля onec_db: pip install не вызывается
- FAIL нет модуля testpilot: exit 2 с путём, модулем и подсказкой
+ FAIL нет модуля testpilot: exit 2 с путём, модулем, причиной и подсказкой
   OK  нет модуля testpilot: pip install не вызывается
   OK  моно: вызовов pip install нет
  FAIL битый contour.json: exit 2 с именем файла до pytest
@@ -113,7 +113,7 @@ E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skippe
   поставь: scripts/install_testpilot.sh
 
   - ключ: в сводке python/python_source: {}
-  - нет модуля pytest: exit 2 с путём, модулем и подсказкой: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}]
+  - нет модуля pytest: exit 2 с путём, модулем, причиной и подсказкой: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}]
 FAKE_PYTEST
 E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
 WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
@@ -121,16 +121,16 @@ WARN: пробник раскладки не отдал файл, rc 0 — пр�
 
   - нет модуля pytest: pip install не вызывается: -c import pytest
 -m pip install -q pytest>=8,<10
-- /tmp/tmp0pj3kyd0/missing-pytest/.dsh/1c/testpilot/profiles.yaml main /tmp/tmp0pj3kyd0/missing-pytest
+- /tmp/tmpbcn4y2t7/missing-pytest/.dsh/1c/testpilot/profiles.yaml main /tmp/tmpbcn4y2t7/missing-pytest
 -m pytest tests/e2e --collect-only -q --tc-profile main --tc-artifacts test-results -p dsh_e2e_probe
 -m pytest tests/e2e --tc-profile main --tc-arti
-  - нет модуля onec_db: exit 2 с путём, модулем и подсказкой: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}]
+  - нет модуля onec_db: exit 2 с путём, модулем, причиной и подсказкой: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}]
 FAKE_PYTEST
 E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
 WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
 → сеанс общий: tests/e2e
 
-  - нет модуля testpilot: exit 2 с путём, модулем и подсказкой: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}]
+  - нет модуля testpilot: exit 2 с путём, модулем, причиной и подсказкой: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}]
 FAKE_PYTEST
 E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
 WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
@@ -150,12 +150,12 @@ WARN: пробник раскладки не отдал файл, rc 0 — пр�
   - негодный TESTPILOT_PYTHON при живом venv: exit 2 без подмены: ✗ окружение testpilot не найдено (~/.local/venvs/1c-testpilot)
   поставь: scripts/install_testpilot.sh
 
-  - ворктри: pytest запущен интерпретатором из ключа ворктри: использован '/tmp/tmp0pj3kyd0/wt-home/.local/venvs/1c-testpilot/bin/python', ожидался /tmp/tmp0pj3kyd0/wt-pythons/worktree-python
+  - ворктри: pytest запущен интерпретатором из ключа ворктри: использован '/tmp/tmpbcn4y2t7/wt-home/.local/venvs/1c-testpilot/bin/python', ожидался /tmp/tmpbcn4y2t7/wt-pythons/worktree-python
   - ворктри: путь и источник названы в отчёте: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6003/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6003/mcp?channel=default"}]
 E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
 WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
 → сеанс общий: tests/e2e
 
   - ворктри: в сводке python и python_source: {'collected': 0, 'passed': 0, 'failed': 0, 'errors': 0, 'skipped': 0, 'exit_code': 0, 'junit': False, 'sessions': 1}
-  - ворктри: не системный python3, не стандартный venv, не основное дерево: '/tmp/tmp0pj3kyd0/wt-home/.local/venvs/1c-testpilot/bin/python'
+  - ворктри: не системный python3, не стандартный venv, не основное дерево: '/tmp/tmpbcn4y2t7/wt-home/.local/venvs/1c-testpilot/bin/python'
 $? = 1

@@ -1,5 +1,5 @@
 $ git rev-parse HEAD
-871643d08b1dee92604247fecbb1d26abf8729ce
+beb385cb3d28794ac389f53df9bd02c9ac247976
 
 $ python3 tests/test_run_e2e_sessions.py
   OK  1: ровно два сеанса pytest

@@ -1,5 +1,5 @@
 $ git rev-parse HEAD
-871643d08b1dee92604247fecbb1d26abf8729ce
+beb385cb3d28794ac389f53df9bd02c9ac247976
 
 $ python3 tests/test_testpilot_python.py
   OK  резолвер интерпретатора testpilot есть в contour_paths
@@ -11,6 +11,8 @@ $ python3 tests/test_testpilot_python.py
   OK  стандартный venv раньше pipx; пустой env не мешает
   OK  pipx подхватывается, когда стандартного venv нет
   OK  стандартный venv выбран без ключа и env
+  OK  неисполняемый стандартный venv не даёт ok=1 — выбран pipx
+  OK  неисполняемый единственный стандартный venv — отказ, кандидат venv
   OK  относительный путь ключа считается от корня дерева
   OK  ~ в ключе раскрывается в домашний каталог
   OK  ~/ в TESTPILOT_PYTHON раскрывается
@@ -27,6 +29,7 @@ $ python3 tests/test_testpilot_python.py
   OK  битый contour.json без env — кандидат из стандартного venv
   OK  битый contour.json без остальных источников — кандидат venv и подсказка
   OK  не-UTF8 contour.json — отказ с именем файла
+  OK  нестроковый ключ — отказ с файлом и ключом, кандидат из env
 
 все проверки прошли
 $? = 0
