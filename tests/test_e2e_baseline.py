@@ -167,6 +167,22 @@ class RecordingProxy(ThreadingHTTPServer):
         self.requests = []
 
 
+METADATA_OBJECT = "Справочник.ТестовыйОбъект"
+METADATA_LIST = (
+    '[1]{"ПолноеИмя","Синоним"}:\n'
+    "  Справочник.ТестовыйОбъект,Тестовый объект"
+)
+METADATA_DETAIL = (
+    '"ТипОбъектаМетаданных": Справочник\n'
+    '"Имя": ТестовыйОбъект\n'
+    '"ПолноеИмя": Справочник.ТестовыйОбъект\n'
+    '"Реквизиты"[2]{"Имя","Синоним","Тип","Стандартный"}:\n'
+    '  ИмяПредопределенныхДанных,"","Строка(256, Переменная)",true\n'
+    '  Наименование,"","Строка(25, Переменная)",true\n'
+    '"ТабличныеЧасти"[0]:'
+)
+
+
 class RecordingHandler(BaseHTTPRequestHandler):
     server: RecordingProxy
 
@@ -181,15 +197,30 @@ class RecordingHandler(BaseHTTPRequestHandler):
         self.end_headers()
         self.wfile.write(body)
 
+    def _metadata(self, params: dict) -> dict:
+        filter_name = params.get("filter")
+        if filter_name is not None:
+            if filter_name == METADATA_OBJECT:
+                return {"success": True, "data": METADATA_DETAIL}
+            return {"success": False, "error": f"Объект не найден: {filter_name}"}
+        if params.get("meta_type"):
+            return {"success": True, "has_more": False, "next_offset": 1,
+                    "data": METADATA_LIST}
+        return {"success": True,
+                "data": '[1]{"Тип","Количество"}:\n  Справочник,1'}
+
     def do_GET(self):
         self.server.requests.append(self.path)
-        path = urllib.parse.urlsplit(self.path).path
+        split = urllib.parse.urlsplit(self.path)
+        path = split.path
+        params = {key: values[-1] for key, values in
+                  urllib.parse.parse_qs(split.query).items()}
         if path == "/health":
             return self._respond({"status": "healthy"})
         if path == "/1c/status":
             return self._respond({"version": 1, "channel": "treechan"})
         if path == "/api/get_metadata":
-            return self._respond({"success": True})
+            return self._respond(self._metadata(params))
         return self._respond({"error": "unknown"}, status=404)
 
     def do_POST(self):
@@ -197,22 +228,31 @@ class RecordingHandler(BaseHTTPRequestHandler):
         length = int(self.headers.get("Content-Length", "0"))
         raw = self.rfile.read(length) if length else b""
         path = urllib.parse.urlsplit(self.path).path
+        try:
+            payload = json.loads(raw.decode("utf-8")) if raw else {}
+        except (UnicodeDecodeError, json.JSONDecodeError):
+            payload = {}
         if path in ("/api/get_object_by_link", "/api/get_link_of_object"):
             return self._respond({"error": "bad link"}, status=422)
+        if path == "/api/get_metadata":
+            return self._respond(self._metadata(payload))
         if path == "/api/execute_query":
-            try:
-                payload = json.loads(raw.decode("utf-8"))
-            except (UnicodeDecodeError, json.JSONDecodeError):
-                payload = {}
             query = payload.get("query", "")
             if "ПроверкаAnon" in query:
                 data = "[PER-1]"
-            elif "Контрагенты" in query:
-                data = "[ORG-1]"
             elif "6*7" in query:
                 data = "42"
+            elif "ИмяПредопределенныхДанных" in query:
+                data = "Прод"
+            elif "ТестовыйОбъект" in query:
+                data = "[STR-1]"
+            elif "Контрагенты" in query:
+                return self._respond({"success": False,
+                                      "error": "Таблица не найдена: "
+                                               "Справочник.Контрагенты"})
             else:
-                data = "[ORG-1]"
+                return self._respond({"success": False,
+                                      "error": "неожиданный объект запроса"})
             return self._respond({"success": True, "data": data})
         return self._respond({"error": "unknown"}, status=404)
 
@@ -240,6 +280,11 @@ def main() -> int:
                'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh"' in text)
     _lib.check("шаблон: без DSH_1C_ROOT — явная ошибка",
                "DSH_1C_ROOT не задан" in text, text[:300])
+    hardcoded = re.findall(
+        r"(?:Справочник|Документ|Регистр\w*)\.[A-Za-zА-Яа-яЁё_]", text)
+    _lib.check("шаблон: нет захардкоженного объекта метаданных",
+               not hardcoded and "Контрагенты" not in text,
+               ", ".join(hardcoded[:5]) or "Контрагенты")
     port_literal = re.search(
         r"(?:localhost|(?:\d{1,3}\.){3}\d{1,3}):\d+", text)
     _lib.check("шаблон: хардкода порта нет",

@@ -297,8 +297,13 @@ def main() -> None:
 		body = (Path(p11) / "tests/e2e/test_contour_basics.py") \
 			.read_text(encoding="utf-8")
 		_lib.check("набор: пробы канона на месте",
-		           "ПроверкаAnon" in body and "Справочник.Контрагенты" in body,
+		           "ПроверкаAnon" in body and "get_metadata" in body,
 		           body[:120])
+		hardcoded = re.findall(
+			r"(?:Справочник|Документ|Регистр\w*)\.[A-Za-zА-Яа-яЁё_]", body)
+		_lib.check("набор: нет захардкоженного каталога проекта",
+		           not hardcoded and "Контрагенты" not in body,
+		           ", ".join(hardcoded[:5]) or "Контрагенты")
 		_lib.check("набор: пример соло-фикстуры на месте",
 		           "solo_base" in body and "e2e_solo" in body, body[:200])
 		_lib.check("набор: самодостаточен — импорт conftest отсутствует",

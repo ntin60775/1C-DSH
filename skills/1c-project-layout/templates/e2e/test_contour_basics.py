@@ -17,11 +17,12 @@ UUID недоступен языку запросов, добыча его тя�
 API-набор остаётся сессионным. Пример `tests/e2e/test_gui_solo.py`:
 
     def test_gui_opens_list(testpilot, solo_base):
-        testpilot.execute_command(command="e1cib/list/Справочник.Контрагенты")
+        testpilot.execute_command(command="e1cib/list/<объект>")
         форма = testpilot.find_object(cls="ManagedForm", timeout=30)
         # «открылось» = наблюдаемая реакция, а не код возврата
         assert форма.get_context(result_mode="full"), "форма списка пуста на контекст"
 """
+import csv
 import importlib.util
 import json
 import os
@@ -152,6 +153,102 @@ def query(api_url: str, sql: str) -> str:
     return body.get("data") or ""
 
 
+def _metadata(address: dict, **params) -> dict:
+    """Запрос метаданных через REST-фолбэк прокси с эффективным каналом."""
+    query_string = urllib.parse.urlencode(params)
+    path = "/api/get_metadata" + (f"?{query_string}" if query_string else "")
+    status, body = http_json(_rest(address, path), timeout=60)
+    assert status == 200, f"HTTP {status}: {body}"
+    assert body.get("success"), f"метаданные не прочитаны: {body.get('error')}"
+    return body
+
+
+def _toon_tables(text: str) -> dict:
+    """Табличные секции TOON-ответа прокси: имя секции → строки-словари."""
+    tables = {}
+    header = None
+    name = None
+    for line in text.splitlines():
+        if line.startswith("  "):
+            if header is None or name is None:
+                continue
+            row = next(csv.reader([line.strip()]))
+            if len(row) == len(header):
+                tables.setdefault(name, []).append(dict(zip(header, row)))
+            continue
+        match = re.match(r'^(?:"([^"]+)"|([^"\[]*))\[\d+\]\{(.*)\}:\s*$', line)
+        if match:
+            name = match.group(1) or match.group(2) or "list"
+            header = [field.strip().strip('"')
+                      for field in next(csv.reader([match.group(3)]))]
+        else:
+            header = None
+            name = None
+    return tables
+
+
+def _metadata_rows(data, section: str | None = None) -> list:
+    """Строки таблицы метаданных: TOON-текст прокси или JSON-форма."""
+    if isinstance(data, str):
+        tables = _toon_tables(data)
+        if section is not None:
+            return tables.get(section, [])
+        return tables.get("list", [])
+    if isinstance(data, list):
+        return [row for row in data if isinstance(row, dict)]
+    if isinstance(data, dict):
+        if section is not None:
+            rows = data.get(section)
+            return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
+        return [data]
+    return []
+
+
+def _catalog_names(address: dict) -> list:
+    """Имена справочников базы по метаданным, с постраничным обходом."""
+    names = []
+    offset = 0
+    while True:
+        body = _metadata(address, meta_type="Справочник", limit=1000, offset=offset)
+        names.extend(row["ПолноеИмя"] for row in _metadata_rows(body.get("data"))
+                     if row.get("ПолноеИмя"))
+        if not body.get("has_more"):
+            break
+        next_offset = body.get("next_offset")
+        if not isinstance(next_offset, int) or next_offset <= offset:
+            break
+        offset = next_offset
+    return names
+
+
+def _string_attributes(data) -> list:
+    """Строковые реквизиты объекта: стандартные первыми, порядок метаданных сохранён."""
+    rows = _metadata_rows(data, "Реквизиты")
+    ordered = sorted(rows, key=lambda row: str(row.get("Стандартный", "")).lower() != "true")
+    return [row["Имя"] for row in ordered
+            if row.get("Имя") and str(row.get("Тип", "")).startswith("Строка")]
+
+
+def _discover_metadata_object(address: dict) -> dict:
+    """Найти справочник и строковый реквизит с токенизированными данными."""
+    api = _rest(address, "/api/execute_query")
+    catalogs = _catalog_names(address)
+    if not catalogs:
+        pytest.fail("в базе нет справочников — выбрать объект для проб метаданных нельзя")
+    checked = 0
+    for full_name in catalogs:
+        body = _metadata(address, filter=full_name)
+        for field in _string_attributes(body.get("data")):
+            checked += 1
+            data = query(api, f"ВЫБРАТЬ ПЕРВЫЕ 5 {field} КАК Значение ИЗ {full_name}")
+            if re.search(r"\[[A-Z]+-\d+\]", data):
+                return {"object": full_name, "field": field, "data": data}
+    pytest.fail(
+        "не найден справочник со строковым реквизитом, данные которого дают "
+        f"токен анонимизации (справочников {len(catalogs)}, реквизитов проверено "
+        f"{checked}) — проверь состав базы и профиль анонимизации")
+
+
 def _alive(address: dict) -> bool:
     try:
         status, _ = http_json(_rest(address, "/health"), timeout=5)
@@ -210,6 +307,12 @@ def db_api(db_address: dict) -> str:
     return _rest(db_address, "/api/execute_query")
 
 
+@pytest.fixture(scope="module")
+def metadata_object(db_address: dict) -> dict:
+    """Существующий объект базы для проб метаданных и прогрева словаря."""
+    return _discover_metadata_object(db_address)
+
+
 def test_health(db_address: dict):
     status, body = http_json(_rest(db_address, "/health"), timeout=10)
     assert status == 200, f"HTTP {status}: {body}"
@@ -223,13 +326,15 @@ def test_status_endpoint(db_address: dict):
     assert "channel" in body, body
 
 
-def test_warmup_tokens(db_api: str):
-    data = query(db_api, "ВЫБРАТЬ ПЕРВЫЕ 5 Наименование ИЗ Справочник.Контрагенты")
-    assert data.strip(), "база без Контрагентов — прогрев словаря не проверить"
+def test_warmup_tokens(metadata_object: dict):
+    data = metadata_object["data"]
+    assert data.strip(), "строка объекта пуста — прогрев словаря не проверить"
     # Категория токена зависит от профиля базы (ORG/INN/STR/…); инвариант —
-    # «токен, не сырое»: сырое наименование значит, что словарь не готов.
+    # «токен, не сырое»: сырое значение значит, что словарь не готов.
     assert re.search(r"\[[A-Z]+-\d+\]", data), \
-        f"представления Контрагентов пришли сырыми (анонимизация выключена?): {data[:200]}"
+        (f"значения {metadata_object['field']} справочника "
+         f"{metadata_object['object']} пришли сырыми (анонимизация выключена?): "
+         f"{data[:200]}")
 
 
 def test_person_literal_tokenized(db_api: str):
@@ -243,13 +348,12 @@ def test_number_not_tokenized(db_api: str):
     assert last == "42", f"число исказилось или токенизировалось: {data[:200]}"
 
 
-def test_metadata_structure(db_address: dict):
-    status, body = http_json(
-        _rest(db_address, "/api/get_metadata?filter="
-              f"{urllib.parse.quote('Справочник.Контрагенты')}"),
-        timeout=60)
-    assert status == 200, f"HTTP {status}: {body}"
-    assert body.get("success"), f"метаданные не прочитаны: {body.get('error')}"
+def test_metadata_structure(db_address: dict, metadata_object: dict):
+    name = metadata_object["object"]
+    body = _metadata(db_address, filter=name)
+    data = body.get("data")
+    text = data if isinstance(data, str) else json.dumps(data, ensure_ascii=False)
+    assert name in text, f"в структуре метаданных нет объекта {name}: {text[:200]}"
 
 
 def test_link_validator_rejects_garbage(db_address: dict):
