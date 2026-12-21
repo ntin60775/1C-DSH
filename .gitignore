@@ -10,4 +10,3 @@ coverage/
 .agents/worktrees/
 .agents/packs/
 .agents/upgrade/lock
-.agents/skills/
