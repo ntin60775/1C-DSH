@@ -70,6 +70,7 @@ print("E2E_PYTHON=" + shlex.quote(item["python"] or ""))
 print("E2E_PYTHON_SOURCE=" + shlex.quote(item["source"] or ""))
 print("E2E_PYTHON_REASON=" + shlex.quote(item["reason"] or ""))
 print("E2E_PYTHON_OK=" + ("1" if item["ok"] else "0"))
+print("E2E_MODULES=" + shlex.quote(" ".join(contour_paths.TESTPILOT_MODULES)))
 PY
 )" || { echo "✗ не удалось определить интерпретатор testpilot (contour_paths.py)" >&2; exit 2; }
 eval "$RESOLVED"
@@ -80,7 +81,11 @@ fi
 PY="$E2E_PYTHON"
 echo "→ интерпретатор testpilot: $PY ($E2E_PYTHON_SOURCE)" >&2
 
-for MODULE in pytest onec_db testpilot; do
+E2E_MODULE_LIST=()
+if [ -n "${E2E_MODULES:-}" ]; then
+	read -r -a E2E_MODULE_LIST <<< "$E2E_MODULES"
+fi
+for MODULE in "${E2E_MODULE_LIST[@]}"; do
 	IMPORT_ERR="$("$PY" -c "import $MODULE" 2>&1)" || {
 		echo "✗ интерпретатор testpilot: $PY — нет модуля $MODULE" >&2
 		if [ -n "$IMPORT_ERR" ]; then

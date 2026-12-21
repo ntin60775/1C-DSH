@@ -36,7 +36,8 @@
 #   8. Проверяет результат и при ошибке печатает точный список недостающего
 #   9. Проверяет тестовое окружение testpilot резолвером целевого дерева
 #      (contour.json дерева, TESTPILOT_PYTHON, стандартные venv/pipx) и
-#      импорт pytest, onec_db, testpilot; неготовность — WARN без отказа
+#      импорт модулей testpilot (перечень contour_paths.TESTPILOT_MODULES);
+#      неготовность — WARN без отказа
 #      инициализации. Печатает готовую команду run_e2e.sh с корнем дерева
 #      и абсолютным путём пакета.
 #
@@ -587,15 +588,24 @@ print("TP_PY=" + shlex.quote(item["python"] or ""))
 print("TP_SOURCE=" + shlex.quote(item["source"] or ""))
 print("TP_REASON=" + shlex.quote(item["reason"] or ""))
 print("TP_OK=" + ("1" if item["ok"] else "0"))
+print("TP_MODULES=" + shlex.quote(" ".join(contour_paths.TESTPILOT_MODULES)))
 PY
-)" || TP_ENV="TP_PY='' TP_SOURCE='не задано' TP_REASON='резолвер contour_paths.py не выполнен' TP_OK=0"
+)" || TP_ENV="TP_PY='' TP_SOURCE='не задано' TP_REASON='резолвер contour_paths.py не выполнен' TP_OK=0 TP_MODULES=''"
 eval "$TP_ENV"
+TP_MODULE_LIST=()
+if [[ -n "${TP_MODULES:-}" ]]; then
+	read -r -a TP_MODULE_LIST <<< "$TP_MODULES"
+fi
+TP_MODULES_TEXT=""
+for MODULE in "${TP_MODULE_LIST[@]}"; do
+	TP_MODULES_TEXT="${TP_MODULES_TEXT:+$TP_MODULES_TEXT, }$MODULE"
+done
 TP_READY=0
 TP_MISSING=""
 TP_IMPORT_ERRORS=""
 if [[ "${TP_OK:-0}" == "1" ]]; then
 	TP_READY=1
-	for MODULE in pytest onec_db testpilot; do
+	for MODULE in "${TP_MODULE_LIST[@]}"; do
 		if IMPORT_ERR="$("$TP_PY" -c "import $MODULE" 2>&1)"; then
 			continue
 		fi
@@ -609,14 +619,14 @@ if [[ "${TP_OK:-0}" == "1" ]]; then
 	done
 fi
 if [[ $TP_READY -eq 1 ]]; then
-	echo "✓ интерпретатор testpilot: $TP_PY ($TP_SOURCE); модули pytest, onec_db, testpilot — есть"
+	echo "✓ интерпретатор testpilot: $TP_PY ($TP_SOURCE); модули $TP_MODULES_TEXT — есть"
 elif [[ "${TP_OK:-0}" != "1" ]]; then
 	TP_REASON_TEXT="${TP_REASON:-отказ резолвера}"
 	TP_HINT=""
 	if [[ "$TP_REASON_TEXT" != *"scripts/install_testpilot.sh"* ]]; then
 		TP_HINT="; поставь окружение: scripts/install_testpilot.sh"
 	fi
-	echo "⚠ WARN: интерпретатор testpilot: $TP_PY ($TP_SOURCE) — $TP_REASON_TEXT; модули не проверены (pytest, onec_db, testpilot)$TP_HINT" >&2
+	echo "⚠ WARN: интерпретатор testpilot: $TP_PY ($TP_SOURCE) — $TP_REASON_TEXT; модули не проверены${TP_MODULES_TEXT:+ ($TP_MODULES_TEXT)}$TP_HINT" >&2
 else
 	TP_DETAIL=""
 	if [[ -n "$TP_MISSING" ]]; then

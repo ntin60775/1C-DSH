@@ -19,6 +19,9 @@ invariant: docs/plans/worktree-test-python.md#Модель выбора — ра
 """
 import json
 import os
+import re
+import shutil
+import subprocess
 import sys
 import tempfile
 from pathlib import Path
@@ -27,11 +30,122 @@ REPO = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(REPO / "scripts"))
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import contour_paths as cp  # noqa: E402
-from _lib import check, summary  # noqa: E402
+from _lib import check, script_env, summary  # noqa: E402
 
 KEY = "1c.testpilot.python"
 ENV = "TESTPILOT_PYTHON"
 MISSING = object()
+SHARED_MODULES = ("pytest", "onec_db", "testpilot")
+PROBE_MODULE = "probe_shared_module"
+
+
+def fake_importer(path: Path, fail_modules=()) -> Path:
+	"""Интерпретатор, отвергающий импорт перечисленных модулей."""
+	path.parent.mkdir(parents=True, exist_ok=True)
+	lines = ["#!/bin/sh", 'if [ "$1" = "-c" ]; then', '  case "$2" in']
+	for module in fail_modules:
+		lines.append(
+			f'    "import {module}") echo "No module named {module}" >&2; exit 1;;')
+	lines += ["  esac", "fi", "exit 0"]
+	path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+	path.chmod(0o755)
+	return path
+
+
+def copy_scripts(base: Path, modules) -> Path:
+	"""Копия scripts/ с другим общим перечнем модулей testpilot."""
+	scripts = base / "scripts"
+	shutil.copytree(REPO / "scripts", scripts,
+	                ignore=shutil.ignore_patterns("__pycache__"))
+	path = scripts / "contour_paths.py"
+	text = path.read_text(encoding="utf-8")
+	text, count = re.subn(r"(?m)^TESTPILOT_MODULES = \(.*\)$",
+	                      f"TESTPILOT_MODULES = {tuple(modules)!r}", text, count=1)
+	if count != 1:
+		raise RuntimeError("в contour_paths.py нет TESTPILOT_MODULES")
+	path.write_text(text, encoding="utf-8")
+	return scripts
+
+
+def check_shared_module_list() -> None:
+	"""Перечень модулей testpilot берётся из одного источника (ишью 17)."""
+	print("\n── перечень модулей testpilot: один источник ──")
+	modules = getattr(cp, "TESTPILOT_MODULES", None)
+	check("contour_paths объявляет TESTPILOT_MODULES",
+	      isinstance(modules, tuple) and modules == SHARED_MODULES, str(modules))
+
+	import doctor as doctor_module
+	check("doctor берёт TESTPILOT_MODULES из contour_paths",
+	      getattr(doctor_module, "TESTPILOT_MODULES", None) is modules,
+	      str(getattr(doctor_module, "TESTPILOT_MODULES", None)))
+
+	# Изменение общего перечня меняет проверяемый doctor набор.
+	original = doctor_module.TESTPILOT_MODULES
+	with tempfile.TemporaryDirectory(prefix="testpilot-modules-") as tmp:
+		base = Path(tmp)
+		probe_python = fake_importer(base / "probe-python",
+		                             fail_modules=(PROBE_MODULE,))
+		try:
+			doctor_module.TESTPILOT_MODULES = tuple(original) + (PROBE_MODULE,)
+			missing, error = doctor_module._testpilot_missing_modules(
+				str(probe_python))
+		finally:
+			doctor_module.TESTPILOT_MODULES = original
+		names = [item[0] for item in (missing or [])]
+		check("doctor: изменение TESTPILOT_MODULES меняет проверяемый набор",
+		      error is None and names == [PROBE_MODULE],
+		      f"{missing!r}; {error!r}")
+
+		for name in ("init_worktree.sh", "run_e2e.sh"):
+			text = (REPO / "scripts" / name).read_text(encoding="utf-8")
+			check(f"{name}: перечень берётся из contour_paths.TESTPILOT_MODULES",
+			      "contour_paths.TESTPILOT_MODULES" in text
+			      and re.search(r"for\s+MODULE\s+in\s+pytest", text) is None
+			      and re.search(r"pytest,\s*onec_db,\s*testpilot", text) is None,
+			      "в скрипте остался литерал перечня")
+			check(f"{name}: цикл идёт по массиву из общего перечня",
+			      re.search(r'for MODULE in "\$\{[A-Z0-9_]+\[@\]\}"', text)
+			      is not None,
+			      "цикл не по массиву")
+
+		# Живая проверка: подменённый общий перечень добавляет модуль в
+		# проверяемый набор run_e2e и init_worktree.
+		scripts = copy_scripts(base, SHARED_MODULES + (PROBE_MODULE,))
+		probe_python = fake_importer(base / "probe-python",
+		                             fail_modules=(PROBE_MODULE,))
+
+		project = base / "project"
+		project.mkdir(parents=True)
+		(project / "v8project.yaml").write_text("workPath: build\n",
+		                                        encoding="utf-8")
+		(project / ".dsh" / "1c").mkdir(parents=True)
+		(project / ".dsh" / "1c" / "contour.json").write_text(
+			json.dumps({"1c": {"testpilot": {"python": str(probe_python)}}}),
+			encoding="utf-8")
+		result = subprocess.run(
+			["bash", str(scripts / "run_e2e.sh")], cwd=str(project),
+			capture_output=True, text=True,
+			env=script_env(TESTPILOT_PYTHON=""))
+		out = result.stdout + result.stderr
+		check("run_e2e: изменение TESTPILOT_MODULES меняет проверяемый набор",
+		      result.returncode == 2 and f"нет модуля {PROBE_MODULE}" in out,
+		      out[-800:])
+
+		import test_init_worktree as tiw
+		main = tiw.make_main(base / "init")
+		tiw.seed_main(main, f"File={main}/build/ib")
+		worktree = tiw.add_worktree(main, base / "init" / "wt")
+		tiw.set_python_key(worktree, str(probe_python))
+		result = subprocess.run(
+			["bash", str(scripts / "init_worktree.sh"), str(worktree)],
+			capture_output=True, text=True, cwd=str(worktree.parent),
+			env=script_env(TESTPILOT_PYTHON="",
+			               HOME=str(base / "init" / ".home")))
+		out = result.stdout + result.stderr
+		check("init_worktree: изменение TESTPILOT_MODULES меняет проверяемый набор",
+		      result.returncode == 0
+		      and f"нет модулей: {PROBE_MODULE}" in out,
+		      out[-800:])
 
 
 def fake_python(path: Path) -> Path:
@@ -333,6 +447,7 @@ def main() -> int:
 		      and got["python"] == str(env_py)
 		      and got["source"] == ENV, str(got))
 
+	check_shared_module_list()
 	return summary()
 
 

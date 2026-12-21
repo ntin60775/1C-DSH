@@ -196,6 +196,9 @@ TESTPILOT_PYTHON_KEY = "1c.testpilot.python"
 TESTPILOT_PYTHON_ENV = "TESTPILOT_PYTHON"
 TESTPILOT_PYTHON_UNSET = "не задано"
 TESTPILOT_INSTALL_HINT = "scripts/install_testpilot.sh"
+# Модули testpilot, импорт которых проверяют doctor, init_worktree.sh и
+# run_e2e.sh: перечень один, проверки берут его отсюда.
+TESTPILOT_MODULES = ("pytest", "onec_db", "testpilot")
 TESTPILOT_SOURCES = (
 	("venv", ".local/venvs/1c-testpilot/bin/python"),
 	("pipx", ".local/pipx/venvs/1c-testpilot/bin/python"),

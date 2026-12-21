@@ -66,6 +66,7 @@ from contour_paths import (  # noqa: E402
 	resolve_testpilot_python,
 	state_root,
 	TESTPILOT_INSTALL_HINT,
+	TESTPILOT_MODULES,
 	update_registry,
 )
 import mcp_channel  # noqa: E402
@@ -1082,7 +1083,6 @@ def check_visible_display(report: Report, root: Path) -> None:
 		live=[f":{n}" for n in live])
 
 
-TESTPILOT_MODULES = ("pytest", "onec_db", "testpilot")
 TESTPILOT_PROBE_TIMEOUT = 30
 
 
@@ -1157,7 +1157,7 @@ def check_testpilot(report: Report, root: Path) -> dict:
 
 	Интерпретатор выбирается тем же резолвером, что у доставки и
 	`run_e2e.sh`; отказ резолвера — FAIL с путём, источником и причиной.
-	Импорты `pytest`, `onec_db`, `testpilot` и пробный `--help` скрипта
+	Импорты модулей testpilot (`TESTPILOT_MODULES`) и пробный `--help` скрипта
 	запускаются выбранным Python; готовность — OK с путём, источником и
 	готовой командой прогона.
 	"""
@@ -1232,8 +1232,8 @@ def check_testpilot(report: Report, root: Path) -> dict:
 		run_e2e = (Path(__file__).resolve().parent / "run_e2e.sh").resolve()
 		command = (f'cd "{root}" && bash "{run_e2e}" [профиль] [TESTS…]')
 		report.ok("mcp", f"1c-testpilot: {script}, профили {hit[1]}; "
-		          f"интерпретатор {python} ({source}); импорт pytest, onec_db, "
-		          f"testpilot — ok; запуск: {command}")
+		          f"интерпретатор {python} ({source}); импорт "
+		          f"{', '.join(TESTPILOT_MODULES)} — ok; запуск: {command}")
 	if hit is not None:
 		_check_profile_bases(report, hit[0])
 	return server
