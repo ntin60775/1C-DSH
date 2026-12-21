@@ -57,17 +57,41 @@ PROFILE="${ARGS[0]:-${E2E_PROFILE:-main}}"
 TESTS=("${ARGS[@]:1}")
 [ ${#TESTS[@]} -gt 0 ] || TESTS=(tests/e2e)
 
-# ── окружение testpilot ──
-PY="${TESTPILOT_PYTHON:-}"
-[ -n "$PY" ] || PY="$HOME/.local/venvs/1c-testpilot/bin/python"
-[ -x "$PY" ] || PY="$HOME/.local/pipx/venvs/1c-testpilot/bin/python"
-if [ ! -x "$PY" ]; then
-	echo "✗ окружение testpilot не найдено (~/.local/venvs/1c-testpilot)" >&2
-	echo "  поставь: scripts/install_testpilot.sh" >&2
+# ── окружение testpilot: один резолвер интерпретатора (спека
+# worktree-test-python, Г1/Г3). Путь и источник печатаются до прогона и
+# уходят в сводку полями python/python_source. Явно заданный негодный путь
+# и битый contour.json — exit 2 без подмены; пакеты прогон не ставит.
+RESOLVED="$(python3 - "$SELF_DIR" "$ROOT" <<'PY'
+import shlex, sys
+sys.path.insert(0, sys.argv[1])
+import contour_paths
+item = contour_paths.resolve_testpilot_python(sys.argv[2])
+print("E2E_PYTHON=" + shlex.quote(item["python"] or ""))
+print("E2E_PYTHON_SOURCE=" + shlex.quote(item["source"] or ""))
+print("E2E_PYTHON_REASON=" + shlex.quote(item["reason"] or ""))
+print("E2E_PYTHON_OK=" + ("1" if item["ok"] else "0"))
+PY
+)" || { echo "✗ не удалось определить интерпретатор testpilot (contour_paths.py)" >&2; exit 2; }
+eval "$RESOLVED"
+if [ "${E2E_PYTHON_OK:-0}" != "1" ]; then
+	echo "✗ интерпретатор testpilot: ${E2E_PYTHON:-?} (${E2E_PYTHON_SOURCE:-?}) — ${E2E_PYTHON_REASON:-отказ}" >&2
 	exit 2
 fi
+PY="$E2E_PYTHON"
+echo "→ интерпретатор testpilot: $PY ($E2E_PYTHON_SOURCE)" >&2
 
-"$PY" -c 'import pytest' 2>/dev/null || "$PY" -m pip install -q 'pytest>=8,<10'
+if [ ! -x "$PY" ]; then
+	echo "✗ интерпретатор testpilot: $PY ($E2E_PYTHON_SOURCE) не исполняется" >&2
+	echo "  поставь окружение: scripts/install_testpilot.sh" >&2
+	exit 2
+fi
+for MODULE in pytest onec_db testpilot; do
+	if ! "$PY" -c "import $MODULE" >/dev/null 2>&1; then
+		echo "✗ интерпретатор testpilot: $PY — нет модуля $MODULE" >&2
+		echo "  поставь окружение: scripts/install_testpilot.sh" >&2
+		exit 2
+	fi
+done
 
 PROFILES="$ROOT/.dsh/1c/testpilot/profiles.yaml"
 [ -f "$PROFILES" ] || { echo "✗ нет $PROFILES — прогони bootstrap контура" >&2; exit 2; }
@@ -385,12 +409,15 @@ else
 	run_pytest single "${SELECTION[@]}"
 fi
 
+E2E_PYTHON="$PY" E2E_PYTHON_SOURCE="$E2E_PYTHON_SOURCE" \
 "$PY" - "${JUNIT_FILES[@]}" "$RC" <<'PY'
-import json, pathlib, sys
+import json, os, pathlib, sys
 import xml.etree.ElementTree as ET
 paths, rc = sys.argv[1:-1], sys.argv[-1]
 summary = {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0,
-           "exit_code": int(rc), "junit": False, "sessions": len(paths)}
+           "exit_code": int(rc), "junit": False, "sessions": len(paths),
+           "python": os.environ.get("E2E_PYTHON", ""),
+           "python_source": os.environ.get("E2E_PYTHON_SOURCE", "")}
 parsed = 0
 for raw in paths:
     junit = pathlib.Path(raw)
