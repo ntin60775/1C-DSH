@@ -124,18 +124,21 @@ def update_registry(mutate, state_dir=None):
 	finally:
 		os.close(lock_fd)
 
-def find_input(root, relative: str):
+def find_input(root, relative: str, *, existing: bool = False):
 	"""Первый существующий вход по приоритету раскладок.
 
 	@param root: корень дерева 1С.
 	@param relative: путь внутри каталога раскладки.
+	@param existing: считать входом любой существующий путь, а не только
+	                 файл (каталог, битая ссылка — нечитаемый вход, он не
+	                 уступает следующей раскладке).
 	@returns `(path, label)` либо `None`; label — «<каталог>/<путь>» для
 	         сообщений, чтобы было видно, какая раскладка ответила.
 	"""
 	root_path = Path(root)
 	for name in LAYOUT_DIRS:
 		path = root_path / name / relative
-		if path.is_file():
+		if path.is_file() or (existing and os.path.lexists(str(path))):
 			return path, f"{name}/{relative}"
 	return None
 
@@ -214,8 +217,8 @@ def _testpilot_path(value, root, home):
 	return os.path.normpath(str(path))
 
 
-def _testpilot_explicit_problem(path):
-	"""Причина отказа явно заданного пути либо None. Путь не подменяется."""
+def _testpilot_path_problem(path):
+	"""Причина негодности пути (не существует/не исполняется) либо None."""
 	try:
 		target = Path(path)
 		if not target.is_file():
@@ -233,20 +236,15 @@ def _testpilot_contour(root):
 	Существующий нечитаемый вход `.dsh/1c` не уступает `.dsh`: путь
 	возвращается, а ошибку чтения назовёт разбор.
 	"""
-	root_path = Path(root)
-	for name in LAYOUT_DIRS:
-		path = root_path / name / "contour.json"
-		if path.is_file() or os.path.lexists(str(path)):
-			return path, f"{name}/contour.json"
-	return None
+	return find_input(root, "contour.json", existing=True)
 
 
 def _testpilot_contour_key(root):
 	"""Значение ключа 1c.testpilot.python: (value, label, error).
 
 	Пустое значение — «не задано» (пустая строка). Битый или нечитаемый
-	contour.json возвращает ошибку с именем файла и не читает следующую
-	раскладку.
+	contour.json и нестроковое значение ключа возвращают ошибку с именем
+	файла/ключа и не читают следующую раскладку.
 	"""
 	hit = _testpilot_contour(root)
 	if hit is None:
@@ -259,7 +257,11 @@ def _testpilot_contour_key(root):
 		prefix = path.name + ": "
 		detail = error[len(prefix):] if error.startswith(prefix) else error
 		return "", label, f"{label}: {detail}"
-	value = _object(_object(data, "1c"), "testpilot").get("python")
+	section = _object(_object(data, "1c"), "testpilot")
+	if "python" in section and not isinstance(section["python"], str):
+		return "", label, (f"{label}: {TESTPILOT_PYTHON_KEY}: "
+		                   f"значение не строка")
+	value = section.get("python")
 	return (value.strip() if isinstance(value, str) else ""), label, None
 
 
@@ -293,7 +295,7 @@ def resolve_testpilot_python(root, env=None, home=None):
 	if contour_error is None and key_value:
 		source = f"{label}: {TESTPILOT_PYTHON_KEY}"
 		candidate = _testpilot_path(key_value, root, home_path)
-		problem = _testpilot_explicit_problem(candidate)
+		problem = _testpilot_path_problem(candidate)
 		if problem is None:
 			return {"python": candidate, "source": source, "ok": True,
 			        "reason": None}
@@ -304,7 +306,7 @@ def resolve_testpilot_python(root, env=None, home=None):
 	env_value = env_raw.strip() if isinstance(env_raw, str) else ""
 	if env_value:
 		candidate = _testpilot_path(env_value, root, home_path)
-		problem = _testpilot_explicit_problem(candidate)
+		problem = _testpilot_path_problem(candidate)
 		reason = contour_error
 		if problem is not None:
 			env_reason = f"{TESTPILOT_PYTHON_ENV}: {problem}: {candidate}"
@@ -316,11 +318,7 @@ def resolve_testpilot_python(root, env=None, home=None):
 		        "ok": True, "reason": None}
 
 	for source, candidate in standards:
-		try:
-			exists = Path(candidate).is_file()
-		except (OSError, ValueError):
-			exists = False
-		if not exists:
+		if _testpilot_path_problem(candidate) is not None:
 			continue
 		if contour_error:
 			return {"python": candidate, "source": source, "ok": False,

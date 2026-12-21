@@ -1,16 +1,18 @@
 #!/usr/bin/env python3
 """Резолвер интерпретатора testpilot (Г1 спеки worktree-test-python).
 
-target: ключ 1c.testpilot.python в contour.json (JSON-форма
-"1c": {"testpilot": {"python": "..."}}), TESTPILOT_PYTHON, стандартные
-venv/pipx. Выбор и проверка разделены: явно заданный несуществующий или
-неисполняемый путь даёт отказ с источником и путём и не подменяется;
-битый/нечитаемый contour.json — отказ с именем файла, кандидат — по
-оставшимся источникам; исчерпание — подсказка
+spec: docs/plans/worktree-test-python.md#Г1 — ключ 1c.testpilot.python в
+contour.json (JSON-форма "1c": {"testpilot": {"python": "..."}}),
+TESTPILOT_PYTHON, стандартные venv/pipx. Выбор и проверка разделены: явно
+заданный несуществующий или неисполняемый путь даёт отказ с источником и
+путём и не подменяется; битый/нечитаемый contour.json — отказ с именем
+файла, кандидат — по оставшимся источникам; исчерпание — подсказка
 scripts/install_testpilot.sh и кандидат стандартного venv.
-invariant: раскладка .dsh/1c важнее .dsh, существующий нечитаемый вход
-не уступает следующей раскладке; поиска по PATH нет; пустое значение
-ключа или переменной — «не задано».
+invariant: docs/plans/worktree-test-python.md#Модель выбора — раскладка
+.dsh/1c важнее .dsh, существующий нечитаемый вход не уступает следующей
+раскладке; поиска по PATH нет; пустое значение ключа или переменной —
+«не задано»; неисполняемый стандартный путь не даёт ok=1 и ведёт к
+следующему источнику.
 
 Ожидания — из спеки docs/plans/worktree-test-python.md, Г1 и «Модель
 выбора», не из кода резолвера. Запуск: python3 tests/test_testpilot_python.py
@@ -148,6 +150,30 @@ def main() -> int:
 		check("стандартный venv выбран без ключа и env",
 		      got["ok"] and got["python"] == venv_of(home_venv)
 		      and got["source"] == "venv", str(got))
+
+		home_noexec = make_home(base, "noexec-venv", pipx=True)
+		noexec_venv = home_noexec / ".local" / "venvs" / "1c-testpilot" / "bin" / "python"
+		noexec_venv.parent.mkdir(parents=True)
+		noexec_venv.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+		noexec_venv.chmod(0o644)
+		root = make_tree(base, "std-noexec-venv")
+		got = run(root, home=home_noexec)
+		check("неисполняемый стандартный venv не даёт ok=1 — выбран pipx",
+		      got["ok"] and got["python"] == pipx_of(home_noexec)
+		      and got["source"] == "pipx", str(got))
+
+		home_noexec_only = make_home(base, "noexec-only")
+		noexec_only = home_noexec_only / ".local" / "venvs" / "1c-testpilot" / "bin" / "python"
+		noexec_only.parent.mkdir(parents=True)
+		noexec_only.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+		noexec_only.chmod(0o644)
+		root = make_tree(base, "std-noexec-only")
+		got = run(root, home=home_noexec_only)
+		check("неисполняемый единственный стандартный venv — отказ, кандидат venv",
+		      not got["ok"] and got["python"] == venv_of(home_noexec_only)
+		      and got["source"] == "не задано"
+		      and "scripts/install_testpilot.sh" in (got["reason"] or ""),
+		      str(got))
 
 		# ── относительный путь от корня дерева и ~ ──
 		root = make_tree(base, "relative", key="tools/rel-python")
@@ -297,6 +323,15 @@ def main() -> int:
 		check("не-UTF8 contour.json — отказ с именем файла",
 		      not got["ok"]
 		      and ".dsh/1c/contour.json" in (got["reason"] or ""), str(got))
+
+		root = make_tree(base, "non-string-key", key=123)
+		got = run(root, env={ENV: str(env_py)}, home=home_live)
+		check("нестроковый ключ — отказ с файлом и ключом, кандидат из env",
+		      not got["ok"]
+		      and ".dsh/1c/contour.json" in (got["reason"] or "")
+		      and "1c.testpilot.python" in (got["reason"] or "")
+		      and got["python"] == str(env_py)
+		      and got["source"] == ENV, str(got))
 
 	return summary()
 
