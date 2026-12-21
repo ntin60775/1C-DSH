@@ -544,11 +544,6 @@ def actual_db_url(contour, local, root, state_dir=None):
 	return {"kind": "own", "url": fact, "desired": desired}
 
 
-def db_fact_url(fact):
-	"""url для монтажа по исходу: own — фактический, остальные — желаемый."""
-	return fact["url"] if fact.get("kind") == "own" else fact["desired"]
-
-
 def _db_input(root, relative):
 	"""JSON-вход дерева: `(data, error)`; отсутствующий файл — `({}, None)`."""
 	hit = find_input(root, relative)
@@ -703,6 +698,34 @@ def _resolve_db_share(tree_root, own_desired, channel, share_root,
 		f"дерева {fact['owner']}{local_note}", fact["owner"], state_dir)
 
 
+def resolve_db_share(root, state_dir=None):
+	"""Типизированный исход объявленного `db-share` дерева.
+
+	`absent` — файла нет; `share` — годный владелец (url, канал, owner);
+	`skip` с cause `share-broken` — битый или нерезолвящийся шаринг.
+	Годность владельца считает то же правило `_resolve_db_share`, что и
+	`resolve_db`: второго разбора у диагностики нет.
+	"""
+	tree_root = _absolute(root)
+	contour, _ = _db_input(root, "contour.json")
+	if contour is None:
+		desired = None
+		channel = "default"
+	else:
+		desired = _string(_object(contour, "1c_db"), "url", DEFAULT_DB_URL)
+		channel = _db_channel(contour)
+	share = db_share_of(root)
+	if share["kind"] == "absent":
+		return {"kind": "absent"}
+	if share["kind"] == "broken":
+		return _db_skip(
+			"share-broken", desired or "", desired, channel,
+			f"db-share: {share['reason']}",
+			share.get("root") or share.get("line"), state_dir)
+	return _resolve_db_share(
+		tree_root, desired, channel, share["root"], state_dir)
+
+
 def resolve_db(root, state_dir=None, explicit=None):
 	"""Правило адреса 1c-db по дереву и его входам (зеркало `resolveDb`).
 
@@ -742,20 +765,15 @@ def resolve_db(root, state_dir=None, explicit=None):
 	local, local_error = _db_input(root, "contour.local.json")
 	fact = actual_db_url(contour_data, local, root, state_dir) \
 		if contour is not None else None
-	share = db_share_of(root)
 
 	if fact is not None and fact["kind"] == "own":
 		decision = _db_resolved("own", fact["url"], desired, channel)
 	else:
 		decision = None
-	if decision is None and share["kind"] == "broken":
-		decision = _db_skip(
-			"share-broken", desired or "", desired, channel,
-			f"db-share: {share['reason']}",
-			share.get("root") or share.get("line"), state_dir)
-	if decision is None and share["kind"] == "owner":
-		decision = _resolve_db_share(
-			tree_root, desired, channel, share["root"], state_dir)
+	if decision is None:
+		share_decision = resolve_db_share(root, state_dir)
+		if share_decision["kind"] != "absent":
+			decision = share_decision
 	if decision is None and fact is not None \
 			and fact["kind"] == "port-foreign":
 		layer = _object(local, "1c_db") if local is not None else {}

@@ -65,6 +65,7 @@ from contour_paths import (  # noqa: E402
 	parse_profiles,
 	read_text,
 	resolve_db,
+	resolve_db_share,
 	state_root,
 	update_registry,
 )
@@ -651,26 +652,56 @@ def check_contour_local(report: Report, root: Path, project: dict) -> None:
 			          "совпал с деревом)", code="contour.local-ok")
 		else:
 			if actual["kind"] == "port-foreign":
-				detail = (f"порт занят живым стендом дерева "
-				          f"{actual.get('owner')}")
+				local_detail = (f"порт занят живым стендом дерева "
+				                f"{actual.get('owner')}")
 			elif actual["kind"] == "own":
-				detail = "контур не читается — желаемый адрес не определить"
+				local_detail = "контур не читается — желаемый адрес не определить"
 			else:
-				detail = "url не записан или desired_url не совпал с желаемым"
+				local_detail = "url не записан или desired_url не совпал с желаемым"
+			reason = decision.get("reason") or "адрес не разрешён"
+			if decision.get("kind") == "skip":
+				detail = reason if decision.get("cause") == "input-unreadable" \
+					else f"{reason}; локальный факт: {local_detail}"
+			else:
+				detail = local_detail
 			if is_worktree(root):
+				if decision.get("kind") == "skip":
+					next_step = (
+						f"адрес 1c-db не разрешён — следующий шаг: подними "
+						f"стенд своего дерева: bash "
+						f'"$DSH_1C_ROOT/scripts/start_1c_db.sh" '
+						f"{shlex.quote(tree)}")
+				else:
+					next_step = (
+						f"адрес 1c-db разрешён другим источником — следующий "
+						f"шаг: подними стенд в этом дереве: bash "
+						f'"$DSH_1C_ROOT/scripts/start_1c_db.sh" '
+						f"{shlex.quote(tree)}")
 				report.fail(
 					"mcp",
 					f"local с root дерева недействителен ({path}): "
-					f"{detail}; подними стенд в этом дереве: bash "
-					f'"$DSH_1C_ROOT/scripts/start_1c_db.sh" {tree}',
+					f"{detail}; {next_step}",
 					code="contour.local-stale")
 			else:
-				report.warn(
-					"mcp",
-					f"local с root дерева недействителен ({path}): "
-					f"{detail} — до перезапуска стенда доставка идёт "
-					f"желаемым url; перезапусти стенд — стартер перепишет "
-					f"факт", code="contour.local-stale")
+				if decision.get("kind") == "skip":
+					text = (
+						f"local с root дерева недействителен ({path}): "
+						f"{detail}; адрес 1c-db не разрешён — следующий шаг: "
+						f"устрани причину отказа и перезапусти стенд — "
+						f"стартер перепишет факт")
+				elif decision.get("kind") == "desired":
+					text = (
+						f"local с root дерева недействителен ({path}): "
+						f"{detail} — до перезапуска стенда доставка идёт "
+						f"желаемым адресом; перезапусти стенд — стартер "
+						f"перепишет факт")
+				else:
+					text = (
+						f"local с root дерева недействителен ({path}): "
+						f"{detail} — до перезапуска стенда доставка идёт "
+						f"адресом {decision.get('url')}; перезапусти стенд — "
+						f"стартер перепишет факт")
+				report.warn("mcp", text, code="contour.local-stale")
 
 
 def check_db_share(report: Report, root: Path, project: dict) -> None:
@@ -733,35 +764,29 @@ def check_db_share(report: Report, root: Path, project: dict) -> None:
 			f"{'; '.join(owner_project['problems'])}",
 			code="contour.db-share-broken")
 		return
+	# Годность владельца — типизированный исход общего правила, а не
+	# собственный разбор факта владельца.
+	share_decision = resolve_db_share(root)
+	if share_decision.get("kind") != "share":
+		reason = share_decision.get("reason") or "db-share не резолвится"
+		if "владелец-ворктри" in reason:
+			reason += (
+				f"; подними стенд владельца: bash "
+				f'"$DSH_1C_ROOT/scripts/start_1c_db.sh" {shlex.quote(owner)}')
+			code = "contour.db-share-owner"
+		elif share_decision.get("kind") == "absent":
+			reason, code = "db-share не объявлен", "contour.db-share-broken"
+		else:
+			code = "contour.db-share-owner"
+		report.fail("mcp", reason, code=code)
+		return
 	fact = actual_db_url(owner_project["contour"], owner_project["local"],
 	                     owner_path)
-	if fact["kind"] == "foreign":
-		report.fail(
-			"mcp",
-			f"db-share: local владельца {owner} принадлежит дереву "
-			f"{fact['owner']} — факт/желание не резолвится",
-			code="contour.db-share-owner")
-		return
-	if fact["kind"] == "port-foreign":
-		report.fail(
-			"mcp",
-			f"db-share: порт владельца {owner} занят живым стендом дерева "
-			f"{fact['owner']} — факт/желание не резолвится",
-			code="contour.db-share-owner")
-		return
-	if fact["kind"] == "no-fact" and is_worktree(owner_path):
-		report.fail(
-			"mcp",
-			f"db-share: владелец-ворктри {owner} без действительного факта "
-			f"— адрес владельца не разрешён; подними стенд владельца: "
-			f'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" {owner}',
-			code="contour.db-share-owner")
-		return
 	tracked, ignored = _git_share_state(root, SHARE_RELATIVE)
 	project["shareInfo"].update({"tracked": tracked, "ignored": ignored})
 	how = "факт" if fact["kind"] == "own" else "желание"
 	message = (f"db-share: владелец {owner} — проект 1С, {how} резолвится "
-	           f"({fact['desired'] if fact['kind'] != 'own' else fact['url']})")
+	           f"({share_decision.get('url')})")
 	path = info.get("path")
 	if tracked:
 		report.fail(

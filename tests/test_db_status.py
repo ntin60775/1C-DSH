@@ -682,6 +682,30 @@ try:
         f"rc={rm_chan.returncode}, err={rm_chan.stderr[:700]!r}, "
         f"log={log_text(chan_exp_log)!r}")
 
+    # P3 панели: явный адрес без query при непустом канале дерева —
+    # запрос уходит в эффективный канал дерева
+    tree_chan_port = free_port()
+    tree_chan_root = project("main-tree-channel", tree_chan_port)
+    (tree_chan_root / ".dsh" / "1c" / "contour.json").write_text(
+        f'{{"1c_db": {{"url": "http://127.0.0.1:{tree_chan_port}/mcp", '
+        f'"channel": "treechan"}}}}', encoding="utf-8")
+    tree_chan_log = tmp / "main-tree-channel.log"
+    status_stub(PROXY_STUB, tree_chan_port, "client", tree_chan_log)
+    rtc = run(
+        tree_chan_root, "--status",
+        extra_env={"ONEC_DB_URL":
+                   f"http://127.0.0.1:{tree_chan_port}/mcp"})
+    out_tc = rtc.stdout + rtc.stderr
+    _lib.check(
+        "Г4: явный адрес без query при канале дерева treechan — проба идёт "
+        "в эффективный канал запроса, не в default",
+        rtc.returncode == 0
+        and "/1c/status?channel=treechan" in log_text(tree_chan_log)
+        and "/1c/status?channel=default" not in log_text(tree_chan_log)
+        and "(канал treechan)" in out_tc,
+        f"rc={rtc.returncode}, log={log_text(tree_chan_log)!r}, "
+        f"out={out_tc[:700]!r}")
+
     # нечитаемый вход ворктри — отказ без права на явный чужой адрес
     unread_port = free_port()
     unread_root = project("wt-unreadable-contour", unread_port)
@@ -759,6 +783,51 @@ try:
         and f"url: http://127.0.0.1:{share_owner_port}/mcp "
             "(канал ownerch)" in out_share,
         f"rc={rs_share.returncode}, out={out_share[:800]!r}")
+
+    # P3 панели: битый и нерезолвящийся db-share — отказ без проб
+    broken_share_port = free_port()
+    broken_share_root = project("wt-broken-share", broken_share_port)
+    make_worktree(broken_share_root)
+    (broken_share_root / ".dsh" / "1c" / "db-share").write_text(
+        "../owner\n", encoding="utf-8")
+    broken_share_log = tmp / "wt-broken-share.log"
+    status_stub(PROXY_STUB, broken_share_port, "client", broken_share_log)
+    rbs = run(broken_share_root, "--status")
+    _lib.check(
+        "Г4: битый db-share в ворктри — exit 2 с причиной, корнем и "
+        "командой; прокси не пробуется",
+        rbs.returncode == 2 and "db-share" in rbs.stderr
+        and "абсолютн" in rbs.stderr
+        and str(broken_share_root) in rbs.stderr
+        and 'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh"' in rbs.stderr
+        and not log_text(broken_share_log),
+        f"rc={rbs.returncode}, err={rbs.stderr[:700]!r}, "
+        f"log={log_text(broken_share_log)!r}")
+
+    owner_wt_port = free_port()
+    owner_wt_root = project("share-owner-wt", owner_wt_port)
+    make_worktree(owner_wt_root)
+    nonresolve_share_port = free_port()
+    nonresolve_share_root = project(
+        "wt-nonresolve-share", nonresolve_share_port)
+    make_worktree(nonresolve_share_root)
+    (nonresolve_share_root / ".dsh" / "1c" / "db-share").write_text(
+        str(owner_wt_root) + "\n", encoding="utf-8")
+    nonresolve_share_log = tmp / "wt-nonresolve-share.log"
+    status_stub(PROXY_STUB, nonresolve_share_port, "client",
+                nonresolve_share_log)
+    rns = run(nonresolve_share_root, "--status")
+    _lib.check(
+        "Г4: db-share на владельца-ворктри без факта — exit 2 с причиной, "
+        "корнем и командой; прокси не пробуется",
+        rns.returncode == 2 and "db-share" in rns.stderr
+        and "владелец-ворктри" in rns.stderr
+        and str(owner_wt_root) in rns.stderr
+        and str(nonresolve_share_root) in rns.stderr
+        and 'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh"' in rns.stderr
+        and not log_text(nonresolve_share_log),
+        f"rc={rns.returncode}, err={rns.stderr[:700]!r}, "
+        f"log={log_text(nonresolve_share_log)!r}")
 
     # основное дерево без факта — прежнее поведение
     main_nofact_port = free_port()

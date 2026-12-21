@@ -81,6 +81,7 @@
 import json
 import os
 from collections import defaultdict
+import shlex
 import shutil
 import socket
 import subprocess
@@ -2045,7 +2046,7 @@ def main() -> int:
 		def address_message(rep):
 			messages = rep["data"]["mcp"].get("messages") or []
 			return next((item for item in messages
-			             if "адрес 1c-db не разрешён" in item), "")
+			             if "адрес 1c-db не разрешён для " in item), "")
 
 		def refusal_ok(rep, root):
 			text = address_message(rep)
@@ -2067,9 +2068,10 @@ def main() -> int:
 			               for item in messages)
 
 		def null_outcome(rep, root):
+			mcp = rep["data"]["mcp"]
 			return (rep["result"].returncode == 1
 			        and refusal_ok(rep, root)
-			        and rep["data"]["mcp"].get("dbUrl") is None
+			        and "dbUrl" in mcp and mcp.get("dbUrl") is None
 			        and no_db_entries(rep) and no_db_probes(rep))
 
 		def point_contour(fx, url):
@@ -2077,6 +2079,21 @@ def main() -> int:
 			data = json.loads(path.read_text(encoding="utf-8"))
 			data["1c_db"]["url"] = url
 			path.write_text(json.dumps(data), encoding="utf-8")
+
+		null_probe_log = Path(tmp) / "t6-address-null-probes.log"
+
+		def report_with_probes(fx):
+			null_probe_log.unlink(missing_ok=True)
+			stub = ProxyStub(stub_script, log=null_probe_log)
+			try:
+				point_contour(fx, stub.url("main"))
+				return fx.report()
+			finally:
+				stub.close()
+
+		def no_probe_calls():
+			return (not null_probe_log.exists()
+			        or not null_probe_log.read_text(encoding="utf-8"))
 
 		# ворктри без local и без share: адрес не разрешён; прокси не пробит
 		wt_nolocal_log = Path(tmp) / "t6-wt-nolocal.log"
@@ -2103,12 +2120,13 @@ def main() -> int:
 		fx_wt_noroot = t5_fixture(Path(tmp), "t6-address-wt-no-root")
 		make_worktree(fx_wt_noroot.project)
 		write_local(fx_wt_noroot)
-		rep_wt_noroot = fx_wt_noroot.report()
+		rep_wt_noroot = report_with_probes(fx_wt_noroot)
 		check("T6 doctor — ворктри с local без root: FAIL local-no-root и "
 		      "адреса, dbUrl null, записей 1c-db нет",
 		      null_outcome(rep_wt_noroot, fx_wt_noroot.project)
 		      and ("mcp", "contour.local-no-root")
-		      in failing(rep_wt_noroot["data"]),
+		      in failing(rep_wt_noroot["data"])
+		      and no_probe_calls(),
 		      json.dumps(rep_wt_noroot["data"]["mcp"],
 		                 ensure_ascii=False)[:900])
 
@@ -2123,14 +2141,15 @@ def main() -> int:
 				"url": desired_stale,
 				"desired_url": "http://127.0.0.1:9/mcp",
 				"root": str(fx_stale.project.resolve())}}), encoding="utf-8")
-		rep_stale = fx_stale.report()
+		rep_stale = report_with_probes(fx_stale)
 		check("T6 doctor — устаревший desired_url в ворктри: FAIL "
 		      "local-stale и адреса, dbUrl null, корень и команда",
 		      null_outcome(rep_stale, fx_stale.project)
 		      and ("mcp", "contour.local-stale")
 		      in failing(rep_stale["data"])
 		      and any("desired_url" in item
-		              for item in (rep_stale["data"]["mcp"].get("messages") or [])),
+		              for item in (rep_stale["data"]["mcp"].get("messages") or []))
+		      and no_probe_calls(),
 		      json.dumps(rep_stale["data"]["mcp"],
 		                 ensure_ascii=False)[:900])
 
@@ -2141,14 +2160,15 @@ def main() -> int:
 			json.dumps({"1c_db": {
 				"desired_url": "http://127.0.0.1:1/mcp",
 				"root": str(fx_nourl.project.resolve())}}), encoding="utf-8")
-		rep_nourl = fx_nourl.report()
+		rep_nourl = report_with_probes(fx_nourl)
 		check("T6 doctor — local без url в ворктри: FAIL local-stale и "
 		      "адреса, dbUrl null",
 		      null_outcome(rep_nourl, fx_nourl.project)
 		      and ("mcp", "contour.local-stale")
 		      in failing(rep_nourl["data"])
 		      and any("url не записан" in item
-		              for item in (rep_nourl["data"]["mcp"].get("messages") or [])),
+		              for item in (rep_nourl["data"]["mcp"].get("messages") or []))
+		      and no_probe_calls(),
 		      json.dumps(rep_nourl["data"]["mcp"],
 		                 ensure_ascii=False)[:900])
 
@@ -2157,12 +2177,13 @@ def main() -> int:
 		make_worktree(fx_unread_local.project)
 		(fx_unread_local.project / ".dsh" / "1c" / "contour.local.json").write_text(
 			"{not json", encoding="utf-8")
-		rep_unread_local = fx_unread_local.report()
+		rep_unread_local = report_with_probes(fx_unread_local)
 		check("T6 doctor — нечитаемый local в ворктри: FAIL и адреса, "
 		      "dbUrl null, корень и команда",
 		      null_outcome(rep_unread_local, fx_unread_local.project)
 		      and ("mcp", "mcp.records")
-		      in failing(rep_unread_local["data"]),
+		      in failing(rep_unread_local["data"])
+		      and no_probe_calls(),
 		      json.dumps(rep_unread_local["data"]["mcp"],
 		                 ensure_ascii=False)[:900])
 
@@ -2172,12 +2193,13 @@ def main() -> int:
 		foreign_addr = (Path(tmp) / "t6-address-foreign-tree").resolve()
 		foreign_addr.mkdir(parents=True)
 		write_local(fx_foreign_addr, root=foreign_addr)
-		rep_foreign_addr = fx_foreign_addr.report()
+		rep_foreign_addr = report_with_probes(fx_foreign_addr)
 		check("T6 doctor — чужой root в ворктри: FAIL foreign-local и "
 		      "адреса, dbUrl null",
 		      null_outcome(rep_foreign_addr, fx_foreign_addr.project)
 		      and ("mcp", "contour.foreign-local")
-		      in failing(rep_foreign_addr["data"]),
+		      in failing(rep_foreign_addr["data"])
+		      and no_probe_calls(),
 		      json.dumps(rep_foreign_addr["data"]["mcp"],
 		                 ensure_ascii=False)[:900])
 
@@ -2186,31 +2208,38 @@ def main() -> int:
 		make_worktree(fx_broken_addr.project)
 		(fx_broken_addr.project / ".dsh" / "1c" / "db-share").write_text(
 			"one\ntwo\n", encoding="utf-8")
-		rep_broken_addr = fx_broken_addr.report()
+		rep_broken_addr = report_with_probes(fx_broken_addr)
 		check("T6 doctor — битый db-share: FAIL share-broken и адреса, "
 		      "dbUrl null",
 		      null_outcome(rep_broken_addr, fx_broken_addr.project)
 		      and ("mcp", "contour.db-share-broken")
-		      in failing(rep_broken_addr["data"]),
+		      in failing(rep_broken_addr["data"])
+		      and no_probe_calls(),
 		      json.dumps(rep_broken_addr["data"]["mcp"],
 		                 ensure_ascii=False)[:900])
 
 		# владелец-ворктри без факта — share нерезолвящийся
-		fx_owner_wt = t5_fixture(Path(tmp), "t6-address-owner-worktree")
+		fx_owner_wt = t5_fixture(Path(tmp) / "t6 space owner",
+		                         "project")
 		make_worktree(fx_owner_wt.project)
 		fx_share_owner_wt = t5_fixture(
 			Path(tmp), "t6-address-share-owner-worktree")
 		make_worktree(fx_share_owner_wt.project)
 		(fx_share_owner_wt.project / ".dsh" / "1c" / "db-share").write_text(
 			str(fx_owner_wt.project.resolve()) + "\n", encoding="utf-8")
-		rep_owner_wt = fx_share_owner_wt.report()
+		rep_owner_wt = report_with_probes(fx_share_owner_wt)
+		owner_wt_quoted = shlex.quote(str(fx_owner_wt.project.resolve()))
 		check("T6 doctor — владелец-ворктри без факта: FAIL share-owner и "
-		      "адреса, dbUrl null, корень и команда",
+		      "адреса, dbUrl null, корень и команда; путь владельца "
+		      "экранирован",
 		      null_outcome(rep_owner_wt, fx_share_owner_wt.project)
 		      and ("mcp", "contour.db-share-owner")
 		      in failing(rep_owner_wt["data"])
 		      and any("владелец-ворктри" in item
-		              for item in (rep_owner_wt["data"]["mcp"].get("messages") or [])),
+		              for item in (rep_owner_wt["data"]["mcp"].get("messages") or []))
+		      and any(f'start_1c_db.sh" {owner_wt_quoted}' in item
+		              for item in (rep_owner_wt["data"]["mcp"].get("messages") or []))
+		      and no_probe_calls(),
 		      json.dumps(rep_owner_wt["data"]["mcp"],
 		                 ensure_ascii=False)[:900])
 
@@ -2260,15 +2289,101 @@ def main() -> int:
 
 		# основное дерево без факта — без нового FAIL
 		fx_main_addr = t5_fixture(Path(tmp), "t6-address-main")
+		main_desired = "http://127.0.0.1:10/mcp"
+		point_contour(fx_main_addr, main_desired)
 		rep_main_addr = fx_main_addr.report()
 		check("T6 doctor — основное дерево без факта: без нового FAIL, "
 		      "dbUrl — желаемый адрес",
 		      rep_main_addr["result"].returncode == 0
 		      and not failing(rep_main_addr["data"])
-		      and bool(rep_main_addr["data"]["mcp"].get("dbUrl"))
+		      and rep_main_addr["data"]["mcp"].get("dbUrl")
+		      == f"{main_desired}?channel=default"
 		      and not address_message(rep_main_addr),
 		      f"failing={failing(rep_main_addr['data'])}, "
 		      f"mcp={json.dumps(rep_main_addr['data']['mcp'], ensure_ascii=False)[:900]}")
+
+		# P2 панели: WARN local-stale в основном дереве — при desired
+		# доставка идёт желаемым адресом, без обещания при отказе резолвера.
+		fx_main_stale = t5_fixture(Path(tmp), "t6-address-main-stale")
+		(fx_main_stale.project / ".dsh" / "1c" / "contour.local.json").write_text(
+			json.dumps({"1c_db": {
+				"url": "http://127.0.0.1:1/mcp",
+				"desired_url": "http://127.0.0.1:9/mcp",
+				"root": str(fx_main_stale.project.resolve())}}),
+			encoding="utf-8")
+		rep_main_stale = fx_main_stale.report()
+		main_stale_messages = rep_main_stale["data"]["mcp"].get("messages") or []
+		main_stale_warn = next(
+			(item for item in main_stale_messages
+			 if "local с root дерева" in item), "")
+		check("T6 doctor — основное дерево, устаревший local при desired: "
+		      "WARN говорит про желаемый адрес, не про отказ",
+		      rep_main_stale["result"].returncode == 0
+		      and not failing(rep_main_stale["data"])
+		      and "доставка идёт желаемым адресом" in main_stale_warn
+		      and "адрес 1c-db не разрешён" not in main_stale_warn
+		      and rep_main_stale["data"]["mcp"].get("dbUrl")
+		      == "http://127.0.0.1:1/mcp?channel=default",
+		      f"failing={failing(rep_main_stale['data'])}, "
+		      f"warn={main_stale_warn!r}, "
+		      f"mcp={json.dumps(rep_main_stale['data']['mcp'], ensure_ascii=False)[:900]}")
+
+		# P2 панели: нечитаемый contour.json в основном дереве — detail
+		# местного факта называет фактическую причину отказа резолвера,
+		# а WARN не обещает доставку.
+		fx_unread_contour = t5_fixture(
+			Path(tmp), "t6-address-unreadable-contour")
+		(fx_unread_contour.project / ".dsh" / "1c" / "contour.json").write_text(
+			"{not json", encoding="utf-8")
+		(fx_unread_contour.project / ".dsh" / "1c" / "contour.local.json").write_text(
+			json.dumps({"1c_db": {
+				"url": "http://127.0.0.1:6003/mcp",
+				"desired_url": "http://127.0.0.1:6003/mcp",
+				"root": str(fx_unread_contour.project.resolve())}}),
+			encoding="utf-8")
+		rep_unread_contour = fx_unread_contour.report()
+		unread_messages = rep_unread_contour["data"]["mcp"].get("messages") or []
+		unread_local_warn = next(
+			(item for item in unread_messages
+			 if "local с root дерева" in item), "")
+		check("T6 doctor — нечитаемый contour.json: WARN local-stale называет "
+		      "фактическую причину отказа (нечитаемый вход), не desired_url; "
+		      "адрес не разрешён, dbUrl null",
+		      null_outcome(rep_unread_contour, fx_unread_contour.project)
+		      and "нечитаемый вход" in unread_local_warn
+		      and "contour.json" in unread_local_warn
+		      and "следующий шаг" in unread_local_warn
+		      and "url не записан" not in unread_local_warn
+		      and "доставка идёт желаемым" not in unread_local_warn,
+		      f"warn={unread_local_warn!r}, "
+		      f"mcp={json.dumps(rep_unread_contour['data']['mcp'], ensure_ascii=False)[:900]}")
+
+		# P3 панели: путь с пробелом в команде подъёма экранирован
+		fx_space = t5_fixture(Path(tmp) / "t6 space path", "project")
+		make_worktree(fx_space.project)
+		space_root = str(fx_space.project.resolve())
+		space_quoted = shlex.quote(space_root)
+		(fx_space.project / ".dsh" / "1c" / "contour.local.json").write_text(
+			json.dumps({"1c_db": {
+				"url": "http://127.0.0.1:1/mcp",
+				"desired_url": "http://127.0.0.1:9/mcp",
+				"root": space_root}}), encoding="utf-8")
+		rep_space = report_with_probes(fx_space)
+		space_messages = rep_space["data"]["mcp"].get("messages") or []
+		space_address = address_message(rep_space)
+		check("T6 doctor — путь с пробелом в команде подъёма экранирован "
+		      "shell-аргументом (local-stale и отказ адреса)",
+		      rep_space["result"].returncode == 1
+		      and "dbUrl" in rep_space["data"]["mcp"]
+		      and rep_space["data"]["mcp"].get("dbUrl") is None
+		      and no_db_entries(rep_space) and no_db_probes(rep_space)
+		      and f'start_1c_db.sh" {space_quoted}' in space_address
+		      and any("local с root дерева" in item
+		              and f'start_1c_db.sh" {space_quoted}' in item
+		              for item in space_messages)
+		      and no_probe_calls(),
+		      f"address={space_address!r}, "
+		      f"mcp={json.dumps(rep_space['data']['mcp'], ensure_ascii=False)[:1000]}")
 
 		# db-instances.yaml в ворктри без стенда: URL не строится, проб нет
 		inst_log = Path(tmp) / "t6-wt-instances.log"
