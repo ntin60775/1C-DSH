@@ -1,13 +1,18 @@
 К1.3 — охранник diff и typecheck (тикет 01, worktree-db-url)
 
-Ветка: worktree-db-url-01; база: 52cb76f; коммиты кода: a9a2246, a903a62;
-доказательства добавляются следующим коммитом (файлы tickets/worktree-db-url/01-evidence/*).
+Ветка: worktree-db-url-01; база: 52cb76f; коммиты кода: a9a2246, a903a62, ec92fe0;
+обновлённые доказательства добавляются следующим коммитом (файлы tickets/worktree-db-url/01-evidence/*).
 
 $ git diff --name-only 52cb76f..HEAD
 scripts/contour_paths.py
 src/delivery/config.ts
 tests/test_contour_paths.py
 tests/unit/delivery.spec.ts
+tickets/worktree-db-url/01-evidence/contour-paths.log
+tickets/worktree-db-url/01-evidence/diff.txt
+tickets/worktree-db-url/01-evidence/panel.md
+tickets/worktree-db-url/01-evidence/pnpm-test.log
+tickets/worktree-db-url/01-rule-address.md
 [exit 0]
 
 $ git diff --name-only 52cb76f..HEAD -- "*.ts"
@@ -45,14 +50,25 @@ index 80a332d..65bc9ba 100644
      return skipDecision(
        'share-broken',
 diff --git a/tests/unit/delivery.spec.ts b/tests/unit/delivery.spec.ts
-index 8ac9019..27d4715 100644
+index 8ac9019..47efcf3 100644
 --- a/tests/unit/delivery.spec.ts
 +++ b/tests/unit/delivery.spec.ts
-@@ -546,6 +546,36 @@ describe('resolveDb: own/share/desired/skip', () => {
+@@ -11,6 +11,8 @@
+  * «Готово» 4 — доставка монтирует только свою базу: own сильнее шаринга,
+  * share даёт url владельца, основное дерево без факта — желаемый url,
+  * ворктри без стенда/чужой порт/битый share — skip с причиной (Т3).
++ * spec: docs/plans/worktree-db-url.md, Г1 — владелец db-share годен, только
++ * если это основное дерево или дерево с действительным фактом (Т1).
+  * invariant: в доставке нет строки `mcp-unica` и корня скиллов с машины.
+  * @module tests/unit/delivery.spec
+  */
+@@ -546,6 +548,40 @@ describe('resolveDb: own/share/desired/skip', () => {
      expect(delivery.mcp[1]?.config.url).toBe(ownerDesired)
    })
  
 +  it('владелец-ворктри без действительного факта — пропуск `share-broken`', () => {
++    // spec: docs/plans/worktree-db-url.md, Г1 — владелец db-share-ворктри
++    // без действительного факта не годен: пропуск с причиной share-broken.
 +    const ownerDesired = 'http://127.0.0.1:6200/mcp'
 +    const owner = fixture({ worktree: true, contour: { '1c_db': { url: ownerDesired } } })
 +    const share = fixture({ worktree: true, share: `${realpathSync(owner.root)}\n` })
@@ -69,6 +85,8 @@ index 8ac9019..27d4715 100644
 +  })
 +
 +  it('share: владелец-ворктри с действительным фактом — его факт', () => {
++    // spec: docs/plans/worktree-db-url.md, Г1 — владелец db-share-ворктри с
++    // действительным фактом годен: адрес — его факт.
 +    const ownerDesired = 'http://127.0.0.1:6200/mcp'
 +    const ownerFact = 'http://127.0.0.1:6201/mcp'
 +    const owner = fixture({ worktree: true, contour: { '1c_db': { url: ownerDesired } } })

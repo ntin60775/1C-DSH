@@ -1,53 +1,147 @@
 К1.2 — pnpm test, доставка и паритет (тикет 01, worktree-db-url)
 
-Ветка: worktree-db-url-01; база: 52cb76f; коммиты тикета: a9a2246, a903a62.
+Ветка: worktree-db-url-01; база: 52cb76f; коммиты тикета: a9a2246, a903a62, ec92fe0.
 
-## pnpm test
+## Краснота нового кейса на базовом src/delivery/config.ts
+
+$ git show 52cb76f:src/delivery/config.ts > src/delivery/config.ts
+$ pnpm vitest run tests/unit/delivery.spec.ts
+
+ RUN  v3.2.7 /home/prog7/home/dev/personal/1C-DSH/.agents/worktrees/worktree-db-url-01
+
+ ❯ tests/unit/delivery.spec.ts (47 tests | 1 failed) 48ms
+   ✓ parseDbInstances > читает инстансы и подставляет имя каналом 2ms
+   ✓ parseDbInstances > отбивает имя и канал вне набора matcher’а гейта 1ms
+   ✓ parseDbInstances > отбивает табуляцию: YAML не разобран бы молча 0ms
+   ✓ parseDbInstances > моно-режим: блок пуст или отсутствует 0ms
+   ✓ actualDbUrl: четыре исхода верификации факта > умолчание без contour: no-fact, монтаж по желаемому url 3ms
+   ✓ actualDbUrl: четыре исхода верификации факта > own: local.root совпал с деревом — фактический url 1ms
+   ✓ actualDbUrl: четыре исхода верификации факта > foreign: чужой root — факт недействителен, монтаж по желаемому url 0ms
+   ✓ actualDbUrl: четыре исхода верификации факта > no-fact: local нет или в нём нет root 0ms
+   ✓ actualDbUrl: четыре исхода верификации факта > port-foreign: порт факта держит живое чужое дерево 1ms
+   ✓ actualDbUrl: четыре исхода верификации факта > port-foreign: желаемый порт занят чужим деревом даже без факта 1ms
+   ✓ actualDbUrl: четыре исхода верификации факта > port-foreign: неявный порт url — эффективный 80, как в python-зеркале 0ms
+   ✓ actualDbUrl: четыре исхода верификации факта > запись реестра с мёртвым pid владельцем не считается 2ms
+   ✓ actualDbUrl: четыре исхода верификации факта > смена желаемого url снимает устаревший факт (no-fact) 0ms
+   ✓ actualDbUrl: четыре исхода верификации факта > адрес станции КД берётся из contour.json 0ms
+   ✓ readProject и mcpRows > собирает три базовые записи и инстанс мультистенда 1ms
+   ✓ readProject и mcpRows > команда 1c-testpilot — абсолютный путь установки, подмена — DSH_1C_TESTPILOT 1ms
+   ✓ readProject и mcpRows > helper testpilot: form_details включён, TC1C_CODE_EPF — только из окружения хоста 1ms
+   ✓ readProject и mcpRows > битый db-instances не роняет доставку, проблема названа 0ms
+   ✓ раскладка и скиллы > корни скиллов: пакет контура и команды 0ms
+   ✓ раскладка и скиллы > корни скиллов с проектом: вендоренные паки после пакета 0ms
+   ✓ раскладка и скиллы > planDelivery читает канон .dsh/1c у проекта на маркерах 1ms
+   ✓ resolveDb: own/share/desired/skip > own: свой факт и свободный порт — фактический url 1ms
+   ✓ resolveDb: own/share/desired/skip > own при db-share: свой url побеждает шаринг 1ms
+   ✓ resolveDb: own/share/desired/skip > share: url владельца по его верифицированному факту 1ms
+   ✓ resolveDb: own/share/desired/skip > share: владелец без факта — его желаемый url 1ms
+   × resolveDb: own/share/desired/skip > владелец-ворктри без действительного факта — пропуск `share-broken` 11ms
+     → expected { kind: 'share', …(3) } to match object { kind: 'skip', …(2) }
+(2 matching properties omitted from actual)
+   ✓ resolveDb: own/share/desired/skip > share: владелец-ворктри с действительным фактом — его факт 1ms
+   ✓ resolveDb: own/share/desired/skip > share: чужой local ворктри не мешает явному шарингу 1ms
+   ✓ resolveDb: own/share/desired/skip > share раньше port-foreign: занятый свой порт не отменяет валидный шаринг 1ms
+   ✓ resolveDb: own/share/desired/skip > desired: основное дерево без факта и свободный порт 1ms
+   ✓ resolveDb: own/share/desired/skip > desired: чужой local в основном дереве не становится фактом 1ms
+   ✓ resolveDb: own/share/desired/skip > desired: реестр называет это же дерево — свой порт, монтаж идёт 1ms
+   ✓ resolveDb: own/share/desired/skip > own: свой факт и свой порт в реестре 1ms
+   ✓ resolveDb: own/share/desired/skip > skip: ворктри без своего факта и без share 1ms
+   ✓ resolveDb: own/share/desired/skip > skip: порт занят живым чужим деревом — строк базы нет 1ms
+   ✓ resolveDb: own/share/desired/skip > skip: основное дерево не монтирует желаемый url чужого порта 1ms
+   ✓ resolveDb: own/share/desired/skip > skip: свой факт на порту, занятом живым чужим деревом 1ms
+   ✓ resolveDb: own/share/desired/skip > skip: db-share из нескольких строк 1ms
+   ✓ resolveDb: own/share/desired/skip > skip: db-share относительным путём 1ms
+   ✓ resolveDb: own/share/desired/skip > skip: local владельца шаринга принадлежит чужому дереву 1ms
+   ✓ resolveDb: own/share/desired/skip > skip: порт владельца шаринга занят третьим живым деревом 1ms
+   ✓ resolveDb: own/share/desired/skip > skip: db-share на несуществующего владельца 1ms
+   ✓ resolveDb: own/share/desired/skip > skip: db-share на каталог, который не проект 1С 1ms
+   ✓ resolveDb: own/share/desired/skip > skip: пустой db-share 1ms
+   ✓ resolveDb: own/share/desired/skip > skip: db-share — каталог вместо файла (нечитаемый вход) 1ms
+   ✓ resolveDb: own/share/desired/skip > skip: db-share указывает на само дерево 1ms
+   ✓ resolveDb: own/share/desired/skip > skip: foreign-факт у ворктри без share 1ms
+
+⎯⎯⎯⎯⎯⎯⎯ Failed Tests 1 ⎯⎯⎯⎯⎯⎯⎯
+
+ FAIL  tests/unit/delivery.spec.ts > resolveDb: own/share/desired/skip > владелец-ворктри без действительного факта — пропуск `share-broken`
+AssertionError: expected { kind: 'share', …(3) } to match object { kind: 'skip', …(2) }
+(2 matching properties omitted from actual)
+
+- Expected
++ Received
+
+  {
+-   "cause": "share-broken",
+-   "kind": "skip",
++   "kind": "share",
+    "owner": "/tmp/dsh-1c-delivery-qXMMki",
+  }
+
+ ❯ tests/unit/delivery.spec.ts:560:16
+    558|     const delivery = plan(share.root, registry.path)
+    559|     const db = skipView(delivery)
+    560|     expect(db).toMatchObject({
+       |                ^
+    561|       kind: 'skip',
+    562|       cause: 'share-broken',
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/1]⎯
+
+
+ Test Files  1 failed (1)
+      Tests  1 failed | 46 passed (47)
+   Start at  12:13:06
+   Duration  523ms (transform 189ms, setup 0ms, collect 203ms, tests 48ms, environment 0ms, prepare 77ms)
+[exit 1]
+
+$ git checkout -- src/delivery/config.ts
+[exit 0]
+
+## pnpm test (текущий код)
 
 $ vitest run
 
  RUN  v3.2.7 /home/prog7/home/dev/personal/1C-DSH/.agents/worktrees/worktree-db-url-01
 
- ✓ tests/unit/no-legacy.spec.ts (2 tests) 83ms
- ✓ tests/unit/bash-writes.spec.ts (53 tests) 27ms
- ✓ tests/unit/delivery-corpus.spec.ts (8 tests) 25ms
- ✓ tests/parity/unica-source.spec.ts (63 tests) 55ms
- ✓ tests/unit/layout-t6.spec.ts (24 tests) 48ms
- ✓ tests/unit/unica-daemon.spec.ts (33 tests) 29ms
- ✓ tests/unit/plugin.spec.ts (14 tests) 132ms
+ ✓ tests/unit/no-legacy.spec.ts (2 tests) 46ms
  ✓ tests/unit/gates-t5.spec.ts (16 tests) 25ms
- ✓ tests/unit/gates-t4.spec.ts (25 tests) 237ms
- ✓ tests/unit/gates-t3.spec.ts (53 tests) 290ms
- ✓ tests/unit/gate.spec.ts (17 tests) 38ms
- ✓ tests/unit/paths.spec.ts (13 tests) 16ms
- ✓ tests/parity/no-designer.spec.ts (22 tests) 24ms
- ✓ tests/unit/delivery-mount.spec.ts (15 tests) 35ms
+ ✓ tests/unit/gate.spec.ts (17 tests) 34ms
+ ✓ tests/unit/layout-t6.spec.ts (24 tests) 55ms
+ ✓ tests/parity/unica-source.spec.ts (63 tests) 63ms
+ ✓ tests/unit/delivery.spec.ts (47 tests) 59ms
+ ✓ tests/unit/delivery-corpus.spec.ts (8 tests) 30ms
+ ✓ tests/unit/gates-t4.spec.ts (25 tests) 235ms
+ ✓ tests/unit/plugin.spec.ts (14 tests) 134ms
+ ✓ tests/unit/gates-t3.spec.ts (53 tests) 295ms
+ ✓ tests/parity/corpus.spec.ts (4 tests) 15ms
+ ✓ tests/unit/delivery-mount.spec.ts (15 tests) 48ms
+ ✓ tests/parity/no-designer.spec.ts (22 tests) 27ms
+ ✓ tests/unit/bash-writes.spec.ts (53 tests) 49ms
+ ✓ tests/unit/unica-daemon.spec.ts (33 tests) 35ms
+ ✓ tests/unit/paths.spec.ts (13 tests) 18ms
  ✓ tests/unit/lock.spec.ts (13 tests) 23ms
- ✓ tests/parity/corpus.spec.ts (4 tests) 21ms
- ✓ tests/unit/no-designer.spec.ts (5 tests) 10ms
- ✓ tests/unit/tree.spec.ts (5 tests) 13ms
- ✓ tests/unit/no-agents-packs.spec.ts (1 test) 15ms
- ✓ tests/parity/gates.spec.ts (74 tests) 580ms
- ✓ tests/unit/unica-name.spec.ts (5 tests) 10ms
- ✓ tests/unit/bsl-style-split.spec.ts (5 tests) 6ms
+ ✓ tests/unit/tree.spec.ts (5 tests) 12ms
+ ✓ tests/unit/no-agents-packs.spec.ts (1 test) 13ms
+ ✓ tests/parity/gates.spec.ts (74 tests) 613ms
+ ✓ tests/unit/no-designer.spec.ts (5 tests) 5ms
+ ✓ tests/unit/bsl-style-split.spec.ts (5 tests) 7ms
  ✓ tests/unit/visible-launch.spec.ts (18 tests) 7ms
+ ✓ tests/unit/unica-name.spec.ts (5 tests) 6ms
  ✓ tests/unit/outcomes.spec.ts (3 tests) 5ms
- ✓ tests/unit/delivery.spec.ts (47 tests) 48ms
- ✓ tests/parity/rest-gates.spec.ts (37 tests) 3269ms
-   ✓ kd-session-start/kd-no-station > станции нет на машине — молчим  1003ms
+ ✓ tests/parity/rest-gates.spec.ts (37 tests) 3305ms
+   ✓ kd-session-start/kd-no-station > станции нет на машине — молчим  1002ms
    ✓ kd-session-start/kd-no-url > 1c-kd не разведён — будить нечего  1004ms
    ✓ kd-session-start/kd-no-script > стартовый скрипт недоступен — молчим  1006ms
 
  Test Files  26 passed (26)
       Tests  575 passed (575)
-   Start at  11:55:36
-   Duration  3.90s (transform 1.30s, setup 0ms, collect 3.60s, tests 5.07s, environment 6ms, prepare 2.31s)
+   Start at  12:13:16
+   Duration  3.94s (transform 1.28s, setup 0ms, collect 3.61s, tests 5.16s, environment 6ms, prepare 2.34s)
 [exit 0]
 
 ## Новый кейс владельца-ворктри в tests/unit/delivery.spec.ts
 
 $ grep -n "владелец-ворктри без действительного факта" tests/unit/delivery.spec.ts
-549:  it('владелец-ворктри без действительного факта — пропуск `share-broken`', () => {
+551:  it('владелец-ворктри без действительного факта — пропуск `share-broken`', () => {
 [exit 0]
 
 $ pnpm exec vitest run tests/unit/delivery.spec.ts -t "владелец-ворктри без действительного факта"
@@ -58,14 +152,6 @@ $ pnpm exec vitest run tests/unit/delivery.spec.ts -t "владелец-ворк
 
  Test Files  1 passed (1)
       Tests  1 passed | 46 skipped (47)
-   Start at  11:55:41
-   Duration  376ms (transform 109ms, setup 0ms, collect 123ms, tests 6ms, environment 0ms, prepare 67ms)
-[exit 0]
-
-## База 52cb76f — владелец-ворктри без факта получал свой желаемый url
-
-$ git show 52cb76f:src/delivery/config.ts | grep -n -A2 "fact.kind === 'no-fact'"
-494:  if (fact.kind === 'no-fact') return { kind: 'share', url: fact.desired, owner: shareRoot, desired: ownDesired }
-495-  if (fact.kind === 'foreign') {
-496-    return skipDecision(
+   Start at  12:13:21
+   Duration  458ms (transform 193ms, setup 0ms, collect 204ms, tests 6ms, environment 0ms, prepare 75ms)
 [exit 0]

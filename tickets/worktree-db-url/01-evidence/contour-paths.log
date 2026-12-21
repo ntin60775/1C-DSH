@@ -1,6 +1,6 @@
 К1.1 — матрица исходов правила адреса 1c-db (тикет 01, worktree-db-url)
 
-Ветка: worktree-db-url-01; база: 52cb76f; коммиты тикета: a9a2246, a903a62.
+Ветка: worktree-db-url-01; база: 52cb76f; коммиты тикета: a9a2246, a903a62, ec92fe0.
 Рабочий каталог: .agents/worktrees/worktree-db-url-01
 
 ## python3 tests/test_contour_paths.py
@@ -92,7 +92,8 @@
   OK  правило: основное дерево не монтирует желаемый url чужого порта
   OK  правило: годный share раньше port-foreign своего желания
   OK  правило share: чужой local владельца — отказ
-  OK  правило share: порт владельца занят третьим — отказ
+  OK  правило share: порт фактического адреса владельца занят третьим — отказ с фактическим адресом и портом
+  OK  правило share: нечитаемый local владельца-ворктри — отказ с файлом и ошибкой в причине
   OK  правило share: владельца нет — отказ
   OK  правило share: владелец не проект 1С — отказ
   OK  правило share: db-share на само дерево — отказ
@@ -125,12 +126,12 @@ $ python3 tests/test_contour_paths.py на копии базы с текущим
   OK  реестр: битый файл не чинится молча
   OK  реестр: lock-файл не подменяется
 Traceback (most recent call last):
-  File "/tmp/worktree-db-url-base-cDuwhX/tests/test_contour_paths.py", line 823, in <module>
+  File "/tmp/worktree-db-url-base-KZJY1B/tests/test_contour_paths.py", line 842, in <module>
     sys.exit(main())
              ~~~~^^
-  File "/tmp/worktree-db-url-base-cDuwhX/tests/test_contour_paths.py", line 514, in main
+  File "/tmp/worktree-db-url-base-KZJY1B/tests/test_contour_paths.py", line 514, in main
     got = outcome(own_share, empty_state)
-  File "/tmp/worktree-db-url-base-cDuwhX/tests/test_contour_paths.py", line 499, in outcome
+  File "/tmp/worktree-db-url-base-KZJY1B/tests/test_contour_paths.py", line 499, in outcome
     return cp.resolve_db(tree, state_dir=state_dir, explicit=explicit)
            ^^^^^^^^^^^^^
 AttributeError: module 'contour_paths' has no attribute 'resolve_db'
