@@ -63,7 +63,9 @@ from contour_paths import (  # noqa: E402
 	parse_instances_at,
 	parse_profiles,
 	read_text,
+	resolve_testpilot_python,
 	state_root,
+	TESTPILOT_INSTALL_HINT,
 	update_registry,
 )
 import mcp_channel  # noqa: E402
@@ -1080,32 +1082,155 @@ def check_visible_display(report: Report, root: Path) -> None:
 		live=[f":{n}" for n in live])
 
 
-def check_testpilot(report: Report, root: Path) -> dict:
-	"""Команда `1c-testpilot` и профили e2e для MCP-записи."""
-	# Резолв как у unica: env-подмена, глобальная установка ~/.local/bin,
-	# PATH — только без подмены. PATH хоста может не содержать ~/.local/bin.
+TESTPILOT_MODULES = ("pytest", "onec_db", "testpilot")
+TESTPILOT_PROBE_TIMEOUT = 30
+
+
+def _testpilot_script() -> tuple:
+	"""Путь и источник скрипта testpilot: env, ~/.local/bin, затем PATH."""
 	configured = os.environ.get("DSH_1C_TESTPILOT") or ""
-	candidate = Path(configured) if configured else Path.home() / ".local" / "bin" / "1c-testpilot"
-	resolved = ""
-	if candidate.is_file() and os.access(str(candidate), os.X_OK):
-		resolved = str(candidate)
-	elif not configured:
-		resolved = shutil.which("1c-testpilot") or ""
+	if configured:
+		return Path(configured), "DSH_1C_TESTPILOT"
+	default = Path.home() / ".local" / "bin" / "1c-testpilot"
+	if os.path.lexists(str(default)):
+		return default, "~/.local/bin/1c-testpilot"
+	found = shutil.which("1c-testpilot")
+	if found:
+		return Path(found), "PATH"
+	return default, "~/.local/bin/1c-testpilot"
+
+
+def _readable_file(path: Path) -> bool:
+	"""Файл читается: не каталог, права чтения не отказывают."""
+	try:
+		if not path.is_file():
+			return False
+		with open(path, "rb") as handle:
+			handle.read(1)
+	except OSError:
+		return False
+	return True
+
+
+def _testpilot_missing_modules(python: str):
+	"""Недостающие модули выбранного интерпретатора: `(missing, exec_error)`."""
+	missing = []
+	for module in TESTPILOT_MODULES:
+		try:
+			result = subprocess.run(
+				[python, "-c", f"import {module}"],
+				capture_output=True, text=True,
+				timeout=TESTPILOT_PROBE_TIMEOUT)
+		except subprocess.TimeoutExpired:
+			missing.append((module, f"проверка импорта не уложилась в "
+			                       f"{TESTPILOT_PROBE_TIMEOUT} с"))
+			continue
+		except OSError as error:
+			return None, f"интерпретатор не запускается: {error}"
+		if result.returncode != 0:
+			lines = (result.stderr or result.stdout or "").strip().splitlines()
+			missing.append((module, lines[-1] if lines else
+			                f"импорт завершился с кодом {result.returncode}"))
+	return missing, None
+
+
+def _testpilot_script_problem(python: str, script: Path):
+	"""Причина отказа пробного запуска `python <скрипт> --help` либо None."""
+	try:
+		result = subprocess.run(
+			[python, str(script), "--help"],
+			capture_output=True, text=True,
+			timeout=TESTPILOT_PROBE_TIMEOUT)
+	except subprocess.TimeoutExpired:
+		return (f"пробный --help не уложился в {TESTPILOT_PROBE_TIMEOUT} с")
+	except OSError as error:
+		return f"не запускается: {error}"
+	if result.returncode == 0:
+		return None
+	detail = (result.stderr or result.stdout or "").strip()
+	suffix = f": {detail[-300:]}" if detail else ""
+	return f"--help завершился с кодом {result.returncode}{suffix}"
+
+
+def check_testpilot(report: Report, root: Path) -> dict:
+	"""Интерпретатор, импорты и скрипт testpilot, профили e2e.
+
+	Интерпретатор выбирается тем же резолвером, что у доставки и
+	`run_e2e.sh`; отказ резолвера — FAIL с путём, источником и причиной.
+	Импорты `pytest`, `onec_db`, `testpilot` и пробный `--help` скрипта
+	запускаются выбранным Python; готовность — OK с путём, источником и
+	готовой командой прогона.
+	"""
+	# Скрипт: env-подмена, глобальная установка ~/.local/bin, PATH — только
+	# без подмены. PATH хоста может не содержать ~/.local/bin.
+	script, script_source = _testpilot_script()
 	server = {"name": "1c-testpilot", "transport": "stdio", "state": "ok"}
-	if not resolved:
-		report.fail("mcp", f"MCP 1c-testpilot не поднимется: команда не найдена "
-		            f"({candidate}); ставит scripts/install_testpilot.sh", code="mcp.testpilot-missing")
-		server.update({"state": "missing", "detail": str(candidate)})
+	script_ready = False
+	if not script.is_file():
+		report.fail("mcp", f"MCP 1c-testpilot не поднимется: скрипт не найден "
+		            f"({script}, источник: {script_source}); ставит "
+		            f"{TESTPILOT_INSTALL_HINT}", code="mcp.testpilot-missing")
+		server.update({"state": "missing", "detail": str(script)})
+	elif not _readable_file(script):
+		report.fail("mcp", f"скрипт testpilot не читается: {script} "
+		            f"(источник: {script_source})",
+		            code="mcp.testpilot-script-unreadable")
+		server.update({"state": "missing", "detail": str(script)})
 	else:
-		server["detail"] = resolved
+		script_ready = True
+		server["detail"] = str(script)
+
+	resolved = resolve_testpilot_python(root, env=os.environ)
+	python = resolved["python"] or ""
+	source = resolved["source"] or ""
+	server.update({"python": python, "pythonSource": source})
+	environment_ready = bool(resolved["ok"])
+	if not environment_ready:
+		reason = resolved["reason"] or "отказ резолвера"
+		hint = "" if TESTPILOT_INSTALL_HINT in reason \
+			else f"; поставь окружение: {TESTPILOT_INSTALL_HINT}"
+		report.fail("mcp", f"интерпретатор testpilot: {python} ({source}) — "
+		            f"{reason}{hint}", code="mcp.testpilot-python")
+		if server["state"] == "ok":
+			server["state"] = "missing"
+	else:
+		missing, exec_error = _testpilot_missing_modules(python)
+		if exec_error:
+			report.fail("mcp", f"интерпретатор testpilot: {python} ({source}) — "
+			            f"{exec_error}", code="mcp.testpilot-python-run")
+			environment_ready = False
+		elif missing:
+			names = ", ".join(item[0] for item in missing)
+			details = "; ".join(
+				f"{module}: {detail}" for module, detail in missing)
+			report.fail(
+				"mcp", f"интерпретатор testpilot: {python} ({source}) — нет "
+				f"модулей: {names} ({details}); поставь окружение: "
+				f"{TESTPILOT_INSTALL_HINT}",
+				code="mcp.testpilot-python-imports")
+			environment_ready = False
+		if environment_ready and script_ready:
+			problem = _testpilot_script_problem(python, script)
+			if problem is not None:
+				report.fail(
+					"mcp", f"скрипт testpilot {script} (источник: "
+					f"{script_source}) не запускается выбранным Python "
+					f"{python} ({source}): {problem}",
+					code="mcp.testpilot-script")
+				script_ready = False
+
 	hit = find_input(root, "testpilot/profiles.yaml")
 	if hit is None:
 		report.fail("mcp", "MCP 1c-testpilot не стартует: нет testpilot/profiles.yaml "
 		            f"ни в одном каталоге раскладки ({', '.join(LAYOUT_DIRS)}) — "
 		            "профили проекта не заданы", code="mcp.testpilot-profiles")
 		server["state"] = "missing"
-	elif resolved:
-		report.ok("mcp", f"1c-testpilot: {resolved}, профили {hit[1]}")
+	elif environment_ready and script_ready:
+		run_e2e = (Path(__file__).resolve().parent / "run_e2e.sh").resolve()
+		command = (f'cd "{root}" && bash "{run_e2e}" [профиль] [TESTS…]')
+		report.ok("mcp", f"1c-testpilot: {script}, профили {hit[1]}; "
+		          f"интерпретатор {python} ({source}); импорт pytest, onec_db, "
+		          f"testpilot — ok; запуск: {command}")
 	if hit is not None:
 		_check_profile_bases(report, hit[0])
 	return server

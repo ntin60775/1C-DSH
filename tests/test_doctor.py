@@ -118,6 +118,7 @@ class Fixture:
 	def env(self, extra=None) -> dict:
 		env = dict(os.environ)
 		for name in ("DSH_1C_STATE_DIR", "DSH_PROFILE", "DSH_1C_TESTPILOT",
+		             "TESTPILOT_PYTHON",
 		             "KD_RULES_STATION", "1C_STYLE_ENGINE",
 		             "UNICA_RUNTIME_CACHE_DIR"):
 			env.pop(name, None)
@@ -152,14 +153,52 @@ class Fixture:
 		return {"result": result, "data": data}
 
 
-def make_testpilot(fx: Fixture) -> Path:
+def make_python(fx: Fixture, *, fail_modules=(), fail_help=False) -> Path:
+	"""Фейковый интерпретатор стандартного venv testpilot.
+
+	Отвечает на проверки doctor: `-c "import MODULE"` (ненулевой код для
+	`fail_modules`), `<скрипт> --help` (ненулевой код для `fail_help`).
+	"""
+	path = fx.home / ".local" / "venvs" / "1c-testpilot" / "bin" / "python"
+	path.parent.mkdir(parents=True, exist_ok=True)
+	lines = ["#!/bin/sh"]
+	if fail_modules:
+		lines += ['if [ "$1" = "-c" ]; then', '  case "$2" in']
+		for module in fail_modules:
+			lines.append(f'    "import {module}") echo "No module named '
+			             f"'{module}'" + '" >&2; exit 1;;')
+		lines += ["  esac", "fi"]
+	if fail_help:
+		lines += ['if [ "$2" = "--help" ]; then echo "probe failed" >&2; exit 1; fi']
+	lines.append("exit 0")
+	path.write_text("\n".join(lines) + "\n", encoding="utf-8")
+	path.chmod(0o755)
+	return path
+
+
+def make_testpilot(fx: Fixture, **kwargs) -> Path:
 	# Каноническое место установки (scripts/install_testpilot.sh):
-	# ~/.local/bin, не PATH — PATH хоста может быть без него.
+	# ~/.local/bin, не PATH — PATH хоста может быть без него. Выбранный
+	# интерпретатор — стандартный venv testpilot, тот же, что у резолвера.
+	make_python(fx, **kwargs)
 	path = fx.home / ".local" / "bin" / "1c-testpilot"
 	path.parent.mkdir(parents=True, exist_ok=True)
 	path.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
 	path.chmod(0o755)
 	return path
+
+
+def python_of(fx: Fixture) -> Path:
+	return fx.home / ".local" / "venvs" / "1c-testpilot" / "bin" / "python"
+
+
+def set_python_key(root: Path, value) -> None:
+	"""Записать `1c.testpilot.python` в contour.json дерева, сохранив прочее."""
+	path = root / ".dsh" / "1c" / "contour.json"
+	data = json.loads(path.read_text(encoding="utf-8"))
+	section = data.setdefault("1c", {})
+	section.setdefault("testpilot", {})["python"] = value
+	path.write_text(json.dumps(data), encoding="utf-8")
 
 
 def make_package(base: Path, *, legacy_preset: bool = False, skills: bool = True) -> Path:
@@ -429,6 +468,14 @@ def failing(report: dict) -> list:
 	              if report[name]["status"] == "fail")
 
 
+def server_of(report: dict, name: str) -> dict:
+	"""Запись сервера в `--json` по имени; пустой словарь — записи нет."""
+	for item in report["mcp"]["servers"] or []:
+		if isinstance(item, dict) and item.get("name") == name:
+			return item
+	return {}
+
+
 def write_registry(fx: Fixture, entry=None, raw=None) -> Path:
 	"""Реестр проектов в корне состояния фикстуры (умолчание HOME)."""
 	path = fx.home / ".dsh" / "state" / "1c" / "projects.json"
@@ -449,6 +496,15 @@ def t5_fixture(tmp: Path, name: str) -> Fixture:
 	"""Фикстура Т5: установка контура, проект и маркер test как у здоровой."""
 	fx = Fixture(tmp / name)
 	make_testpilot(fx)
+	write_install(fx, make_package(tmp / name / "pkgsrc"))
+	write_project(fx)
+	return fx
+
+
+def t3_fixture(tmp: Path, name: str, **testpilot_kwargs) -> Fixture:
+	"""Фикстура Т3: установка, проект и тестовое окружение testpilot."""
+	fx = Fixture(tmp / name)
+	make_testpilot(fx, **testpilot_kwargs)
 	write_install(fx, make_package(tmp / name / "pkgsrc"))
 	write_project(fx)
 	return fx
@@ -568,8 +624,161 @@ def main() -> int:
 		      "FAIL" not in human.stdout and "итог: зелёный" in human.stdout,
 		      human.stdout[-800:])
 
+		# ── 1a0. Т3: doctor проверяет окружение testpilot резолвером ──
+		# spec: tickets/worktree-test-python/03-doctor-init-test-env.md,
+		# критерий К3.1 (Г5) — OK с путём, источником, импортами и командой;
+		# --json несёт python/pythonSource у сервера 1c-testpilot.
+		tp_server = server_of(data, "1c-testpilot")
+		expected_python = str(python_of(fx))
+		expected_command = (f'cd "{fx.project}" && bash '
+		                    f'"{REPO / "scripts" / "run_e2e.sh"}" '
+		                    f'[профиль] [TESTS…]')
+		ready_lines = [item for item in (data["mcp"]["messages"] or [])
+		               if "импорт pytest, onec_db, testpilot" in item]
+		check("Т3: готовое окружение — OK с путём, источником, импортами и командой",
+		      len(ready_lines) == 1
+		      and expected_python in ready_lines[0]
+		      and "(venv)" in ready_lines[0]
+		      and expected_command in ready_lines[0]
+		      and str(fx.home / ".local" / "bin" / "1c-testpilot")
+		      in ready_lines[0],
+		      json.dumps(ready_lines, ensure_ascii=False)[:800])
+		check("Т3: --json у 1c-testpilot поля python/pythonSource",
+		      tp_server.get("python") == expected_python
+		      and tp_server.get("pythonSource") == "venv"
+		      and tp_server.get("state") == "ok",
+		      json.dumps(tp_server, ensure_ascii=False))
+		check("Т3: человеческий вывод называет интерпретатор и команду",
+		      expected_python in human.stdout
+		      and expected_command in human.stdout,
+		      human.stdout[-1200:])
+
+		# Отсутствующий интерпретатор: источников нет — отказ с путём,
+		# источником «не задано» и подсказкой установки.
+		fx_no_py = t3_fixture(Path(tmp), "t3-no-python")
+		python_of(fx_no_py).unlink()
+		missing_python = str(python_of(fx_no_py))
+		no_py = fx_no_py.report()
+		no_py_mcp = no_py["data"]["mcp"]
+		check("Т3: отсутствующий интерпретатор — FAIL с путём и источником",
+		      no_py["result"].returncode == 1
+		      and ("mcp", "mcp.testpilot-python") in failing(no_py["data"])
+		      and missing_python in (no_py_mcp["message"] or "")
+		      and "не задано" in (no_py_mcp["message"] or "")
+		      and "scripts/install_testpilot.sh" in (no_py_mcp["message"] or ""),
+		      json.dumps(no_py_mcp, ensure_ascii=False)[:900])
+
+		# Неисполняемый интерпретатор в ключе при живом стандартном venv:
+		# отказ без подмены, python/pythonSource в JSON — негодный кандидат.
+		fx_bad_python = t3_fixture(Path(tmp), "t3-bad-python")
+		bad_python = Path(tmp) / "t3-bad-python" / "pythons" / "bad-python"
+		bad_python.parent.mkdir(parents=True, exist_ok=True)
+		bad_python.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
+		bad_python.chmod(0o644)
+		set_python_key(fx_bad_python.project, str(bad_python))
+		bad_py = fx_bad_python.report()
+		bad_py_mcp = bad_py["data"]["mcp"]
+		bad_py_server = server_of(bad_py["data"], "1c-testpilot")
+		check("Т3: неисполняемый путь ключа — FAIL с путём и источником",
+		      bad_py["result"].returncode == 1
+		      and ("mcp", "mcp.testpilot-python") in failing(bad_py["data"])
+		      and str(bad_python) in (bad_py_mcp["message"] or "")
+		      and ".dsh/1c/contour.json: 1c.testpilot.python"
+		      in (bad_py_mcp["message"] or "")
+		      and "не исполняется" in (bad_py_mcp["message"] or ""),
+		      json.dumps(bad_py_mcp, ensure_ascii=False)[:900])
+		check("Т3: явно невалидный путь при живом venv не подменён",
+		      bad_py_server.get("python") == str(bad_python)
+		      and bad_py_server.get("pythonSource")
+		      == ".dsh/1c/contour.json: 1c.testpilot.python"
+		      and str(python_of(fx_bad_python)) != bad_py_server.get("python"),
+		      json.dumps(bad_py_server, ensure_ascii=False))
+
+		# Отсутствие каждого из модулей pytest, onec_db, testpilot — свой
+		# FAIL с именем модуля и подсказкой установки.
+		for index, module in enumerate(("pytest", "onec_db", "testpilot")):
+			fx_module = t3_fixture(Path(tmp), f"t3-no-{module}",
+			                       fail_modules=(module,))
+			module_rep = fx_module.report()
+			module_mcp = module_rep["data"]["mcp"]
+			check(f"Т3: нет модуля {module} — FAIL с модулем и подсказкой",
+			      module_rep["result"].returncode == 1
+			      and ("mcp", "mcp.testpilot-python-imports")
+			      in failing(module_rep["data"])
+			      and f"нет модулей: {module}" in (module_mcp["message"] or "")
+			      and "scripts/install_testpilot.sh"
+			      in (module_mcp["message"] or "")
+			      and str(python_of(fx_module))
+			      in (module_mcp["message"] or ""),
+			      json.dumps(module_mcp, ensure_ascii=False)[:900])
+			module_server = server_of(module_rep["data"], "1c-testpilot")
+			check(f"Т3: нет модуля {module} — JSON несёт кандидата",
+			      module_server.get("python") == str(python_of(fx_module))
+			      and module_server.get("pythonSource") == "venv",
+			      json.dumps(module_server, ensure_ascii=False))
+
+		# Скрипт testpilot отсутствует или не читается — FAIL с путём и
+		# источником, без трейсбека.
+		fx_no_script = t3_fixture(Path(tmp), "t3-no-script")
+		script_path = fx_no_script.home / ".local" / "bin" / "1c-testpilot"
+		script_path.unlink()
+		no_script = fx_no_script.report()
+		no_script_mcp = no_script["data"]["mcp"]
+		check("Т3: скрипт testpilot отсутствует — FAIL с путём и источником",
+		      no_script["result"].returncode == 1
+		      and ("mcp", "mcp.testpilot-missing") in failing(no_script["data"])
+		      and str(script_path) in (no_script_mcp["message"] or "")
+		      and "~/.local/bin/1c-testpilot" in (no_script_mcp["message"] or ""),
+		      json.dumps(no_script_mcp, ensure_ascii=False)[:900])
+
+		fx_raw_script = t3_fixture(Path(tmp), "t3-raw-script")
+		raw_script = fx_raw_script.home / ".local" / "bin" / "1c-testpilot"
+		raw_script.chmod(0o000)
+		try:
+			raw_rep = fx_raw_script.report()
+		finally:
+			raw_script.chmod(0o755)
+		raw_mcp = raw_rep["data"]["mcp"]
+		check("Т3: скрипт testpilot не читается — FAIL с путём и источником",
+		      raw_rep["result"].returncode == 1
+		      and ("mcp", "mcp.testpilot-script-unreadable")
+		      in failing(raw_rep["data"])
+		      and str(raw_script) in (raw_mcp["message"] or "")
+		      and "~/.local/bin/1c-testpilot" in (raw_mcp["message"] or ""),
+		      json.dumps(raw_mcp, ensure_ascii=False)[:900])
+
+		# Пробный `--help` выбранным Python с ненулевым кодом — FAIL с путём
+		# скрипта, его источником и интерпретатором.
+		fx_probe = t3_fixture(Path(tmp), "t3-probe")
+		probe_script = make_testpilot(fx_probe, fail_help=True)
+		probe_rep = fx_probe.report(
+			extra_env={"DSH_1C_TESTPILOT": str(probe_script)})
+		probe_mcp = probe_rep["data"]["mcp"]
+		check("Т3: пробный --help с ненулевым кодом — FAIL",
+		      probe_rep["result"].returncode == 1
+		      and ("mcp", "mcp.testpilot-script") in failing(probe_rep["data"])
+		      and str(probe_script) in (probe_mcp["message"] or "")
+		      and "DSH_1C_TESTPILOT" in (probe_mcp["message"] or "")
+		      and str(python_of(fx_probe)) in (probe_mcp["message"] or "")
+		      and "--help" in (probe_mcp["message"] or ""),
+		      json.dumps(probe_mcp, ensure_ascii=False)[:1000])
+
+		# Битый contour.json — FAIL с именем файла (отказ резолвера).
+		fx_broken_contour = t3_fixture(Path(tmp), "t3-broken-contour")
+		(fx_broken_contour.project / ".dsh/1c/contour.json").write_text(
+			"{not json\n", encoding="utf-8")
+		broken_contour = fx_broken_contour.report()
+		broken_messages = broken_contour["data"]["mcp"]["messages"] or []
+		check("Т3: битый contour.json — FAIL с именем файла",
+		      broken_contour["result"].returncode == 1
+		      and any("интерпретатор testpilot" in item
+		              and ".dsh/1c/contour.json" in item
+		              and "не разобран" in item for item in broken_messages),
+		      json.dumps(broken_messages, ensure_ascii=False)[:1000])
+
 		# ── 1a. Команда testpilot только в PATH — диагностическая ветка резолва ──
 		fx_pathbin = Fixture(Path(tmp) / "pathbin")
+		make_python(fx_pathbin)
 		pathbin = fx_pathbin.bin / "1c-testpilot"
 		pathbin.write_text("#!/bin/sh\nexit 0\n", encoding="utf-8")
 		pathbin.chmod(0o755)
