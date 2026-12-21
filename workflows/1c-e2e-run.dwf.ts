@@ -71,7 +71,7 @@ const runner = agent("e2e-прогонщик", {
 		"Ничего не чини, не перезапускай, не интерпретируй — только факты вывода.",
 });
 const run = await runner.ask<RunOutcome>(
-	"Выполни в корне проекта команду:\n" +
+	"Выполни в корне проекта единственную команду прогона:\n" +
 		"  bash \"$DSH_1C_ROOT/scripts/run_e2e.sh\" " + profile + " " + tests + "\n" +
 		"Это может занять несколько минут (поднимается тест-клиент 1С) — задай таймаут не меньше 300000. " +
 		"Из вывода возьми: последнюю строку вида E2E_SUMMARY_JSON {...} (распарси JSON в поле summary; " +
@@ -112,8 +112,9 @@ if (run.exitCode !== 0 || (run.summary !== null && run.summary.collected === 0))
 			"не чиня ничего: только диагноз и конкретное предложение. Можешь читать " +
 			"test-results/ (артефакты, скриншоты, junit), сами тесты tests/e2e/, и при " +
 			"необходимости развести форму Python API testpilot " +
-			"(интерпретатор — по правилу выбора: 1c.testpilot.python в .dsh/1c/contour.json " +
-			"(иначе .dsh), затем TESTPILOT_PYTHON, затем стандартные пути venv/pipx; путь печатает doctor; " +
+			"(интерпретатор — выбранный правилом выбора (docs/dsh-install.md, раздел «Интерпретатор " +
+			"testpilot и прогон pytest»); тот же интерпретатор у MCP-записи 1c-testpilot и у pytest " +
+			"через run_e2e.sh; путь печатает doctor; " +
 			"Client из testpilot, профиль из .dsh/1c/testpilot/profiles.yaml). " +
 			"Канон — скилл 1c-test-contour ($DSH_1C_ROOT/skills/1c-test-contour/SKILL.md). " +
 			"Базу не мутируй: только чтение форм/данных.",

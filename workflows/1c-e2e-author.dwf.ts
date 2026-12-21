@@ -68,11 +68,12 @@ const author = agent("автор e2e-теста", {
 		"в tests/e2e/ проекта. Человек в цикле не участвует: тест-клиент testpilot поднимает сам " +
 		"по профилю (base из .dsh/1c/testpilot/profiles.yaml, desktop: isolated — приватный Xvfb).\n\n" +
 		"Канон работы:\n" +
-		"1. Разведка формы — Python API, не по памяти. Интерпретатор testpilot — по правилу выбора: " +
-		"1c.testpilot.python в .dsh/1c/contour.json (иначе .dsh), затем TESTPILOT_PYTHON, затем " +
-		"стандартные пути venv/pipx; путь и источник печатает doctor. " +
+		"1. Разведка формы — Python API, не по памяти. Интерпретатор testpilot — выбранный " +
+		"правилом выбора (полное правило — docs/dsh-install.md, раздел «Интерпретатор testpilot " +
+		"и прогон pytest»); тот же интерпретатор у MCP-записи 1c-testpilot и у pytest через " +
+		"run_e2e.sh; путь и источник печатает doctor. " +
 		"Из корня проекта:\n" +
-		"   TC1C_PROFILES_FILE=.dsh/1c/testpilot/profiles.yaml \"$PY\" -c '...'  # PY — выбранный путь\n" +
+		"   TC1C_PROFILES_FILE=.dsh/1c/testpilot/profiles.yaml \"$PY\" -c '...'  # PY — путь из вывода doctor\n" +
 		"   from testpilot import Client; c = Client(profile=\"" + profile + "\") — клиент поднимется сам; " +
 		"c.execute_command(command=\"e1cib/data/Справочник.X\"), c.find_object(cls=\"ManagedForm\"), " +
 		"form.get_context() — имена формы и элементов, c.call(\"find_objects\", cls=\"Edit\", ...) — поля. " +
@@ -96,7 +97,7 @@ const author = agent("автор e2e-теста", {
 		"попадать в Наименование (справочники) и Номер (документы), его ищет sweep. В конце удаляй " +
 		"созданное; run_e2e.sh сам дочищает остатки (e2e_sweep) и красит прогон, если не смог. " +
 		"Чужие данные не мутируй.\n" +
-		"5. Прогон и итерации: bash \"$DSH_1C_ROOT/scripts/run_e2e.sh\" " + profile + " <путь к файлу> — " +
+		"5. Прогон и итерации — только через bash \"$DSH_1C_ROOT/scripts/run_e2e.sh\" " + profile + " <путь к файлу> — " +
 		"таймаут не меньше 300000. До зелёного не больше 6 итераций; не сошлось — честные blockers, " +
 		"не выдумывай зелёный.\n" +
 		"6. Финальный прогон гонит весь файл. Закоммить ТОЛЬКО файл теста: " +

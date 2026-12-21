@@ -65,12 +65,14 @@ Xvfb на каждый запуск) и сам гасится после про�
 
 ## Написание e2e-теста (канон автора)
 
-1. **Разведка — живьём, не по памяти**: интерпретатор testpilot берётся
-   правилом выбора — `1c.testpilot.python` в `.dsh/1c/contour.json`
-   (иначе `.dsh`), затем `TESTPILOT_PYTHON`, затем стандартные пути
-   venv/pipx; тем же интерпретатором запускается MCP-запись `1c-testpilot`;
-   путь и источник печатает `doctor`; `PY` — путь из его вывода:
+1. **Разведка — живьём, не по памяти**: интерпретатор testpilot — выбранный
+   правилом выбора (полное правило — `docs/dsh-install.md`, раздел
+   «Интерпретатор testpilot и прогон pytest»); тем же интерпретатором
+   запускаются MCP-запись `1c-testpilot` и pytest через `run_e2e.sh`. `PY` —
+   интерпретатор из вывода `doctor`:
    ```bash
+   PY="$(python3 "$DSH_1C_ROOT/scripts/doctor.py" . --json --no-ping |
+     python3 -c 'import json, sys; data = json.load(sys.stdin); print(next(s["python"] for s in data["mcp"]["servers"] if s["name"] == "1c-testpilot"))')"
    TC1C_PROFILES_FILE=.dsh/1c/testpilot/profiles.yaml \
      "$PY" -c '
    from testpilot import Client

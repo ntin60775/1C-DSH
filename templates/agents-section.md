@@ -143,12 +143,11 @@ push; пропуск любого — отклонение от процедур
 
 Тесты агент пишет сам, все на pytest: юниты в `tests/unit/`, e2e в
 `tests/e2e/`. Прогон pytest — только
-`bash "$DSH_1C_ROOT/scripts/run_e2e.sh" [профиль] [TESTS…]`. Интерпретатор
-testpilot выбирается правилом: `1c.testpilot.python` в
-`.dsh/1c/contour.json` (иначе `.dsh`), затем `TESTPILOT_PYTHON`, затем
-стандартные пути venv/pipx; тем же интерпретатором запускается
-MCP-запись `1c-testpilot`, путь и источник печатает `doctor`. Юниты
-покрывают уровень логики 1С (execute_code);
+`bash "$DSH_1C_ROOT/scripts/run_e2e.sh" [профиль] [TESTS…]`; тем же
+интерпретатором запускается MCP-запись `1c-testpilot`, путь и источник
+печатает `doctor`. Интерпретатор testpilot — выбранный правилом выбора
+(полное правило — `docs/dsh-install.md`, раздел «Интерпретатор testpilot и
+прогон pytest»). Юниты покрывают уровень логики 1С (execute_code);
 e2e — поведение: write-first, readback, ЖР-сверка (инструмент `workflow`
 со скриптами `1c-e2e-author` / `1c-e2e-run` из репозитория контура) на
 уровнях API (HTTP) и GUI (testpilot). Данные — MCP `1c-db`; на
