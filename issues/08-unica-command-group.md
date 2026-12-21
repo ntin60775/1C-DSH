@@ -25,6 +25,14 @@ XML обработки не поправили файлом на `NavigationPane
    раздел виден в командном интерфейсе (testpilot), группа —
    `NavigationPanelOrdinary`.
 
+## Дополнение по сессии 02 site-integration (21.12.2026)
+
+Unica 0.18.0, тикет 02: новая команда `ЖурналОбмена` в новой обработке получила
+`<Group>FormNavigationPanelGoTo</Group>`. `command.set` поля `Group` не имеет,
+`props.set` к `Command` не применяется. Разовый обход — `NavigationPanelOrdinary`
+в XML обработки; после записи команда подсистемы видна, права и команда проверены
+тестом 02.
+
 ## Сделано (контурная часть)
 
 - Ограничение и рецепт разового обхода — `skills/1c-contour/SKILL.md`,
