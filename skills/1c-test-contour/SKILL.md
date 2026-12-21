@@ -68,7 +68,8 @@ Xvfb на каждый запуск) и сам гасится после про�
 1. **Разведка — живьём, не по памяти**: интерпретатор testpilot берётся
    правилом выбора — `1c.testpilot.python` в `.dsh/1c/contour.json`
    (иначе `.dsh`), затем `TESTPILOT_PYTHON`, затем стандартные пути
-   venv/pipx; путь и источник печатает `doctor`; `PY` — путь из его вывода:
+   venv/pipx; тем же интерпретатором запускается MCP-запись `1c-testpilot`;
+   путь и источник печатает `doctor`; `PY` — путь из его вывода:
    ```bash
    TC1C_PROFILES_FILE=.dsh/1c/testpilot/profiles.yaml \
      "$PY" -c '
