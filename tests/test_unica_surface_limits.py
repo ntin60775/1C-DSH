@@ -183,14 +183,16 @@ def main() -> int:
 	check("строки о черновике нет", "Черновик контурной части" not in issues_readme, "")
 
 	plans_readme = (ROOT / "docs" / "plans" / "README.md").read_text(encoding="utf-8")
-	open_section = section(plans_readme, "## Открытые")
-	check("спека в «Открытых»",
-	      open_section is not None and "unica-surface-limits.md" in open_section, "")
+	spec_text = (ROOT / "docs" / "plans" / "unica-surface-limits.md").read_text(encoding="utf-8")
+	unit = re.search(r"(?m)^unit:\s*(\S+)\s*$", spec_text)
+	unit_value = unit.group(1) if unit else ""
+	index_section = section(plans_readme, "## Завершённые" if unit_value == "done" else "## Открытые")
+	check(f"спека в индексе по unit: {unit_value}",
+	      index_section is not None and "unica-surface-limits.md" in index_section, "")
 
 	docstring = __doc__ or ""
 	anchors = re.findall(r"spec: docs/plans/unica-surface-limits\.md#(\S+)", docstring)
 	check("трассировка spec в docstring", len(anchors) >= 2, str(anchors))
-	spec_text = (ROOT / "docs" / "plans" / "unica-surface-limits.md").read_text(encoding="utf-8")
 	missing_anchors = [anchor for anchor in anchors if f"**{anchor}" not in spec_text]
 	check("якоря spec есть в спеке", not missing_anchors, str(missing_anchors))
 
