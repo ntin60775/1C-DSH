@@ -3,7 +3,7 @@ node_type: reference
 title: Unica: установка, версии, скиллы и MCP
 service: _platform
 status: active
-updated: 2026-12-18
+updated: 2026-12-21
 links:
   relates_to: [dsh-install.md, dsh-gates.md]
   implemented_by: [../unica.yaml, ../scripts/unica_bundle.py, ../scripts/unica_ping.py, ../src/unica-daemon.ts]

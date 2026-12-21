@@ -74,6 +74,10 @@ def recipes(section_text: str) -> list[str]:
 	return [part for part in parts if re.match(r"\d+\.\s", part)]
 
 
+def flat(text: str) -> str:
+	return " ".join(text.split())
+
+
 def main() -> int:
 	for path in (SKILL, DOC, TEMPLATE):
 		check(f"файл существует: {path.name}", path.is_file(), str(path))
@@ -84,13 +88,21 @@ def main() -> int:
 	doc_text = DOC.read_text(encoding="utf-8")
 	template_text = TEMPLATE.read_text(encoding="utf-8")
 
-	for marker in ("`write`/`edit`/`apply_patch`", "bash", "`sed -i`"):
-		check(f"канал эскалации назван: {marker}", marker in skill_text, "")
-	check("правило эскалации говорит о bash", "bash-запись не открывает" in skill_text, "")
+	invariants = section(skill_text, "## Инварианты (исполняются гейтами)") or ""
+	channel = ""
+	for part_text in invariants.split("\n\n"):
+		if "Эскалация открывает только файловые инструменты" in part_text:
+			channel = part_text
+			break
+	check("правило эскалации называет канал", bool(channel), "")
+	if channel:
+		for marker in ("`write`/`edit`/`apply_patch`", "bash", "`sed -i`"):
+			check(f"канал эскалации назван: {marker}", marker in channel, "")
 
 	limits = section(skill_text, "## Ограничения поверхности Unica")
 	check("раздел ограничений в скилле есть", limits is not None, "")
 	if limits is not None:
+		limits_flat = flat(limits)
 		for marker in (
 			"not_found / logical module owner descriptor is absent",
 			"CommandModule.bsl",
@@ -109,11 +121,11 @@ def main() -> int:
 		):
 			check(f"маркер раздела: {marker}", marker in limits, "")
 		check("правило снять строку после правки",
-		      "После правки убрать строку" in limits, "")
+		      "После правки убрать строку" in limits_flat, "")
 		check("фраза о поставщике и сроке",
-		      "Фикс — у поставщика Unica; контур срок не обещает." in limits, "")
+		      "Фикс — у поставщика Unica; контур срок не обещает." in limits_flat, "")
 		check("условие снятия ограничения",
-		      "Ограничение снимается после закрытия ишью Unica и повторения сценария на выпущенной версии." in limits,
+		      "Ограничение снимается после закрытия ишью Unica и повторения сценария на выпущенной версии." in limits_flat,
 		      "")
 		found = recipes(limits)
 		check("в разделе пять рецептов", len(found) == 5, str(len(found)))
@@ -127,6 +139,7 @@ def main() -> int:
 	doc_section = section(doc_text, "### Ограничения поверхности Unica, ждущие фикса")
 	check("подраздел docs есть", doc_section is not None, "")
 	if doc_section is not None:
+		doc_flat = flat(doc_section)
 		for marker in (
 			"../issues/07-unica-commandmodule-bsl.md",
 			"../issues/08-unica-command-group.md",
@@ -139,7 +152,7 @@ def main() -> int:
 		):
 			check(f"ссылка docs: {marker}", marker in doc_section, "")
 		check("фраза о поставщике и сроке в docs",
-		      "Фикс — у поставщика Unica; контур срок не обещает." in doc_section, "")
+		      "Фикс — у поставщика Unica; контур срок не обещает." in doc_flat, "")
 		for marker in DOC_FORBIDDEN:
 			check(f"в docs нет рецепта: {marker}", marker not in doc_section, "")
 		check("в docs нет корня «эскалац»", "эскалац" not in doc_section.lower(), "")
@@ -174,8 +187,12 @@ def main() -> int:
 	check("спека в «Открытых»",
 	      open_section is not None and "unica-surface-limits.md" in open_section, "")
 
-	check("трассировка spec в docstring",
-	      "spec: docs/plans/unica-surface-limits.md#" in (Path(__file__).read_text(encoding="utf-8")), "")
+	docstring = __doc__ or ""
+	anchors = re.findall(r"spec: docs/plans/unica-surface-limits\.md#(\S+)", docstring)
+	check("трассировка spec в docstring", len(anchors) >= 2, str(anchors))
+	spec_text = (ROOT / "docs" / "plans" / "unica-surface-limits.md").read_text(encoding="utf-8")
+	missing_anchors = [anchor for anchor in anchors if f"**{anchor}" not in spec_text]
+	check("якоря spec есть в спеке", not missing_anchors, str(missing_anchors))
 
 	return summary()
 
