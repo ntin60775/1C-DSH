@@ -3,7 +3,7 @@ node_type: plan
 title: "Один интерпретатор тестов testpilot и единая команда прогона pytest"
 service: _platform
 status: active
-unit: open
+unit: done
 upgrade: record
 updated: 2026-12-21
 tags: [plan, testpilot, pytest, worktree, contour]

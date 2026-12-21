@@ -114,7 +114,6 @@ python-набор (все `tests/test_*.py`) exit 0. Проверка имён �
 Открытых зацепок нет: [ишью 17](../../issues/17-testpilot-module-list-duplication.md)
 закрыт.
 
-sync: origin настроен; ветка в main не влита и не отправлена — по команде
-оператора.
+sync: origin настроен; ветка влита в main 21.12; push не выполнялся.
 
-Статус: принят 21.12 (ветка worktree-test-python-01; в main не влит).
+Статус: влит 21.12.
