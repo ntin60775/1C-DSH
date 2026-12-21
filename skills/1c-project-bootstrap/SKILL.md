@@ -30,9 +30,9 @@ whenToUse: "Проект 1С подключается к контуру (впе�
    JSON-форме: `{"1c": {"testpilot": {"python": "..."}}}`; пустое
    значение или отсутствие ключа — авто (`TESTPILOT_PYTHON`, затем
    стандартные пути venv/pipx). Тем же интерпретатором запускаются
-   MCP-запись `1c-testpilot` и pytest через `run_e2e.sh`; выбранный путь,
-   источник, импорт `pytest`, `onec_db`, `testpilot` и команду прогона
-   проверяет `doctor`.
+   MCP-запись `1c-testpilot` и pytest через `run_e2e.sh`; `doctor` печатает
+   выбранный путь, источник и команду прогона, проверяет импорт `pytest`,
+   `onec_db`, `testpilot`.
 2. **`.dsh/1c/testpilot/profiles.yaml`** — профили тестовых баз: создать,
    если нет; существующий сверить. Образец —
    `$DSH_1C_ROOT/templates/profiles.example.yaml`. Файл не коммитится:

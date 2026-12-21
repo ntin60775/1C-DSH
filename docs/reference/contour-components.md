@@ -131,9 +131,9 @@ Python — stdlib без зависимостей; bash — стартеры и 
 Резолвер — `scripts/contour_paths.py`, зеркало — `src/delivery/config.ts`.
 MCP-запись `1c-testpilot` и pytest (`scripts/run_e2e.sh` [профиль]
 [TESTS…]) используют один интерпретатор — выбранный правилом; shebang
-скрипта его не выбирает. Выбранный путь, источник, импорт `pytest`,
-`onec_db`, `testpilot` и команду прогона печатает `doctor`, а
-`init_worktree.sh` проверяет целевое дерево.
+скрипта его не выбирает. Выбранный путь, источник и команду прогона
+печатает `doctor`, он же проверяет импорт `pytest`, `onec_db`,
+`testpilot`; `init_worktree.sh` проверяет целевое дерево.
 
 ### Шаблоны и workflow
 
