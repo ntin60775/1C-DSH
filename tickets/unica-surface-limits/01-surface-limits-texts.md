@@ -42,3 +42,33 @@
 - Правка кода и скиллов Unica.
 - Правка гейтов, раннера и контракта операций.
 - Новые ишью в Unica, поставка контура в проекты парка, живой повтор сценария на Unica.
+
+## Панель
+
+Панель: reviewer-spec → minimax-high, high; reviewer-tests → minimax-high, high; reviewer-code → minimax-high, high; reviewer-kb → minimax-high, high. Паков нет, ролей паков нет.
+
+Агрегат прогона 1:
+- P2 — раздел ограничений пересказывает правило эскалации (reviewer-spec, reviewer-kb): раздел заменён ссылкой на правило, канал назван в инварианте 1.
+- P2 — нет файла приёмки оператора для К1.4 (reviewer-spec): создан `01-evidence/operator-acceptance.md`.
+- P2 — нет лога красноты на базовом коммите (reviewer-tests): в `surface-limits-texts.log` и `issues-index.log` добавлены прогон на `2fdf7cd` и зелёный grep на базе.
+- P2 — проверка трассировки `spec:` тавтологична (reviewer-tests, reviewer-code): тест разбирает docstring и сверяет якоря со спекой.
+- P2 — маркеры `bash`/`sed -i` зелёные уже на базе (reviewer-code): проверка канала эскалации ограничена абзацем правила, на базе красная.
+- P2 — нет строки «разбор расхождений» (reviewer-tests): добавлена строка в тикет.
+- P3 — `docs/UNICA.md` не обновлён `updated` (reviewer-kb): дата обновлена.
+- P3 — строка 91 символ при лимите 80 (reviewer-kb): переносы расставлены.
+
+Все замечания исправлены в этой ветке. Повторного прогона панели нет.
+
+## Отчёт прохода
+
+Сделано: раздел «Ограничения поверхности Unica» в скилле `1c-contour`, дополнение правила эскалации каналом, подраздел в `docs/UNICA.md`, отсылка в шаблоне, якорный тест `tests/test_unica_surface_limits.py`, логи в `01-evidence/`.
+
+Проверки: `python3 tests/test_unica_surface_limits.py` exit 0; `python3 tests/test_unica_versions.py` exit 0; оба линта фронтматтера exit 0; KB-линт `lint --strict` чисто; `pnpm test` exit 0 (624 теста); `pnpm typecheck` exit 0; весь python-набор exit 0; охранники `test_no_designer`, `test_ops_truth`, `test_unica_worktree_skill`, `test_unica_artifacts_skill` exit 0; греп `.forbidden-names.txt` по поставляемому слою чист; `git diff --name-only main...HEAD` — только пути Г4. Паков нет (`.agents/packs` отсутствует). Проверки prod тикетом не названы.
+
+К1.4: приёмка формулировок оператором записана в `01-evidence/operator-acceptance.md`.
+
+Открытых зацепок нет.
+
+sync: origin настроен; ветка влита в main; push — отдельной стадией.
+
+Статус: влит 21.12.
