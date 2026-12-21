@@ -1,29 +1,33 @@
 {
   "schema": "ontoship-upgrade-journal/1",
-  "base0": "076472683db025d4273f91e62505feae8b2d7bee",
-  "head": "96d543c66ed7bd87b67df61fc8070ad522e4ef54",
-  "target": "v3.1.0",
+  "base0": "96257fd19f77649918779b279d77ce325498676f",
+  "head": "96257fd19f77649918779b279d77ce325498676f",
+  "target": "v3.3.0",
   "packages": [
     {
       "id": "continue-state",
-      "verdict": "applicable"
+      "verdict": "skip",
+      "reason": "пакет пройден: запись v1.0.0 не новее версии потребителя v3.1.0"
     },
     {
       "id": "roles-layout",
-      "verdict": "applicable"
+      "verdict": "skip",
+      "reason": "предикат не выполнен: test -f .agents/config.toml"
     },
     {
       "id": "kb-dry-contract",
       "verdict": "skip",
-      "reason": "предикат не выполнен: ! bash \"$UPGRADE_PRODUCER/upgrade/packages/kb-dry-contract/apply.sh\" scan \"$UPGRADE_CONSUMER\""
+      "reason": "пакет пройден: запись v1.0.0 не новее версии потребителя v3.1.0"
     },
     {
       "id": "kb-plan-format",
-      "verdict": "applicable"
+      "verdict": "skip",
+      "reason": "пакет пройден: запись v2.0.0 не новее версии потребителя v3.1.0"
     },
     {
       "id": "operator-text-rule",
-      "verdict": "applicable"
+      "verdict": "skip",
+      "reason": "пакет пройден: запись v3.0.0 не новее версии потребителя v3.1.0"
     }
   ],
   "steps": [
@@ -51,88 +55,16 @@
       "index": 4,
       "type": "agent",
       "status": "done"
-    },
-    {
-      "package": "continue-state",
-      "index": 1,
-      "type": "agent",
-      "status": "done"
-    },
-    {
-      "package": "continue-state",
-      "index": 2,
-      "type": "run",
-      "status": "done"
-    },
-    {
-      "package": "continue-state",
-      "index": 3,
-      "type": "run",
-      "status": "done"
-    },
-    {
-      "package": "roles-layout",
-      "index": 1,
-      "type": "run",
-      "status": "done"
-    },
-    {
-      "package": "roles-layout",
-      "index": 2,
-      "type": "run",
-      "status": "done",
-      "artifacts": [
-        "/home/prog7/.dsh/state/ontoship/layouts.20261217T120049Z.yaml"
-      ]
-    },
-    {
-      "package": "roles-layout",
-      "index": 3,
-      "type": "run",
-      "status": "done"
-    },
-    {
-      "package": "kb-plan-format",
-      "index": 1,
-      "type": "run",
-      "status": "done"
-    },
-    {
-      "package": "kb-plan-format",
-      "index": 2,
-      "type": "run",
-      "status": "done"
-    },
-    {
-      "package": "kb-plan-format",
-      "index": 3,
-      "type": "check",
-      "status": "done"
-    },
-    {
-      "package": "operator-text-rule",
-      "index": 1,
-      "type": "run",
-      "status": "done"
-    },
-    {
-      "package": "operator-text-rule",
-      "index": 2,
-      "type": "check",
-      "status": "done"
     }
   ],
   "drift_skills": [
-    "critic",
-    "deliver",
-    "grilling",
-    "init",
-    "kb-curate",
-    "onto-doc",
-    "pack",
-    "ship",
-    "to-tickets"
+    "orchestrator"
   ],
   "supply_channel": "copy",
+  "touched": [
+    ".agents/skills/orchestrator/SKILL.md",
+    ".agents/ontoship.json",
+    ".gitignore"
+  ],
   "finished": true
 }
