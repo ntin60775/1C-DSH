@@ -15,6 +15,11 @@ invariant: docs/plans/tree-base-isolation.md, «Модель» — база во
  под базу ворктри), не перезаписывает существующее, не вкладывает каталоги
  при повторе, в конце печатает точный список недостающего; единая команда
  создания ворктри — `scripts/worktree_new.sh`.
+ spec: docs/plans/worktree-test-python.md#Г6 — init_worktree.sh проверяет
+ интерпретатор testpilot резолвером contour.json целевого дерева и импорт
+ pytest, onec_db, testpilot; неготовность — WARN с путём, источником,
+ причиной и модулями без падения инициализации; печатает команду
+ run_e2e.sh с корнем дерева и абсолютным путём пакета.
 
 Фикстуры — временный git-репозиторий с основным деревом и настоящим
 `git worktree`; ожидаемые пути берутся из раскладки фикстуры, не из кода
@@ -191,14 +196,23 @@ def set_python_key(root: Path, value: str) -> None:
 	path.write_text(json.dumps(data), encoding="utf-8")
 
 
-def fake_interpreter(path: Path, *, fail_modules=()) -> Path:
-	"""Фейковый Python: импорты перечисленных модулей дают ненулевой код."""
+def fake_interpreter(path: Path, *, fail_modules=(),
+                     error_modules=()) -> Path:
+	"""Фейковый Python: импорты перечисленных модулей дают ненулевой код.
+
+	`fail_modules` — нет модуля (`No module named`), `error_modules` — иная
+	ошибка интерпретатора при импорте.
+	"""
 	path.parent.mkdir(parents=True, exist_ok=True)
 	lines = ["#!/bin/sh"]
-	if fail_modules:
+	if fail_modules or error_modules:
 		lines += ['if [ "$1" = "-c" ]; then', '  case "$2" in']
 		for module in fail_modules:
 			lines.append(f'    "import {module}") echo "No module named {module}" >&2; exit 1;;')
+		for module in error_modules:
+			lines.append(
+				f'    "import {module}") echo "RuntimeError: поломка '
+				f'интерпретатора при импорте {module}" >&2; exit 1;;')
 		lines += ["  esac", "fi"]
 	lines.append("exit 0")
 	path.write_text("\n".join(lines) + "\n", encoding="utf-8")
@@ -213,7 +227,12 @@ def run_command(worktree: Path) -> str:
 
 
 def case_testpilot_env(base: Path) -> None:
-	"""Т3 (Г6): резолвер контура целевого дерева и команда run_e2e.sh."""
+	"""Т3: тестовое окружение testpilot целевого дерева и команда прогона.
+
+	spec: docs/plans/worktree-test-python.md#Г6 — резолвер по contour.json
+	целевого дерева (не основного), WARN с путём/источником/причиной/
+	модулями при неготовности, команда run_e2e.sh с абсолютным путём пакета.
+	"""
 	main = make_main(base / "tpenv")
 	seed_main(main, f"File={main}/build/ib")
 	pythons = base / "tpenv" / "pythons"
@@ -259,24 +278,61 @@ def case_testpilot_env(base: Path) -> None:
 	check("tpenv: при WARN команда прогона напечатана",
 	      run_command(worktree_missing) in out, out[-1200:])
 
-	# ── Отсутствующий модуль: WARN называет модуль и подсказку установки ──
-	no_module_python = fake_interpreter(pythons / "no-onec-db",
-	                                    fail_modules=("onec_db",))
-	worktree_module = add_worktree(main, base / "tpenv" / "wt-module")
-	set_python_key(worktree_module, str(no_module_python))
-	result = run_init(worktree_module)
+	# ── Отсутствующий модуль (каждый из трёх): WARN называет модуль и
+	# подсказку установки ──
+	for module in ("pytest", "onec_db", "testpilot"):
+		no_module_python = fake_interpreter(
+			pythons / f"no-{module}", fail_modules=(module,))
+		worktree_module = add_worktree(
+			main, base / "tpenv" / f"wt-module-{module}")
+		set_python_key(worktree_module, str(no_module_python))
+		result = run_init(worktree_module)
+		out = result.stdout + result.stderr
+		check(f"tpenv: нет {module} — init exit 0",
+		      result.returncode == 0, out[-1200:])
+		check(f"tpenv: WARN о {module} называет путь, источник, причину и модуль",
+		      "WARN: интерпретатор testpilot:" in out
+		      and str(no_module_python) in out
+		      and ".dsh/1c/contour.json: 1c.testpilot.python" in out
+		      and f"нет модулей: {module}" in out
+		      and "scripts/install_testpilot.sh" in out,
+		      out[-1200:])
+		check(f"tpenv: при WARN о {module} команда прогона напечатана",
+		      run_command(worktree_module) in out, out[-1200:])
+
+	# ── Иная ошибка интерпретатора при импорте: WARN отличает её от
+	# отсутствия модуля и называет причину ──
+	error_python = fake_interpreter(
+		pythons / "error-python", error_modules=("testpilot",))
+	worktree_error = add_worktree(main, base / "tpenv" / "wt-import-error")
+	set_python_key(worktree_error, str(error_python))
+	result = run_init(worktree_error)
 	out = result.stdout + result.stderr
-	check("tpenv: отсутствующий модуль — init exit 0", result.returncode == 0,
-	      out[-1200:])
-	check("tpenv: WARN называет путь, источник, причину и модуль",
+	check("tpenv: иная ошибка импорта — init exit 0",
+	      result.returncode == 0, out[-1200:])
+	check("tpenv: WARN отличает ошибку интерпретатора от отсутствия модуля",
 	      "WARN: интерпретатор testpilot:" in out
-	      and str(no_module_python) in out
+	      and str(error_python) in out
 	      and ".dsh/1c/contour.json: 1c.testpilot.python" in out
-	      and "нет модулей: onec_db" in out
+	      and "ошибка импорта: testpilot:" in out
+	      and "RuntimeError" in out
+	      and "нет модулей:" not in out
 	      and "scripts/install_testpilot.sh" in out,
 	      out[-1200:])
-	check("tpenv: при WARN о модуле команда прогона напечатана",
-	      run_command(worktree_module) in out, out[-1200:])
+
+	# ── Исчерпание источников: подсказка установки в WARN не дублируется
+	# после reason резолвера ──
+	worktree_nosource = add_worktree(
+		main, base / "tpenv" / "wt-no-source")
+	result = run_init(worktree_nosource)
+	out = result.stdout + result.stderr
+	check("tpenv: неготовый интерпретатор без источников — init exit 0",
+	      result.returncode == 0, out[-1200:])
+	check("tpenv: подсказка установки в WARN не дублируется",
+	      "WARN: интерпретатор testpilot:" in out
+	      and out.count("scripts/install_testpilot.sh") == 1
+	      and "модули не проверены" in out,
+	      out[-1200:])
 
 	# ── Явно невалидный путь ключа при живом стандартном venv: WARN без
 	# подмены стандартным интерпретатором ──

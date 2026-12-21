@@ -592,21 +592,40 @@ PY
 eval "$TP_ENV"
 TP_READY=0
 TP_MISSING=""
+TP_IMPORT_ERRORS=""
 if [[ "${TP_OK:-0}" == "1" ]]; then
 	TP_READY=1
 	for MODULE in pytest onec_db testpilot; do
-		if ! "$TP_PY" -c "import $MODULE" >/dev/null 2>&1; then
-			TP_READY=0
+		if IMPORT_ERR="$("$TP_PY" -c "import $MODULE" 2>&1)"; then
+			continue
+		fi
+		TP_READY=0
+		IMPORT_LAST="$(printf '%s\n' "$IMPORT_ERR" | tail -n 1)"
+		if [[ "$IMPORT_ERR" == *"No module named"* ]]; then
 			TP_MISSING="${TP_MISSING:+$TP_MISSING, }$MODULE"
+		else
+			TP_IMPORT_ERRORS="${TP_IMPORT_ERRORS:+$TP_IMPORT_ERRORS; }$MODULE: ${IMPORT_LAST:-импорт завершился с ошибкой}"
 		fi
 	done
 fi
 if [[ $TP_READY -eq 1 ]]; then
 	echo "✓ интерпретатор testpilot: $TP_PY ($TP_SOURCE); модули pytest, onec_db, testpilot — есть"
 elif [[ "${TP_OK:-0}" != "1" ]]; then
-	echo "⚠ WARN: интерпретатор testpilot: $TP_PY ($TP_SOURCE) — ${TP_REASON:-отказ резолвера}; модули не проверены (pytest, onec_db, testpilot); поставь окружение: scripts/install_testpilot.sh" >&2
+	TP_REASON_TEXT="${TP_REASON:-отказ резолвера}"
+	TP_HINT=""
+	if [[ "$TP_REASON_TEXT" != *"scripts/install_testpilot.sh"* ]]; then
+		TP_HINT="; поставь окружение: scripts/install_testpilot.sh"
+	fi
+	echo "⚠ WARN: интерпретатор testpilot: $TP_PY ($TP_SOURCE) — $TP_REASON_TEXT; модули не проверены (pytest, onec_db, testpilot)$TP_HINT" >&2
 else
-	echo "⚠ WARN: интерпретатор testpilot: $TP_PY ($TP_SOURCE) — нет модулей: $TP_MISSING; поставь окружение: scripts/install_testpilot.sh" >&2
+	TP_DETAIL=""
+	if [[ -n "$TP_MISSING" ]]; then
+		TP_DETAIL="нет модулей: $TP_MISSING"
+	fi
+	if [[ -n "$TP_IMPORT_ERRORS" ]]; then
+		TP_DETAIL="${TP_DETAIL:+$TP_DETAIL; }ошибка импорта: $TP_IMPORT_ERRORS"
+	fi
+	echo "⚠ WARN: интерпретатор testpilot: $TP_PY ($TP_SOURCE) — $TP_DETAIL; поставь окружение: scripts/install_testpilot.sh" >&2
 fi
 echo "Команда прогона: cd \"$WORKTREE\" && bash \"$SELF_DIR/run_e2e.sh\" [профиль] [TESTS…]"
 
