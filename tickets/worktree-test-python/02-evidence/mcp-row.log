@@ -1,5 +1,5 @@
 $ git rev-parse HEAD
-c123046cce668e50ffe7acc07727bdb8835c8819
+a813bb0f5fdd6de7d363b24b74fb1963ea39936a
 
 $ pnpm typecheck
 $ tsc -p tsconfig.json --noEmit
@@ -10,24 +10,24 @@ $ pnpm vitest run tests/unit/delivery.spec.ts tests/unit/delivery-mount.spec.ts
 
  RUN  v3.2.7 /home/prog7/home/dev/personal/1C-DSH/.agents/worktrees/worktree-test-python-01
 
- ✓ tests/unit/delivery-mount.spec.ts (17 tests) 24ms
- ✓ tests/unit/delivery.spec.ts (80 tests) 61ms
+ ✓ tests/unit/delivery-mount.spec.ts (17 tests) 25ms
+ ✓ tests/unit/delivery.spec.ts (83 tests) 65ms
 
  Test Files  2 passed (2)
-      Tests  97 passed (97)
-   Start at  13:06:44
-   Duration  449ms (transform 174ms, setup 0ms, collect 270ms, tests 85ms, environment 0ms, prepare 136ms)
+      Tests  100 passed (100)
+   Start at  13:14:36
+   Duration  475ms (transform 189ms, setup 0ms, collect 284ms, tests 90ms, environment 0ms, prepare 162ms)
 
 
 $? = 0
 
-# Проверка красноты на базовом коммите f5b5cac (без изменения ветки)
-$ BASE=f5b5cac; TMP=$(mktemp -d); git archive "$BASE" | tar -x -C "$TMP"
+# Проверка красноты на базовом коммите среза f02f8e6 (без изменения ветки)
+$ BASE=f02f8e6; TMP=$(mktemp -d); git archive "$BASE" | tar -x -C "$TMP"
 $ ln -s "$PWD/node_modules" "$TMP/node_modules"
 $ cp tests/unit/delivery.spec.ts tests/unit/delivery-mount.spec.ts "$TMP/tests/unit/"
 $ (cd "$TMP" && ./node_modules/.bin/vitest run tests/unit/delivery.spec.ts tests/unit/delivery-mount.spec.ts)
 
- RUN  v3.2.7 /tmp/tmp.PMyNH3D306
+ RUN  v3.2.7 /tmp/tmp.eqfDcwYxy3
 
  ❯ tests/unit/delivery-mount.spec.ts (17 tests | 1 failed) 28ms
    ✓ доставка контура > в 1С-проекте монтирует провайдер скиллов и три MCP-сервера 6ms
@@ -46,9 +46,9 @@ $ (cd "$TMP" && ./node_modules/.bin/vitest run tests/unit/delivery.spec.ts tests
    ✓ доставка контура > desired: заметки о стенде нет 1ms
    ✓ доставка контура > share: монтирует url владельца, заметка называет его 1ms
    × доставка контура > 1c-testpilot: command — выбранный Python из ключа, args — скрипт testpilot 7ms
-     → expected '/opt/testpilot/bin/1c-testpilot' to be '/tmp/dsh-1c-mount-pDuSi4/tools/python' // Object.is equality
+     → expected '/opt/testpilot/bin/1c-testpilot' to be '/tmp/dsh-1c-mount-MPrh1m/tools/python' // Object.is equality
    ✓ доставка контура > skip: ключ интерпретатора не добавляет 1c-testpilot в пропущенном ворктри 1ms
- ❯ tests/unit/delivery.spec.ts (80 tests | 33 failed) 69ms
+ ❯ tests/unit/delivery.spec.ts (83 tests | 36 failed) 79ms
    ✓ parseDbInstances > читает инстансы и подставляет имя каналом 2ms
    ✓ parseDbInstances > отбивает имя и канал вне набора matcher’а гейта 1ms
    ✓ parseDbInstances > отбивает табуляцию: YAML не разобран бы молча 0ms
@@ -56,10 +56,10 @@ $ (cd "$TMP" && ./node_modules/.bin/vitest run tests/unit/delivery.spec.ts tests
    ✓ actualDbUrl: четыре исхода верификации факта > умолчание без contour: no-fact, монтаж по желаемому url 2ms
    ✓ actualDbUrl: четыре исхода верификации факта > own: local.root совпал с деревом — фактический url 1ms
    ✓ actualDbUrl: четыре исхода верификации факта > foreign: чужой root — факт недействителен, монтаж по желаемому url 0ms
-   ✓ actualDbUrl: четыре исхода верификации факта > no-fact: local нет или в нём нет root 1ms
+   ✓ actualDbUrl: четыре исхода верификации факта > no-fact: local нет или в нём нет root 0ms
    ✓ actualDbUrl: четыре исхода верификации факта > port-foreign: порт факта держит живое чужое дерево 1ms
    ✓ actualDbUrl: четыре исхода верификации факта > port-foreign: желаемый порт занят чужим деревом даже без факта 1ms
-   ✓ actualDbUrl: четыре исхода верификации факта > port-foreign: неявный порт url — эффективный 80, как в python-зеркале 0ms
+   ✓ actualDbUrl: четыре исхода верификации факта > port-foreign: неявный порт url — эффективный 80, как в python-зеркале 1ms
    ✓ actualDbUrl: четыре исхода верификации факта > запись реестра с мёртвым pid владельцем не считается 2ms
    ✓ actualDbUrl: четыре исхода верификации факта > смена желаемого url снимает устаревший факт (no-fact) 0ms
    ✓ actualDbUrl: четыре исхода верификации факта > адрес станции КД берётся из contour.json 0ms
@@ -69,13 +69,13 @@ $ (cd "$TMP" && ./node_modules/.bin/vitest run tests/unit/delivery.spec.ts tests
      → (0 , resolveTestpilotPython) is not a function
    × resolveTestpilotPython: матрица резолвера Т1 > пустой ключ уступает TESTPILOT_PYTHON 1ms
      → (0 , resolveTestpilotPython) is not a function
-   × resolveTestpilotPython: матрица резолвера Т1 > пустой ключ и пустая переменная — «не задано» 0ms
+   × resolveTestpilotPython: матрица резолвера Т1 > пустой ключ и пустая переменная — «не задано» 1ms
      → (0 , resolveTestpilotPython) is not a function
    × resolveTestpilotPython: матрица резолвера Т1 > исчерпание источников: подсказка install_testpilot и стандартный venv 0ms
      → (0 , resolveTestpilotPython) is not a function
    × resolveTestpilotPython: матрица резолвера Т1 > стандартный venv раньше pipx; пустой env не мешает 1ms
      → (0 , resolveTestpilotPython) is not a function
-   × resolveTestpilotPython: матрица резолвера Т1 > pipx подхватывается, когда стандартного venv нет 0ms
+   × resolveTestpilotPython: матрица резолвера Т1 > pipx подхватывается, когда стандартного venv нет 1ms
      → (0 , resolveTestpilotPython) is not a function
    × resolveTestpilotPython: матрица резолвера Т1 > стандартный venv выбран без ключа и env 0ms
      → (0 , resolveTestpilotPython) is not a function
@@ -87,13 +87,13 @@ $ (cd "$TMP" && ./node_modules/.bin/vitest run tests/unit/delivery.spec.ts tests
      → (0 , resolveTestpilotPython) is not a function
    × resolveTestpilotPython: матрица резолвера Т1 > ~ в ключе раскрывается в домашний каталог 1ms
      → (0 , resolveTestpilotPython) is not a function
-   × resolveTestpilotPython: матрица резолвера Т1 > ~/ в TESTPILOT_PYTHON раскрывается 0ms
+   × resolveTestpilotPython: матрица резолвера Т1 > ~/ в TESTPILOT_PYTHON раскрывается 1ms
      → (0 , resolveTestpilotPython) is not a function
-   × resolveTestpilotPython: матрица резолвера Т1 > ~user не раскрывается — литерал от корня дерева 0ms
+   × resolveTestpilotPython: матрица резолвера Т1 > ~user не раскрывается — литерал от корня дерева 1ms
      → (0 , resolveTestpilotPython) is not a function
    × resolveTestpilotPython: матрица резолвера Т1 > по PATH интерпретатор не ищется 0ms
      → (0 , resolveTestpilotPython) is not a function
-   × resolveTestpilotPython: матрица резолвера Т1 > раскладка .dsh читается, когда .dsh/1c нет 0ms
+   × resolveTestpilotPython: матрица резолвера Т1 > раскладка .dsh читается, когда .dsh/1c нет 1ms
      → (0 , resolveTestpilotPython) is not a function
    × resolveTestpilotPython: матрица резолвера Т1 > .dsh/1c важнее .dsh при обеих раскладках 1ms
      → (0 , resolveTestpilotPython) is not a function
@@ -101,7 +101,7 @@ $ (cd "$TMP" && ./node_modules/.bin/vitest run tests/unit/delivery.spec.ts tests
      → (0 , resolveTestpilotPython) is not a function
    × resolveTestpilotPython: матрица резолвера Т1 > несуществующий путь ключа — отказ с источником и путём, без env/venv 1ms
      → (0 , resolveTestpilotPython) is not a function
-   × resolveTestpilotPython: матрица резолвера Т1 > несуществующий TESTPILOT_PYTHON — отказ с путём, без подмены venv 0ms
+   × resolveTestpilotPython: матрица резолвера Т1 > несуществующий TESTPILOT_PYTHON — отказ с путём, без подмены venv 1ms
      → (0 , resolveTestpilotPython) is not a function
    × resolveTestpilotPython: матрица резолвера Т1 > неисполняемый путь ключа — отказ с источником и путём 1ms
      → (0 , resolveTestpilotPython) is not a function
@@ -111,25 +111,31 @@ $ (cd "$TMP" && ./node_modules/.bin/vitest run tests/unit/delivery.spec.ts tests
      → (0 , resolveTestpilotPython) is not a function
    × resolveTestpilotPython: матрица резолвера Т1 > битый contour.json без env — кандидат из стандартного venv 1ms
      → (0 , resolveTestpilotPython) is not a function
-   × resolveTestpilotPython: матрица резолвера Т1 > битый contour.json без остальных источников — кандидат venv и подсказка 0ms
+   × resolveTestpilotPython: матрица резолвера Т1 > битый contour.json без остальных источников — кандидат venv и подсказка 1ms
      → (0 , resolveTestpilotPython) is not a function
-   × resolveTestpilotPython: матрица резолвера Т1 > не-UTF8 contour.json — отказ с именем файла 0ms
+   × resolveTestpilotPython: матрица резолвера Т1 > не-UTF8 contour.json — отказ с именем файла 1ms
+     → (0 , resolveTestpilotPython) is not a function
+   × resolveTestpilotPython: матрица резолвера Т1 > BOM в contour.json отвергается как в Python: не разобран (1:1) 1ms
+     → (0 , resolveTestpilotPython) is not a function
+   × resolveTestpilotPython: матрица резолвера Т1 > позиция отказа разбора совпадает с Python 1ms
+     → (0 , resolveTestpilotPython) is not a function
+   × resolveTestpilotPython: матрица резолвера Т1 > ошибка stat — «путь не проверяется» с причиной, а не «не существует» 1ms
      → (0 , resolveTestpilotPython) is not a function
    × resolveTestpilotPython: матрица резолвера Т1 > нестроковый ключ — отказ с файлом и ключом, кандидат из env 1ms
      → (0 , resolveTestpilotPython) is not a function
    ✓ readProject и mcpRows > собирает три базовые записи и инстанс мультистенда 2ms
-   × readProject и mcpRows > 1c-testpilot: выбранный Python в command, скрипт testpilot в args 4ms
+   × readProject и mcpRows > 1c-testpilot: выбранный Python в command, скрипт testpilot в args 5ms
      → expected '/home/tester/.local/bin/1c-testpilot' to be '/home/tester/.local/venvs/1c-testpilo…' // Object.is equality
-   × readProject и mcpRows > 1c-testpilot: ключ contour.json задаёт command, args — скрипт testpilot 1ms
-     → expected '/opt/testpilot/bin/1c-testpilot' to be '/tmp/dsh-1c-testpilot-row-spB6X9/cust…' // Object.is equality
+   × readProject и mcpRows > 1c-testpilot: ключ contour.json задаёт command, args — скрипт testpilot 2ms
+     → expected '/opt/testpilot/bin/1c-testpilot' to be '/tmp/dsh-1c-testpilot-row-C2Sbye/cust…' // Object.is equality
    × readProject и mcpRows > 1c-testpilot: отказ резолвера оставляет путь-кандидат ключа 1ms
-     → expected '/tmp/dsh-1c-testpilot-candidate-HCWeZ…' to be '/tmp/dsh-1c-testpilot-candidate-HCWeZ…' // Object.is equality
+     → expected '/tmp/dsh-1c-testpilot-candidate-vkyfU…' to be '/tmp/dsh-1c-testpilot-candidate-vkyfU…' // Object.is equality
    × readProject и mcpRows > 1c-testpilot: без ключа command из TESTPILOT_PYTHON 1ms
-     → expected '/home/tester/.local/bin/1c-testpilot' to be '/tmp/dsh-1c-testpilot-env-6AIk3P/env-…' // Object.is equality
+     → expected '/home/tester/.local/bin/1c-testpilot' to be '/tmp/dsh-1c-testpilot-env-3JsOma/env-…' // Object.is equality
    × readProject и mcpRows > 1c-testpilot: раскладка .dsh читает ключ, когда .dsh/1c/contour.json нет 1ms
-     → expected '/home/tester/.local/bin/1c-testpilot' to be '/tmp/dsh-1c-testpilot-flat-S0BCqj/fla…' // Object.is equality
+     → expected '/home/tester/.local/bin/1c-testpilot' to be '/tmp/dsh-1c-testpilot-flat-4yYnUd/fla…' // Object.is equality
    × readProject и mcpRows > 1c-testpilot: без ключа и env command — стандартный venv 1ms
-     → expected '/tmp/dsh-1c-testpilot-std-BbvF6L/home…' to be '/tmp/dsh-1c-testpilot-std-BbvF6L/home…' // Object.is equality
+     → expected '/tmp/dsh-1c-testpilot-std-b6XVc5/home…' to be '/tmp/dsh-1c-testpilot-std-b6XVc5/home…' // Object.is equality
    ✓ readProject и mcpRows > helper testpilot: form_details включён, TC1C_CODE_EPF — только из окружения хоста 1ms
    ✓ readProject и mcpRows > битый db-instances не роняет доставку, проблема названа 0ms
    ✓ раскладка и скиллы > корни скиллов: пакет контура и команды 0ms
@@ -138,7 +144,7 @@ $ (cd "$TMP" && ./node_modules/.bin/vitest run tests/unit/delivery.spec.ts tests
    ✓ resolveDb: own/share/desired/skip > own: свой факт и свободный порт — фактический url 1ms
    ✓ resolveDb: own/share/desired/skip > own при db-share: свой url побеждает шаринг 1ms
    ✓ resolveDb: own/share/desired/skip > share: url владельца по его верифицированному факту 1ms
-   ✓ resolveDb: own/share/desired/skip > share: владелец без факта — его желаемый url 2ms
+   ✓ resolveDb: own/share/desired/skip > share: владелец без факта — его желаемый url 1ms
    ✓ resolveDb: own/share/desired/skip > владелец-ворктри без действительного факта — пропуск `share-broken` 1ms
    ✓ resolveDb: own/share/desired/skip > share: владелец-ворктри с действительным фактом — его факт 1ms
    ✓ resolveDb: own/share/desired/skip > share: чужой local ворктри не мешает явному шарингу 1ms
@@ -163,12 +169,12 @@ $ (cd "$TMP" && ./node_modules/.bin/vitest run tests/unit/delivery.spec.ts tests
    ✓ resolveDb: own/share/desired/skip > skip: foreign-факт у ворктри без share 1ms
    ✓ resolveDb: own/share/desired/skip > skip: ключ интерпретатора не монтирует 1c-testpilot при пропуске стенда 1ms
 
-⎯⎯⎯⎯⎯⎯ Failed Tests 34 ⎯⎯⎯⎯⎯⎯⎯
+⎯⎯⎯⎯⎯⎯ Failed Tests 37 ⎯⎯⎯⎯⎯⎯⎯
 
  FAIL  tests/unit/delivery-mount.spec.ts > доставка контура > 1c-testpilot: command — выбранный Python из ключа, args — скрипт testpilot
-AssertionError: expected '/opt/testpilot/bin/1c-testpilot' to be '/tmp/dsh-1c-mount-pDuSi4/tools/python' // Object.is equality
+AssertionError: expected '/opt/testpilot/bin/1c-testpilot' to be '/tmp/dsh-1c-mount-MPrh1m/tools/python' // Object.is equality
 
-Expected: "/tmp/dsh-1c-mount-pDuSi4/tools/python"
+Expected: "/tmp/dsh-1c-mount-MPrh1m/tools/python"
 Received: "/opt/testpilot/bin/1c-testpilot"
 
  ❯ tests/unit/delivery-mount.spec.ts:447:40
@@ -179,7 +185,7 @@ Received: "/opt/testpilot/bin/1c-testpilot"
     448|       expect(mount?.config['command']).not.toBe(script)
     449|       expect(mount?.config['args']).toEqual([script])
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[1/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > ключ JSON-формы важнее TESTPILOT_PYTHON
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -192,7 +198,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:341:12
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[2/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > env без contour.json выбирается, источник TESTPILOT_PYTHON
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -205,7 +211,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:354:12
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[3/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > пустой ключ уступает TESTPILOT_PYTHON
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -218,7 +224,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:367:12
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[4/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > пустой ключ и пустая переменная — «не задано»
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -231,7 +237,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:379:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[5/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > исчерпание источников: подсказка install_testpilot и стандартный venv
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -244,7 +250,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:390:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[6/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > стандартный venv раньше pipx; пустой env не мешает
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -257,7 +263,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:401:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[7/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > pipx подхватывается, когда стандартного venv нет
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -270,7 +276,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:411:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[8/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > стандартный venv выбран без ключа и env
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -283,7 +289,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:421:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[9/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > неисполняемый стандартный venv не даёт ok — выбран pipx
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -296,7 +302,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:432:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[10/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > неисполняемый единственный стандартный venv — отказ, кандидат venv
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -309,7 +315,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:443:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[11/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > относительный путь ключа считается от корня дерева
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -322,7 +328,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:455:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[12/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > ~ в ключе раскрывается в домашний каталог
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -335,7 +341,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:465:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[13/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > ~/ в TESTPILOT_PYTHON раскрывается
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -348,7 +354,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:476:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[14/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > ~user не раскрывается — литерал от корня дерева
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -361,7 +367,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:486:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[15/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > по PATH интерпретатор не ищется
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -374,7 +380,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:498:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[16/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > раскладка .dsh читается, когда .dsh/1c нет
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -387,7 +393,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:510:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[17/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > .dsh/1c важнее .dsh при обеих раскладках
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -400,7 +406,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:523:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[18/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > существующий нечитаемый .dsh/1c/contour.json не уступает .dsh
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -413,7 +419,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:540:19
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[19/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > несуществующий путь ключа — отказ с источником и путём, без env/venv
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -426,7 +432,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:556:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[20/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > несуществующий TESTPILOT_PYTHON — отказ с путём, без подмены venv
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -439,7 +445,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:568:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[21/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > неисполняемый путь ключа — отказ с источником и путём
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -452,7 +458,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:581:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[22/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > неисполняемый TESTPILOT_PYTHON — отказ с источником
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -465,7 +471,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:593:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[23/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > битый contour.json — отказ с именем файла, кандидат из env
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -478,7 +484,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:605:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[24/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > битый contour.json без env — кандидат из стандартного venv
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -491,7 +497,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:616:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[25/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > битый contour.json без остальных источников — кандидат venv и подсказка
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -504,7 +510,7 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:627:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[26/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[26/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > не-UTF8 contour.json — отказ с именем файла
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -517,7 +523,46 @@ TypeError: (0 , resolveTestpilotPython) is not a function
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
  ❯ tests/unit/delivery.spec.ts:639:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[27/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[27/37]⎯
+
+ FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > BOM в contour.json отвергается как в Python: не разобран (1:1)
+TypeError: (0 , resolveTestpilotPython) is not a function
+ ❯ run tests/unit/delivery.spec.ts:333:5
+    331|   const pipxOf = (home: string): string => join(home, '.local', 'pipx'…
+    332|   const run = (root: string, home: string, env: Record<string, string>…
+    333|     resolveTestpilotPython(root, { env, home })
+       |     ^
+    334| 
+    335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
+ ❯ tests/unit/delivery.spec.ts:654:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[28/37]⎯
+
+ FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > позиция отказа разбора совпадает с Python
+TypeError: (0 , resolveTestpilotPython) is not a function
+ ❯ run tests/unit/delivery.spec.ts:333:5
+    331|   const pipxOf = (home: string): string => join(home, '.local', 'pipx'…
+    332|   const run = (root: string, home: string, env: Record<string, string>…
+    333|     resolveTestpilotPython(root, { env, home })
+       |     ^
+    334| 
+    335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
+ ❯ tests/unit/delivery.spec.ts:677:19
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[29/37]⎯
+
+ FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > ошибка stat — «путь не проверяется» с причиной, а не «не существует»
+TypeError: (0 , resolveTestpilotPython) is not a function
+ ❯ run tests/unit/delivery.spec.ts:333:5
+    331|   const pipxOf = (home: string): string => join(home, '.local', 'pipx'…
+    332|   const run = (root: string, home: string, env: Record<string, string>…
+    333|     resolveTestpilotPython(root, { env, home })
+       |     ^
+    334| 
+    335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
+ ❯ tests/unit/delivery.spec.ts:690:17
+
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[30/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > resolveTestpilotPython: матрица резолвера Т1 > нестроковый ключ — отказ с файлом и ключом, кандидат из env
 TypeError: (0 , resolveTestpilotPython) is not a function
@@ -528,9 +573,9 @@ TypeError: (0 , resolveTestpilotPython) is not a function
        |     ^
     334| 
     335|   it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
- ❯ tests/unit/delivery.spec.ts:649:17
+ ❯ tests/unit/delivery.spec.ts:702:17
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[28/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[31/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > readProject и mcpRows > 1c-testpilot: выбранный Python в command, скрипт testpilot в args
 AssertionError: expected '/home/tester/.local/bin/1c-testpilot' to be '/home/tester/.local/venvs/1c-testpilo…' // Object.is equality
@@ -538,101 +583,101 @@ AssertionError: expected '/home/tester/.local/bin/1c-testpilot' to be '/home/tes
 Expected: "/home/tester/.local/venvs/1c-testpilot/bin/python"
 Received: "/home/tester/.local/bin/1c-testpilot"
 
- ❯ tests/unit/delivery.spec.ts:718:39
-    716|       const decision = resolveDb(project(tree.root), reading, env.DSH_…
-    717|       const rows = mcpRows(project(tree.root), reading, { packageRoot:…
-    718|       expect(rows[0]?.config.command).toBe('/home/tester/.local/venvs/…
+ ❯ tests/unit/delivery.spec.ts:771:39
+    769|       const decision = resolveDb(project(tree.root), reading, env.DSH_…
+    770|       const rows = mcpRows(project(tree.root), reading, { packageRoot:…
+    771|       expect(rows[0]?.config.command).toBe('/home/tester/.local/venvs/…
        |                                       ^
-    719|       expect(rows[0]?.config.args).toEqual(['/home/tester/.local/bin/1…
-    720|       const overridden = mcpRows(project(tree.root), reading, {
+    772|       expect(rows[0]?.config.args).toEqual(['/home/tester/.local/bin/1…
+    773|       const overridden = mcpRows(project(tree.root), reading, {
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[29/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[32/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > readProject и mcpRows > 1c-testpilot: ключ contour.json задаёт command, args — скрипт testpilot
-AssertionError: expected '/opt/testpilot/bin/1c-testpilot' to be '/tmp/dsh-1c-testpilot-row-spB6X9/cust…' // Object.is equality
+AssertionError: expected '/opt/testpilot/bin/1c-testpilot' to be '/tmp/dsh-1c-testpilot-row-C2Sbye/cust…' // Object.is equality
 
-Expected: "/tmp/dsh-1c-testpilot-row-spB6X9/custom/bin/python"
+Expected: "/tmp/dsh-1c-testpilot-row-C2Sbye/custom/bin/python"
 Received: "/opt/testpilot/bin/1c-testpilot"
 
- ❯ tests/unit/delivery.spec.ts:755:41
-    753|           env: { DSH_1C_STATE_DIR: stateDir, DSH_1C_TESTPILOT: script …
-    754|         }, decision)
-    755|         expect(rows[0]?.config.command).toBe(python)
+ ❯ tests/unit/delivery.spec.ts:808:41
+    806|           env: { DSH_1C_STATE_DIR: stateDir, DSH_1C_TESTPILOT: script …
+    807|         }, decision)
+    808|         expect(rows[0]?.config.command).toBe(python)
        |                                         ^
-    756|         expect(rows[0]?.config.args).toEqual([script])
-    757|         expect(rows[0]?.config.command).not.toBe(script)
+    809|         expect(rows[0]?.config.args).toEqual([script])
+    810|         expect(rows[0]?.config.command).not.toBe(script)
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[30/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[33/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > readProject и mcpRows > 1c-testpilot: отказ резолвера оставляет путь-кандидат ключа
-AssertionError: expected '/tmp/dsh-1c-testpilot-candidate-HCWeZ…' to be '/tmp/dsh-1c-testpilot-candidate-HCWeZ…' // Object.is equality
+AssertionError: expected '/tmp/dsh-1c-testpilot-candidate-vkyfU…' to be '/tmp/dsh-1c-testpilot-candidate-vkyfU…' // Object.is equality
 
-Expected: "/tmp/dsh-1c-testpilot-candidate-HCWeZ0/missing/python"
-Received: "/tmp/dsh-1c-testpilot-candidate-HCWeZ0/home/.local/bin/1c-testpilot"
+Expected: "/tmp/dsh-1c-testpilot-candidate-vkyfU7/missing/python"
+Received: "/tmp/dsh-1c-testpilot-candidate-vkyfU7/home/.local/bin/1c-testpilot"
 
- ❯ tests/unit/delivery.spec.ts:792:41
-    790|         }, decision)
-    791|         expect(rows.map((row) => row.config.serverName)).toContain('1c…
-    792|         expect(rows[0]?.config.command).toBe(missing)
+ ❯ tests/unit/delivery.spec.ts:845:41
+    843|         }, decision)
+    844|         expect(rows.map((row) => row.config.serverName)).toContain('1c…
+    845|         expect(rows[0]?.config.command).toBe(missing)
        |                                         ^
-    793|         expect(rows[0]?.config.command).not.toBe(standard)
-    794|         expect(rows[0]?.config.args).toEqual([join(home, '.local', 'bi…
+    846|         expect(rows[0]?.config.command).not.toBe(standard)
+    847|         expect(rows[0]?.config.args).toEqual([join(home, '.local', 'bi…
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[31/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[34/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > readProject и mcpRows > 1c-testpilot: без ключа command из TESTPILOT_PYTHON
-AssertionError: expected '/home/tester/.local/bin/1c-testpilot' to be '/tmp/dsh-1c-testpilot-env-6AIk3P/env-…' // Object.is equality
+AssertionError: expected '/home/tester/.local/bin/1c-testpilot' to be '/tmp/dsh-1c-testpilot-env-3JsOma/env-…' // Object.is equality
 
-Expected: "/tmp/dsh-1c-testpilot-env-6AIk3P/env-python"
+Expected: "/tmp/dsh-1c-testpilot-env-3JsOma/env-python"
 Received: "/home/tester/.local/bin/1c-testpilot"
 
- ❯ tests/unit/delivery.spec.ts:823:41
-    821|           env: { DSH_1C_STATE_DIR: stateDir, TESTPILOT_PYTHON: python …
-    822|         }, decision)
-    823|         expect(rows[0]?.config.command).toBe(python)
+ ❯ tests/unit/delivery.spec.ts:876:41
+    874|           env: { DSH_1C_STATE_DIR: stateDir, TESTPILOT_PYTHON: python …
+    875|         }, decision)
+    876|         expect(rows[0]?.config.command).toBe(python)
        |                                         ^
-    824|         expect(rows[0]?.config.args).toEqual(['/home/tester/.local/bin…
-    825|       } finally {
+    877|         expect(rows[0]?.config.args).toEqual(['/home/tester/.local/bin…
+    878|       } finally {
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[32/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[35/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > readProject и mcpRows > 1c-testpilot: раскладка .dsh читает ключ, когда .dsh/1c/contour.json нет
-AssertionError: expected '/home/tester/.local/bin/1c-testpilot' to be '/tmp/dsh-1c-testpilot-flat-S0BCqj/fla…' // Object.is equality
+AssertionError: expected '/home/tester/.local/bin/1c-testpilot' to be '/tmp/dsh-1c-testpilot-flat-4yYnUd/fla…' // Object.is equality
 
-Expected: "/tmp/dsh-1c-testpilot-flat-S0BCqj/flat-python"
+Expected: "/tmp/dsh-1c-testpilot-flat-4yYnUd/flat-python"
 Received: "/home/tester/.local/bin/1c-testpilot"
 
- ❯ tests/unit/delivery.spec.ts:851:41
-    849|         const decision = resolveDb(project(tree.root), reading, stateD…
-    850|         const rows = mcpRows(project(tree.root), reading, { packageRoo…
-    851|         expect(rows[0]?.config.command).toBe(python)
+ ❯ tests/unit/delivery.spec.ts:904:41
+    902|         const decision = resolveDb(project(tree.root), reading, stateD…
+    903|         const rows = mcpRows(project(tree.root), reading, { packageRoo…
+    904|         expect(rows[0]?.config.command).toBe(python)
        |                                         ^
-    852|         expect(rows[0]?.config.args).toEqual(['/home/tester/.local/bin…
-    853|       } finally {
+    905|         expect(rows[0]?.config.args).toEqual(['/home/tester/.local/bin…
+    906|       } finally {
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[33/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[36/37]⎯
 
  FAIL  tests/unit/delivery.spec.ts > readProject и mcpRows > 1c-testpilot: без ключа и env command — стандартный venv
-AssertionError: expected '/tmp/dsh-1c-testpilot-std-BbvF6L/home…' to be '/tmp/dsh-1c-testpilot-std-BbvF6L/home…' // Object.is equality
+AssertionError: expected '/tmp/dsh-1c-testpilot-std-b6XVc5/home…' to be '/tmp/dsh-1c-testpilot-std-b6XVc5/home…' // Object.is equality
 
-Expected: "/tmp/dsh-1c-testpilot-std-BbvF6L/home/.local/venvs/1c-testpilot/bin/python"
-Received: "/tmp/dsh-1c-testpilot-std-BbvF6L/home/.local/bin/1c-testpilot"
+Expected: "/tmp/dsh-1c-testpilot-std-b6XVc5/home/.local/venvs/1c-testpilot/bin/python"
+Received: "/tmp/dsh-1c-testpilot-std-b6XVc5/home/.local/bin/1c-testpilot"
 
- ❯ tests/unit/delivery.spec.ts:882:41
-    880|           env: { DSH_1C_STATE_DIR: stateDir },
-    881|         }, decision)
-    882|         expect(rows[0]?.config.command).toBe(python)
+ ❯ tests/unit/delivery.spec.ts:935:41
+    933|           env: { DSH_1C_STATE_DIR: stateDir },
+    934|         }, decision)
+    935|         expect(rows[0]?.config.command).toBe(python)
        |                                         ^
-    883|         expect(rows[0]?.config.args).toEqual([join(home, '.local', 'bi…
-    884|       } finally {
+    936|         expect(rows[0]?.config.args).toEqual([join(home, '.local', 'bi…
+    937|       } finally {
 
-⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[34/34]⎯
+⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯⎯[37/37]⎯
 
 
  Test Files  2 failed (2)
-      Tests  34 failed | 63 passed (97)
-   Start at  13:06:39
-   Duration  481ms (transform 161ms, setup 0ms, collect 243ms, tests 97ms, environment 0ms, prepare 141ms)
+      Tests  37 failed | 63 passed (100)
+   Start at  13:14:37
+   Duration  483ms (transform 202ms, setup 0ms, collect 261ms, tests 107ms, environment 0ms, prepare 154ms)
 
 
 $? = 1
