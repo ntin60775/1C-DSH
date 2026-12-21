@@ -36,5 +36,5 @@ escalation после записи убраны).
 - Временный обход — две строки `.dsh/1c/unica-gate-escalations.txt` для
   `Ext/Form.xml` формы журнала; после записи убраны.
 - Ишью в Unica заведено: `IngvarConsulting/unica#3770` (открыто).
-- Контурная часть не сделана: рецепта в `skills/1c-contour` и ссылки в
-  `docs/UNICA.md` нет.
+- Контурная часть сделана: рецепт в навыке `1c-contour`, ссылка в
+  `docs/UNICA.md`, якорь в тесте.

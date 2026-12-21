@@ -26,6 +26,7 @@ RECIPE_MARKERS = [
 	("FormNavigationPanelGoTo", "NavigationPanelOrdinary", "Group"),
 	("SubsystemsVisibility", "Ext/CommandInterface.xml"),
 	("CommonCommand", "Delete File", "Configuration.xml"),
+	("HorizontalStretch", "AutoMaxWidth"),
 ]
 
 DOC_FORBIDDEN = (
@@ -49,6 +50,7 @@ ISSUE_PROJECTIONS = (
 	("09-unica-subsystem-visibility.md", "IngvarConsulting/unica/issues/3763"),
 	("10-unica-progressbar-field.md", "IngvarConsulting/unica/issues/3764"),
 	("11-unica-commoncommand.md", "IngvarConsulting/unica/issues/3765"),
+	("19-unica-form-group-stretch.md", "IngvarConsulting/unica/issues/3770"),
 )
 
 
@@ -128,7 +130,7 @@ def main() -> int:
 		      "Ограничение снимается после закрытия ишью Unica и повторения сценария на выпущенной версии." in limits_flat,
 		      "")
 		found = recipes(limits)
-		check("в разделе пять рецептов", len(found) == 5, str(len(found)))
+		check("в разделе шесть рецептов", len(found) == 6, str(len(found)))
 		for number, item in enumerate(found, 1):
 			check(f"рецепт {number} ссылается на эскалацию",
 			      "эскалац" in item.lower(), item[:120])
@@ -146,9 +148,11 @@ def main() -> int:
 			"../issues/09-unica-subsystem-visibility.md",
 			"../issues/10-unica-progressbar-field.md",
 			"../issues/11-unica-commoncommand.md",
+			"../issues/19-unica-form-group-stretch.md",
 			"#3763",
 			"#3764",
 			"#3765",
+			"#3770",
 		):
 			check(f"ссылка docs: {marker}", marker in doc_section, "")
 		check("фраза о поставщике и сроке в docs",

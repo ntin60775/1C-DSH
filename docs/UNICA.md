@@ -430,6 +430,11 @@ Unica; контур его обходит, не правя ни плагин, н
   удаляется поверхностью —
   [ишью 11](../issues/11-unica-commoncommand.md),
   [Unica #3765](https://github.com/IngvarConsulting/unica/issues/3765).
+- **Растяжение группы формы и поля.** Группа формы не принимает
+  `HorizontalStretch`, `props.set` отвечает `bad_value`; у существующего
+  поля не меняется `AutoMaxWidth` —
+  [ишью 19](../issues/19-unica-form-group-stretch.md),
+  [Unica #3770](https://github.com/IngvarConsulting/unica/issues/3770).
 
 ## Траблшутинг
 
