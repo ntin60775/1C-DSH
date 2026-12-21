@@ -24,7 +24,8 @@
 			"1c-testpilot": [
 				"tc_execute_code",
 				"tc_execute_query",
-				"tc_execute_custom_bsl_function"
+				"tc_execute_custom_bsl_function",
+				"tc_run_compatible_scenario"
 			],
 			"1c-db": [
 				"execute_code",

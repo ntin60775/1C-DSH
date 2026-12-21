@@ -136,6 +136,20 @@ describe('mcp: раскладка и поверхность', () => {
     rmSync(fixture.root, { recursive: true, force: true })
   })
 
+  it('совместимый сценарий Testpilot — опасный инструмент по умолчанию', () => {
+    const fixture = createFixture()
+    const call: GateCall = {
+      tool: 'mcp__1c-testpilot__tc_run_compatible_scenario',
+      args: { framework: 'vanessa', path: 'tests/a.feature' },
+      cwd: fixture.tree,
+    }
+    expect(mcpPre(call, resolveProject(fixture.tree), stateOf(fixture))).toMatchObject({
+      kind: 'deny',
+      code: 'mcp-unsafe',
+    })
+    rmSync(fixture.root, { recursive: true, force: true })
+  })
+
   it('серверный профиль в строку подключения не разрешается', () => {
     const fixture = createFixture({
       write: {

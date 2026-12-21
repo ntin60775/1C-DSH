@@ -36,7 +36,12 @@ export const STAND_RULE = 'stand-lock'
 
 /** Опасные инструменты по умолчанию: сервер → короткие имена. */
 export const DEFAULT_DANGEROUS: Readonly<Record<string, readonly string[]>> = {
-  '1c-testpilot': ['tc_execute_code', 'tc_execute_query', 'tc_execute_custom_bsl_function'],
+  '1c-testpilot': [
+    'tc_execute_code',
+    'tc_execute_query',
+    'tc_execute_custom_bsl_function',
+    'tc_run_compatible_scenario',
+  ],
   '1c-db': ['execute_code', 'submit_for_deanonymization', 'restart_1c_session', 'close_1c_session'],
 }
 

@@ -23,6 +23,30 @@
     ]
   },
   {
+    "id": "mcp-prod-blocks-compatible-scenario",
+    "describe": "прод-контур блокирует совместимый сценарий Testpilot",
+    "gate": "mcp",
+    "steps": [
+      {
+        "phase": "pre",
+        "call": {
+          "tool": "mcp__1c-testpilot__tc_run_compatible_scenario",
+          "args": {
+            "framework": "vanessa",
+            "path": "tests/a.feature"
+          }
+        },
+        "expect": {
+          "decision": "deny",
+          "code": "mcp-unsafe",
+          "reasonIncludes": [
+            "меняет данные/состояние базы"
+          ]
+        }
+      }
+    ]
+  },
+  {
     "id": "mcp-test-contour-allows",
     "describe": "тест-контур пропускает изменяющий вызов",
     "gate": "mcp",
