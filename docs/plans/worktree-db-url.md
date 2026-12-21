@@ -3,7 +3,7 @@ node_type: plan
 title: "Адрес 1c-db из ворктри: действительный факт своего дерева или годный db-share, иначе отказ"
 service: _platform
 status: active
-unit: open
+unit: done
 upgrade: record
 updated: 2026-12-21
 tags: [plan, delivery, mcp, worktree, contour]
