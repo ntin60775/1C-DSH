@@ -80,17 +80,15 @@ fi
 PY="$E2E_PYTHON"
 echo "→ интерпретатор testpilot: $PY ($E2E_PYTHON_SOURCE)" >&2
 
-if [ ! -x "$PY" ]; then
-	echo "✗ интерпретатор testpilot: $PY ($E2E_PYTHON_SOURCE) не исполняется" >&2
-	echo "  поставь окружение: scripts/install_testpilot.sh" >&2
-	exit 2
-fi
 for MODULE in pytest onec_db testpilot; do
-	if ! "$PY" -c "import $MODULE" >/dev/null 2>&1; then
+	IMPORT_ERR="$("$PY" -c "import $MODULE" 2>&1)" || {
 		echo "✗ интерпретатор testpilot: $PY — нет модуля $MODULE" >&2
+		if [ -n "$IMPORT_ERR" ]; then
+			echo "  причина: $IMPORT_ERR" >&2
+		fi
 		echo "  поставь окружение: scripts/install_testpilot.sh" >&2
 		exit 2
-	fi
+	}
 done
 
 PROFILES="$ROOT/.dsh/1c/testpilot/profiles.yaml"

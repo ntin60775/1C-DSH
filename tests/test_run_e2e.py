@@ -14,11 +14,13 @@ testpilot и -m pytest, остальное — настоящий python3, чт�
 скрипта исполнились; вызовы пишутся в fakepy.log (проверка отсутствия
 pip install). Свип — заглушка рядом со скриптом и записывает --url.
 
-target: Г3/Г4 спеки worktree-test-python — путь и источник до прогона и
-в E2E_SUMMARY_JSON (python/python_source), явно негодный путь при живом
+spec: docs/plans/worktree-test-python.md#Г3 — путь и источник до прогона
+и в E2E_SUMMARY_JSON (python/python_source), явно негодный путь при живом
 стандартном venv без подмены, битый contour.json с именем файла,
-отсутствие pytest/onec_db/testpilot — exit 2 с модулем и подсказкой,
-настоящее git-ворктри с нестандартным значением ключа.
+отсутствие pytest/onec_db/testpilot — exit 2 с модулем, причиной и
+подсказкой, вызовов pip install нет.
+spec: docs/plans/worktree-test-python.md#Г4 — настоящее git-ворктри с
+нестандартным значением ключа: pytest запущен его интерпретатором.
 Запуск: python3 tests/test_run_e2e.py
 """
 import json
@@ -40,11 +42,20 @@ printf '%s\\n' "$*" >> "$(dirname "$0")/fakepy.log"
 if [ "$1" = "-c" ]; then
 	case "$2" in
 		"import pytest")
-			if [ "${FAKE_MISSING:-}" = "pytest" ]; then exit 1; fi ;;
+			if [ "${FAKE_MISSING:-}" = "pytest" ]; then
+				echo "ModuleNotFoundError: No module named 'pytest'" >&2
+				exit 1
+			fi ;;
 		"import onec_db")
-			if [ "${FAKE_MISSING:-}" = "onec_db" ]; then exit 1; fi ;;
+			if [ "${FAKE_MISSING:-}" = "onec_db" ]; then
+				echo "ModuleNotFoundError: No module named 'onec_db'" >&2
+				exit 1
+			fi ;;
 		"import testpilot")
-			if [ "${FAKE_MISSING:-}" = "testpilot" ]; then exit 1; fi ;;
+			if [ "${FAKE_MISSING:-}" = "testpilot" ]; then
+				echo "ModuleNotFoundError: No module named 'testpilot'" >&2
+				exit 1
+			fi ;;
 	esac
 	exit 0
 fi
@@ -301,8 +312,9 @@ def main() -> int:
 			r = run(proj, py, "main", "tests/e2e",
 			        env_extra={"FAKE_MISSING": module})
 			out = r.stdout + r.stderr
-			check(f"нет модуля {module}: exit 2 с путём, модулем и подсказкой",
+			check(f"нет модуля {module}: exit 2 с путём, модулем, причиной и подсказкой",
 			      r.returncode == 2 and str(py) in out and module in out
+			      and f"No module named '{module}'" in out
 			      and "scripts/install_testpilot.sh" in out, out[:500])
 			check(f"нет модуля {module}: pip install не вызывается",
 			      "pip" not in fake_log(proj), fake_log(proj)[:300])

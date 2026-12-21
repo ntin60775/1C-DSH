@@ -50,6 +50,9 @@ Python; `bash scripts/run_e2e.sh main tests/e2e` печатает
 | К1.3 | Г4 | tickets/worktree-test-python/01-evidence/worktree-run.log | probe tickets/worktree-test-python/01-evidence/worktree-run.log | В фикстурном git-репозитории создано настоящее ворктри; его `.dsh/1c/contour.json` задаёт нестандартное значение `1c.testpilot.python`; `run_e2e.sh` запускает pytest именно этим интерпретатором (фейковый интерпретатор пишет свой путь в файл результата), а не системным `python3`, стандартным venv или значением основного дерева; путь назван в отчёте; на базовом коммите ключ не читается — тест падает |
 | К1.4 | Г3 | tickets/worktree-test-python/01-evidence/run-e2e-sessions.log | probe tickets/worktree-test-python/01-evidence/run-e2e-sessions.log | Инвариант (источник: `tests/test_run_e2e_sessions.py`, шапка `invariant:`; `docs/plans/e2e-client-lifecycle.md`, «Критерии готовности» Г8 — одна сводка, деление сеансов, сбор упал — прогон не теряется, глоб без совпадений — exit 2): `python3 tests/test_run_e2e_sessions.py` exit 0 после перевода теста на фейковый интерпретатор с импортами |
 
+Разбор расхождений: не было — прогоны критериев К1.1–К1.4 совпали
+с ожидаемым результатом; замечания панели ревью исправлены в той же ветке.
+
 ## Носители
 
 `scripts/contour_paths.py`, `scripts/run_e2e.sh`,
