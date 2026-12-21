@@ -35,3 +35,12 @@
 - [14 — Ворктри до подъёма своего стенда смотрит 1c_db.url в основную ИБ](14-worktree-db-url-main.md) — open; метки: bug
 - [15 — Сессия стартует с погашенным 1c-db: MCP-инструменты не смонтированы до ручного подъёма](15-1c-db-proxy-not-started.md) — open; метки: enhancement
 - [16 — 1С: post-merge bsl-анализ и review-worktree для Unica Designer](16-post-merge-analyzer-designer-review.md) — open; метки: enhancement
+
+## Очередь
+
+Открытые ишью в порядке выполнения; порядок — по эффекту на разработку 1С.
+
+- В работе: 14, 03 (юниты `worktree-db-url`, `worktree-test-python`).
+- Далее: 05 → 06 → 02 → 04 → 16 → 15.
+- Ждёт Unica: 07, 08, 09 (проекция — `IngvarConsulting/unica#3763`), 10, 11 (ишью ещё не заведено).
+- Черновик контурной части по ограничениям поверхности Unica: `docs/plans/unica-surface-limits.md`, юнит не открыт.

@@ -3,7 +3,7 @@
 - Статус: open
 - Метки: bug
 - Источник: сессия
-- Проекция: —
+- Проекция: https://github.com/IngvarConsulting/unica/issues/3763
 
 ## Что не так
 
