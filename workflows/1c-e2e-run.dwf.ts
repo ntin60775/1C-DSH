@@ -112,8 +112,8 @@ if (run.exitCode !== 0 || (run.summary !== null && run.summary.collected === 0))
 			"не чиня ничего: только диагноз и конкретное предложение. Можешь читать " +
 			"test-results/ (артефакты, скриншоты, junit), сами тесты tests/e2e/, и при " +
 			"необходимости развести форму Python API testpilot " +
-			"(интерпретатор — по правилу выбора: 1c.testpilot.python в .dsh/1c/contour.json, " +
-			"затем TESTPILOT_PYTHON, затем стандартные пути venv/pipx; путь печатает doctor; " +
+			"(интерпретатор — по правилу выбора: 1c.testpilot.python в .dsh/1c/contour.json " +
+			"(иначе .dsh), затем TESTPILOT_PYTHON, затем стандартные пути venv/pipx; путь печатает doctor; " +
 			"Client из testpilot, профиль из .dsh/1c/testpilot/profiles.yaml). " +
 			"Канон — скилл 1c-test-contour ($DSH_1C_ROOT/skills/1c-test-contour/SKILL.md). " +
 			"Базу не мутируй: только чтение форм/данных.",

@@ -99,9 +99,9 @@ whenToUse: "Проект 1С подключается к контуру (впе�
    живое состояние проекта); каждое действие — в отчёте. Затем
    `/1c-doctor` — все проверки зелёные; раздел `mcp` называет выбранный
    интерпретатор testpilot, проверяет импорт `pytest`, `onec_db`,
-   `testpilot` и печатает команду `run_e2e.sh`; тестовый unica-вызов
-   (`mcp__unica__view {}`) отвечает и показывает `workspaceRoot` корня
-   проекта.
+   `testpilot` и печатает команду прогона с `run_e2e.sh`; тестовый
+   unica-вызов (`mcp__unica__view {}`) отвечает и показывает `workspaceRoot`
+   корня проекта.
 9. **E2E/API-ритуал** (после зелёного doctor): GUI-e2e — прогон
    `bash "$DSH_1C_ROOT/scripts/run_e2e.sh" <профиль>`; API — публикация
    `bash "$DSH_1C_ROOT/scripts/publish_ib.sh" start` (порт в
@@ -202,8 +202,9 @@ doctor сверяет наличие пака стиля (раздел project, 
 6. **Реестр потребителей**: `deploy_log` и `acceptance` — append-only
    записью о переводе и doctor; прошлые записи не правятся.
 7. **Проверка**: `/1c-doctor` зелёный (раздел `mcp` называет выбранный
-   интерпретатор testpilot и команду `run_e2e.sh`); `git ls-files .zcode
-   .omp` пуст; `diff -q` копии `.dsh/1c/templates/agents-section.md` с
+   интерпретатор testpilot и команду прогона с `run_e2e.sh`);
+   `git ls-files .zcode .omp` пуст; `diff -q` копии
+   `.dsh/1c/templates/agents-section.md` с
    `$DSH_1C_ROOT/templates/agents-section.md` молчит; grep из п. 5 —
    только история. Коммит проекта — за владельцем: удаление
    tracked-файлов его решение.

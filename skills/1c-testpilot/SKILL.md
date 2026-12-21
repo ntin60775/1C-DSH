@@ -36,9 +36,9 @@ metadata:
 ## Два режима подключения
 
 Интерпретатор testpilot выбирается правилом: `1c.testpilot.python` из
-`.dsh/1c/contour.json`, затем `TESTPILOT_PYTHON`, затем стандартные пути
-venv/pipx; путь и источник печатает `doctor`. Прогон тестов — только
-`bash "$DSH_1C_ROOT/scripts/run_e2e.sh" [профиль] [TESTS…]`.
+`.dsh/1c/contour.json` (иначе `.dsh`), затем `TESTPILOT_PYTHON`, затем
+стандартные пути venv/pipx; путь и источник печатает `doctor`. Прогон
+тестов — только `bash "$DSH_1C_ROOT/scripts/run_e2e.sh" [профиль] [TESTS…]`.
 
 | Режим | Когда | Как |
 |---|---|---|

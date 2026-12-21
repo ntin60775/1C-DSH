@@ -69,8 +69,8 @@ const author = agent("автор e2e-теста", {
 		"по профилю (base из .dsh/1c/testpilot/profiles.yaml, desktop: isolated — приватный Xvfb).\n\n" +
 		"Канон работы:\n" +
 		"1. Разведка формы — Python API, не по памяти. Интерпретатор testpilot — по правилу выбора: " +
-		"1c.testpilot.python в .dsh/1c/contour.json, затем TESTPILOT_PYTHON, затем стандартные пути " +
-		"venv/pipx; путь и источник печатает doctor. " +
+		"1c.testpilot.python в .dsh/1c/contour.json (иначе .dsh), затем TESTPILOT_PYTHON, затем " +
+		"стандартные пути venv/pipx; путь и источник печатает doctor. " +
 		"Из корня проекта:\n" +
 		"   TC1C_PROFILES_FILE=.dsh/1c/testpilot/profiles.yaml \"$PY\" -c '...'  # PY — выбранный путь\n" +
 		"   from testpilot import Client; c = Client(profile=\"" + profile + "\") — клиент поднимется сам; " +
