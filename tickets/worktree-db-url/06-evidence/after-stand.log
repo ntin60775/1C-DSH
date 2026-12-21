@@ -1,0 +1,158 @@
+# Тикет 06, К6.2 — пробы после подъёма своего стенда
+
+Дата: 2026-12-21, Europe/Kaliningrad.
+Ворктри дилера: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl
+(realpath совпадает), желаемый и фактический порт 6404 (основной порт дилера 6003).
+DSH_1C_ROOT=/home/prog7/home/dev/personal/1C-DSH/.agents/worktrees/worktree-db-url-06 — корень ветки.
+Шаблон Г6 — из ветки, sha256 b6bfe43d05a32988937fc6af8e54ea643e6e892c5ec4ff141892132744fe9100.
+
+## 1. Подъём своего стенда — 17:45:35–17:46:44, exit 0
+
+Команда: WAIT_DEADLINE=300 bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" "$WT"
+Вывод:
+• прокси поднят (pid 1569522); лог: /tmp/1c-mcp-proxy-148c573a.log
+✓ прокси отвечает: http://127.0.0.1:6404/mcp (pid 1569522)
+• порт 6404 зафиксирован в .dsh/1c/contour.local.json
+контур: test (источник marker)
+• Xvfb :97 поднят (аренда; pid 1571053)
+• невидимый дисплей :97 полноценный: Xvfb + xfwm4
+• клиент запущен (pid 1571130); лог: /tmp/1c-db-148c573a.log
+• фаза 1: жду подключения клиента к http://127.0.0.1:6404/mcp (до 5 мин)
+— ✓ подключён
+✓ 1c-db готов: клиент с danger-флагами, словарь прогрет, MCP на http://127.0.0.1:6404/mcp
+
+contour.local.json:
+{
+  "1c_db": {
+    "url": "http://127.0.0.1:6404/mcp",
+    "desired_url": "http://127.0.0.1:6404/mcp",
+    "root": "/home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl"
+  }
+}
+root = realpath ворктри; порт 6404 = желаемый, отличен от основного 6003.
+Владелец порта 6404: python pid 1569522 (прокси 1c-db).
+Реестр ~/.dsh/state/1c/proxies/6404.json:
+{"root":"/home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl","treeKey":"148c573a","pid":1569522,"url":"http://127.0.0.1:6404/mcp"}
+Порт 6003 (erp-mini, pid 1382979) оставался занятым и не трогался.
+
+## 2. doctor после подъёма — 17:48:08–17:48:09
+Команда: python3 "$DSH_1C_ROOT/scripts/doctor.py" "$WT" (с переданным окружением ветки).
+Строки про адрес:
+OK   mcp: local: свой факт url (root /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl совпал с деревом)
+OK   mcp: 1c-db отвечает: http://127.0.0.1:6404/mcp?channel=default (HTTP 406 (406 на GET без Accept — норма))
+OK   project: контур: test (источник marker); база: File=build/ib
+В --json (--no-ping) сервер 1c-db: url http://127.0.0.1:6404/mcp?channel=default;
+остальные FAIL/WARN — про профили testpilot и display, скопированные из проекта, вне адреса.
+код выхода doctor: 1 (есть FAIL вне среза; адресная проверка — OK).
+
+## 3. Шаблон Г6 через свой стенд — 17:46:53–17:47:30, exit 1
+Команда из корня ворктри: bash "$DSH_1C_ROOT/scripts/run_e2e.sh" main tests/e2e/test_contour_basics.py
+Адрес в E2E_CHANNELS_JSON: http://127.0.0.1:6404/mcp?channel=default (правило ворктри).
+Вывод:
+WARN: пароль для профиля main не найден (password в профиле нет, env TC1C_MAIN_PASSWORD пуста, v8project.local.yaml без password)
+E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6404/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6404/mcp?channel=default"}]
+→ сеанс общий: tests/e2e/test_contour_basics.py
+============================= test session starts ==============================
+platform linux -- Python 3.13.5, pytest-9.1.1, pluggy-1.6.0 -- /home/prog7/.local/venvs/1c-testpilot/bin/python
+cachedir: .pytest_cache
+rootdir: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl
+plugins: 1c-testpilot-1.10.0, allure-pytest-2.16.2, anyio-4.15.1, 1c-onec-db-0.1.7
+collecting ... collected 7 items
+
+tests/e2e/test_contour_basics.py::test_health PASSED                     [ 14%]
+tests/e2e/test_contour_basics.py::test_status_endpoint PASSED            [ 28%]
+tests/e2e/test_contour_basics.py::test_warmup_tokens FAILED              [ 42%]
+tests/e2e/test_contour_basics.py::test_person_literal_tokenized PASSED   [ 57%]
+tests/e2e/test_contour_basics.py::test_number_not_tokenized PASSED       [ 71%]
+tests/e2e/test_contour_basics.py::test_metadata_structure FAILED         [ 85%]
+tests/e2e/test_contour_basics.py::test_link_validator_rejects_garbage PASSED [100%]
+
+=================================== FAILURES ===================================
+______________________________ test_warmup_tokens ______________________________
+
+db_api = 'http://127.0.0.1:6404/api/execute_query?channel=default'
+
+    def test_warmup_tokens(db_api: str):
+>       data = query(db_api, "ВЫБРАТЬ ПЕРВЫЕ 5 Наименование ИЗ Справочник.Контрагенты")
+               ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+
+tests/e2e/test_contour_basics.py:227: 
+_ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ _ 
+
+api_url = 'http://127.0.0.1:6404/api/execute_query?channel=default'
+sql = 'ВЫБРАТЬ ПЕРВЫЕ 5 Наименование ИЗ Справочник.Контрагенты'
+
+    def query(api_url: str, sql: str) -> str:
+        status, body = http_json(api_url, {"query": sql})
+        assert status == 200, f"HTTP {status}: {body}"
+>       assert body.get("success"), f"запрос отклонён прокси: {body.get('error')}"
+E       AssertionError: запрос отклонён прокси: {ВнешняяОбработка.MCPToolkit.Форма.Форма.Форма(3709)}: Ошибка при вызове метода контекста (Выполнить): {(1, 34)}: Таблица не найдена "Справочник.Контрагенты"
+E         ВЫБРАТЬ ПЕРВЫЕ 5 Наименование ИЗ <<?>>Справочник.Контрагенты
+E       assert False
+E        +  where False = <built-in method get of dict object at 0x7f066a35d940>('success')
+E        +    where <built-in method get of dict object at 0x7f066a35d940> = {'success': False, 'data': None, 'error': '{ВнешняяОбработка.MCPToolkit.Форма.Форма.Форма(3709)}: Ошибка при вызове метода контекста (Выполнить): {(1, 34)}: Таблица не найдена "Справочник.Контрагенты"\nВЫБРАТЬ ПЕРВЫЕ 5 Наименование ИЗ <<?>>Справочник.Контрагенты'}.get
+
+tests/e2e/test_contour_basics.py:151: AssertionError
+___________________________ test_metadata_structure ____________________________
+
+db_address = {'origin': 'http://127.0.0.1:6404', 'channel': 'default', 'root': PosixPath('/home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl')}
+
+    def test_metadata_structure(db_address: dict):
+        status, body = http_json(
+            _rest(db_address, "/api/get_metadata?filter="
+                  f"{urllib.parse.quote('Справочник.Контрагенты')}"),
+            timeout=60)
+        assert status == 200, f"HTTP {status}: {body}"
+>       assert body.get("success"), f"метаданные не прочитаны: {body.get('error')}"
+E       AssertionError: метаданные не прочитаны: Объект не найден: Справочник.Контрагенты
+E       assert False
+E        +  where False = <built-in method get of dict object at 0x7f066a208580>('success')
+E        +    where <built-in method get of dict object at 0x7f066a208580> = {'success': False, 'data': None, 'error': 'Объект не найден: Справочник.Контрагенты'}.get
+
+tests/e2e/test_contour_basics.py:252: AssertionError
+- generated xml file: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl/test-results/e2e-junit.xml -
+=========================== short test summary info ============================
+FAILED tests/e2e/test_contour_basics.py::test_warmup_tokens - AssertionError:...
+FAILED tests/e2e/test_contour_basics.py::test_metadata_structure - AssertionE...
+========================= 2 failed, 5 passed in 30.52s =========================
+E2E_SUMMARY_JSON {"collected": 7, "passed": 5, "failed": 2, "errors": 0, "skipped": 0, "exit_code": 1, "junit": true, "sessions": 1}
+
+Итог шаблона: 7 собрано, 5 прошло, 2 упало. Оба падения — отсутствие
+Справочник.Контрагенты в базе дилера:
+  test_warmup_tokens: Таблица не найдена "Справочник.Контрагенты";
+  test_metadata_structure: Объект не найден: Справочник.Контрагенты.
+База дилера несёт только Каталоги ПрофилиПодключения и ЭлементыИзВнешнихСистем.
+Проверка шаблона (Г6) на адрес выполнена; прогон до свипа не дошёл,
+поэтому штатная зачистка свипа из run_e2e в этом прогоне не выполнялась.
+
+## 4. Новая сессия ворктри после подъёма (профиль web, cwd = ворктри)
+Сессия live06-after-6404 создана 17:48:21–17:48:24, ответ: sessionId=live06-after-6404, agentPreset=standard.
+17:48:31–17:48:44 prompt + session/wait: reason=idle, running=false.
+В request/header один список инструментов; среди mcp__1c*:
+  mcp__1c-kd__*: 74; mcp__1c-db__*: 13; mcp__1c-testpilot__*: 11.
+  (Всего mcp__* в сессии 134; прочие — глобальные unica и playwright профиля.)
+Заметки контура в inbox (source kind dsh-1c-contour):
+    сессия в ворктри /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl (live06-dburl); основное дерево: /home/prog7/home/dev/work/dealer-network-orders — merge тикета там.
+Заметки о несмонтированной базе нет — адрес свой, это признак своего стенда.
+Вызов из сессии: mcp__1c-db__execute_code
+  arguments: {"code":"Результат = СтрокаСоединенияИнформационнойБазы();"}
+Ответ инструмента (tool/result):
+    {
+      "success": true,
+      "data": "\"File=\\\"/home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl/build/ib\\\";\"",
+      "error": null
+    }
+Ответ модели:
+    `File="/home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl/build/ib";`
+Строка соединения содержит путь копии ворктри build/ib, не основной базы дилера.
+
+## Вердикт К6.2
+Совпало: contour.local.json несёт root=realpath ворктри и порт 6404; порт
+отличен от основного 6003; шаблон Г6 поставлен из ветки и его прогон
+разрешил адрес ворктри (http://127.0.0.1:6404/mcp?channel=default);
+новая сессия ворктри видит mcp__1c-db на своём адресе; execute_code
+вернул строку соединения копии ворктри.
+Не совпало: прогон шаблона не прошёл (exit 1) из-за отсутствия
+Справочник.Контрагенты в базе дилера; свип из run_e2e не достигнут.
+Проектные тесты дилера, включая захардкоженный адрес, в прогон не входили
+(выборка — только tests/e2e/test_contour_basics.py).

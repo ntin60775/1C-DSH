@@ -1,0 +1,135 @@
+# Тикет 06, К6.1 — пробы до подъёма своего стенда
+
+Дата: 2026-12-21, Europe/Kaliningrad.
+Ветка 1C-DSH: worktree-db-url-06, HEAD 94da95e91829bd1f3eafc6da5a43838838e62e25.
+DSH_1C_ROOT=/home/prog7/home/dev/personal/1C-DSH/.agents/worktrees/worktree-db-url-06 — корень ветки.
+Ворктри дилера: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl
+(realpath совпадает), ветка live06-dburl, копия базы build/ib (4,4M).
+
+## Предусловия и подготовка
+
+- Основной стенд дилера погашен: процессов на основе дилера 0, записи реестра
+  proxies/ с root дилера нет, файла 1Cv8.1CL нет, держателя порта 6003
+  у дилера нет.
+- Отклонение от предусловия: порт 6003 занят стендом erp-mini
+  (pid 1382979, реестр root /home/prog7/home/dev/work/erp-mini). Решение
+  оператора: erp-mini не трогать. Свой желаемый порт 6404 свободен.
+- Ворктри создан: 17:44:05, worktree_new.sh + init_worktree.sh (копия базы,
+  маркер test, напоминание init о подъёме своего стенда).
+- .dsh/1c/contour.json ворктри: 1c_db.url изменён с 6003 на
+  http://127.0.0.1:6404/mcp. contour.local.json отсутствует (test -e -> rc 1).
+- Шаблон Г6 поставлен в ворктри scaffold.py e2e-baseline (17:44:17):
+  tests/e2e/test_contour_basics.py; sha256 совпадает с шаблоном ветки
+  b6bfe43d05a32988937fc6af8e54ea643e6e892c5ec4ff141892132744fe9100.
+- Версия скриптов ветки: DSH_1C_ROOT указывает на верифицированный корень ветки;
+  sha256 run_e2e.sh 95155d36..., e2e_sweep.py ba1d3aa5..., db_status.py
+  2cb3c2df..., doctor.py 3c54af0a..., contour_paths.py 8865f3c6...
+  Эти хеши отличаются от main: run_e2e.sh a833f763..., e2e_sweep.py 862183ff...,
+  db_status.py 642d4902..., doctor.py 03f297c6..., contour_paths.py 962cd6b3...
+- Сессия профиля web (DSH_HOME=/home/prog7/.dsh), временный экземпляр хоста на
+  127.0.0.1:33505; основной хост 3080 не перезапускался.
+
+## 1. doctor — 17:44:22–17:44:23, exit 1 (FAIL)
+Команда: DSH_1C_ROOT=/home/prog7/home/dev/personal/1C-DSH/.agents/worktrees/worktree-db-url-06 python3 "$DSH_1C_ROOT/scripts/doctor.py" "$WT"
+Вывод:
+OK   bundle: dsh-1c-contour 0.2.0 — профиль web; строки 1c-contour; пакет /home/prog7/home/dev/personal/1C-DSH
+OK   delivery: доставка хост-плагином 1c-contour: любой пресет в cwd 1С-проекта получает скиллы и MCP; пресета-копии нет
+OK   skills: 16 контурных скиллов — состав совпадает
+OK   skills: 3 команды /1c-* на месте
+FAIL mcp: адрес 1c-db не разрешён для /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl: ворктри без своего стенда и без db-share; MCP-записи 1c-db* и пробы по ним не строятся; подними стенд своего дерева: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl
+OK   mcp: скиллы Unica в бандле: 50
+OK   mcp: кэш рантаймов Unica: /home/prog7/.dsh/unica/runtimes
+OK   mcp: MCP unica жив: unica 0.18.0 жив: 12 глаголов
+OK   mcp: 1c-testpilot: /home/prog7/.local/bin/1c-testpilot, профили .dsh/1c/testpilot/profiles.yaml
+FAIL mcp: профили testpilot: desktop не isolated — «visible»: default; добавь `desktop: isolated` в /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl/.dsh/1c/testpilot/profiles.yaml (иначе тест-клиент поднимается на видимом экране)
+OK   mcp: 1c-db: инстансов нет — моно-режим (штатно)
+OK   mcp: 1c-kd отвечает: http://127.0.0.1:8060/mcp (HTTP 406 (406 на GET без Accept — норма))
+WARN mcp: 1c.display.visible в .dsh/1c/contour.json — ключ машино-локальный: перенеси в contour.local.json
+FAIL mcp: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl/.dsh/1c/contour.json: 1c.display.visible=:1 не жив — ритуал первой базы не покажет окно; живые дисплеи: :0, :90, :93
+OK   layout: раскладка .dsh/1c: 7 входов из 11 (contour, contour.json, skills/1c-bsl-code-style/scripts/bsl_style_check.py, standards-exceptions.yaml, templates/agents-section.md, testpilot/profiles.yaml, unica-gate-escalations.txt)
+OK   project: v8project.yaml на месте
+OK   project: контур: test (источник marker); база: File=build/ib
+OK   project: привязка базы в local-слое (канон 0.15)
+OK   project: run-операции запинены на ibcmd (канон контура)
+OK   project: платформа на месте (локальный оверлей): /opt/1cv8/x86_64/8.3.27.1859
+OK   project: пин платформы — установка 8.3.27.1859: /opt/1cv8/x86_64/8.3.27.1859
+OK   project: минимум топологии выполнен (1c-project-layout)
+OK   project: движок стиля: вендоренный пак (.dsh/1c/skills/1c-bsl-code-style/scripts/bsl_style_check.py)
+WARN project: проекта нет в реестре (/home/prog7/.dsh/state/1c/projects.json) — запись создаёт перевод проекта в парк
+WARN project: миграция: ждут перезапуска стенда (local без root): 3 — /home/prog7/home/dev/work/dealer-network-orders, /home/prog7/home/dev/work/erp-main, /home/prog7/home/dev/work/zupupr; local не читается: 0; стартер перепишет факт с root при подъёме стенда
+WARN state: замков инфобаз: 0, замков стендов: 1 — просроченные снимает session_clean на старте; мёртвые замки стендов — topology_fix.py
+OK   state: журнал гейтов: 1071 записей (/home/prog7/.dsh/state/1c/logs/rule-audit.jsonl)
+
+итог: 1 FAIL, 2 WARN
+
+Целевой FAIL: адрес 1c-db не разрешён, назван realpath корня и команда подъёма.
+
+## 2. run_e2e.sh — 17:44:29–17:44:29, exit 2
+Команда из корня ворктри: bash "$DSH_1C_ROOT/scripts/run_e2e.sh" main tests/e2e/test_contour_basics.py
+Вывод:
+WARN: пароль для профиля main не найден (password в профиле нет, env TC1C_MAIN_PASSWORD пуста, v8project.local.yaml без password)
+✗ адрес 1c-db не разрешён для /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl: ворктри без своего стенда и без db-share
+  подними стенд своего дерева: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl
+
+## 3. e2e_sweep.py — 17:44:38–17:44:38, exit 4
+Команда из корня ворктри: python3 "$DSH_1C_ROOT/scripts/e2e_sweep.py" "$WT"
+Вывод:
+✗ адрес 1c-db не разрешён: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl: ворктри без своего стенда и без db-share
+  подними стенд: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl
+
+## 4. db_status.py — 17:44:38–17:44:38, exit 2
+Команда: python3 "$DSH_1C_ROOT/scripts/db_status.py" "$WT"
+Вывод:
+✗ адрес 1c-db не разрешён для /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl: ворктри без своего стенда и без db-share
+  подними стенд своего дерева: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl
+
+## 5. Явный адрес основного прокси и адрес с чужим каналом
+5.1. e2e_sweep.py --url http://127.0.0.1:6003/mcp (основной прокси), 17:44:38, exit 4:
+✗ адрес 1c-db не разрешён: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl: ворктри без своего стенда и без db-share
+  подними стенд: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl
+5.2. e2e_sweep.py --url http://127.0.0.1:6003/mcp?channel=foreign (чужой канал), 17:44:38, exit 4:
+✗ адрес 1c-db не разрешён: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl: ворктри без своего стенда и без db-share
+  подними стенд: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl
+5.3. db_status.py с ONEC_DB_URL=http://127.0.0.1:6003/mcp, 17:44:38–39, exit 2:
+✗ адрес 1c-db не разрешён для /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl: ворктри без своего стенда и без db-share
+  подними стенд своего дерева: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl
+5.4. db_status.py с ONEC_DB_URL=http://127.0.0.1:6003/mcp?channel=foreign, 17:44:39, exit 2:
+✗ адрес 1c-db не разрешён для /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl: ворктри без своего стенда и без db-share
+  подними стенд своего дерева: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl
+
+## 6. Счётчик запросов фейкового прокси
+Фейковый HTTP-сервер запущен на 127.0.0.1:6505 (python3 -m http.server), лог — временный.
+6.1. e2e_sweep.py --url http://127.0.0.1:6505/mcp, 17:44:39, exit 4:
+✗ адрес 1c-db не разрешён: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl: ворктри без своего стенда и без db-share
+  подними стенд: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl
+6.2. e2e_sweep.py --url http://127.0.0.1:6505/mcp?channel=foreign, 17:44:39, exit 4:
+✗ адрес 1c-db не разрешён: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl: ворктри без своего стенда и без db-share
+  подними стенд: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl
+6.3. db_status.py с ONEC_DB_URL=http://127.0.0.1:6505/mcp, 17:44:39, exit 2:
+✗ адрес 1c-db не разрешён для /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl: ворктри без своего стенда и без db-share
+  подними стенд своего дерева: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl
+Запросов в логе фейкового прокси: 0 (grep -c 'HTTP/1.1' = 0, файл лога пуст).
+
+## 7. Новая сессия ворктри (профиль web, cwd = ворктри)
+Сессия live06-before-6404 создана 17:45:02–17:45:03, ответ: sessionId=live06-before-6404, agentPreset=standard.
+17:45:20–17:45:22 prompt + session/wait: reason=idle, running=false.
+В request/header один список инструментов; среди mcp__1c*:
+  mcp__1c-kd__*: 74 инструмента; mcp__1c-db__*: 0; mcp__1c-testpilot__*: 0.
+  (Всего mcp__* в сессии 110; прочие — глобальные unica и playwright профиля,
+  не строки базы контура.)
+Заметки контура в inbox (source kind dsh-1c-contour):
+    сессия в ворктри /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl (live06-dburl); основное дерево: /home/prog7/home/dev/work/dealer-network-orders — merge тикета там.
+    Строки базы 1С не смонтированы: ворктри /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl.
+    Причина: ворктри без своего стенда и без db-share.
+    Ожидался http://127.0.0.1:6404/mcp; порт 6404 свободен.
+    Поднять свой стенд — start_1c_db.sh /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl; это делает оператор или агент вручную; доставка станции не поднимает.
+
+Ответ модели на prompt (проверка живости сессии): ок
+
+## Вердикт К6.1
+Совпало: contour.local.json нет; doctor FAIL с realpath корня и исполнимой
+командой bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" <корень>; run_e2e.sh exit 2;
+e2e_sweep.py exit 4; db_status.py exit 2; счётчик запросов фейкового прокси 0;
+явный адрес основного прокси и адрес с чужим каналом отвергнуты; новая
+сессия ворктри видит среди mcp__1c* только mcp__1c-kd__* и заметку.
+Основной прокси erp-mini на 6003 не адресат проб; изменений в erp-mini нет.

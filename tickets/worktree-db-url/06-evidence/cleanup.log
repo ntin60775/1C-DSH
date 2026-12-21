@@ -1,0 +1,69 @@
+# Тикет 06, К6.3 — уборка
+
+Дата: 2026-12-21, Europe/Kaliningrad.
+Ворктри дилера: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl
+(ветка live06-dburl, HEAD 50ceefb103225b150963fb4f59da9e4de957b055 = HEAD main дилера).
+DSH_1C_ROOT=/home/prog7/home/dev/personal/1C-DSH/.agents/worktrees/worktree-db-url-06.
+
+## Снятие сессий и временного хоста пробы
+
+- 17:49:09 session/delete для live06-before-6404 →
+  {"ok":true,"value":{"deleted":true}};
+  session/delete для live06-after-6404 → {"ok":true,"value":{"deleted":true}}.
+- 17:49:14 временный экземпляр профиля web (pid 1564255, порт 33505) остановлен
+  SIGTERM по группе; alive_after=no. Основной хост 3080 (pid 1481962) не
+  перезапускался и не останавливался.
+- Удалены производные записи проб:
+  ~/.dsh/storages/session_projcache/sessions/live06-before-6404.json,
+  ~/.dsh/storages/session_projcache/sessions/live06-after-6404.json;
+  пустой каталог сессии --home-prog7-home-dev-work-dealer-network-orders-.agents-worktrees-live06-dburl--
+  удалён. Ссылок live06-* в ~/.dsh не осталось (find = 0).
+
+## Погашение своего стенда
+
+Команда (17:49:19–17:49:21, exit 0):
+  bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" "$WT" --stop
+Вывод:
+  • клиент 1С остановлен
+  • WM остановлен
+  • аренда дисплея снята
+  • прокси остановлен
+
+Проверки после: записи реестра proxies/6404.json нет (test -e -> rc 1);
+слушателей порта 6404 — 0; процессов с основой ворктри — 0; local-факт ворктри
+остался (канон: --stop факт не стирает). Порт 6003 по-прежнему держит
+erp-mini (pid 1382979, реестр root /home/prog7/home/dev/work/erp-mini) —
+не трогался. Замок стенда erp-mini (8ad2f83b...json) не тронут.
+
+## Удаление временного ворктри и ветки дилера
+
+17:49:55:
+  git -C /home/prog7/home/dev/work/dealer-network-orders worktree remove --force "$WT"
+  git -C /home/prog7/home/dev/work/dealer-network-orders branch -D live06-dburl
+Вывод: ветка live06-dburl удалена (была 50ceefb).
+Проверки:
+- каталог ворктри отсутствует; пустой .agents/worktrees снят;
+- git worktree list — только основное дерево dealer-network-orders;
+- ветка live06-dburl отсутствует (show-ref -> rc 1).
+
+## Сверка основной базы и корня дилера до/после
+
+До (17:43:46):
+  sha256(build/ib/1Cv8.1CD) =
+  b29fcd2e49330654c3d1b837d99d90d16a5f55dbefce1e31385bc8c95127c3d2
+  git status --short:
+  M .gitignore
+После (17:49:55):
+  sha256(build/ib/1Cv8.1CD) =
+  b29fcd2e49330654c3d1b837d99d90d16a5f55dbefce1e31385bc8c95127c3d2
+  git status --short:
+  M .gitignore
+diff до/после: суммы равны, git status равен. Файл 1Cv8.1CD — только он,
+без lock/log-файлов; других писателей на основной базе не было.
+
+## Итог К6.3
+
+Совпало: после --stop запись реестра порта 6404 снята; ворктри и ветка
+дилера удалены; сумма 1Cv8.1CD и git status корня дилера до и после
+совпали. Временный каталог пробы /tmp/live06-dburl удалён после сборки
+артефактов.
