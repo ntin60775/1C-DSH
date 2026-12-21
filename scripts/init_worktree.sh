@@ -566,6 +566,12 @@ if [[ -n "$SHARE_REAL" ]]; then
 	fi
 fi
 
+if [[ -n "$SHARE_REAL" ]]; then
+	echo "Напоминание: адрес 1c-db в ворктри даёт владелец db-share: $SHARE_REAL"
+else
+	echo "Напоминание: без своего стенда и без db-share адрес 1c-db в ворктри появится после подъёма своего стенда: bash \"\$DSH_1C_ROOT/scripts/start_1c_db.sh\" \"$WORKTREE\""
+fi
+
 echo ""
 echo "Воркспейс готов. Проверь: unica.project.status { \"cwd\": \"$WORKTREE\" }"
 echo "Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов"

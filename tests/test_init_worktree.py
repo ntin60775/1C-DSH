@@ -337,6 +337,45 @@ def case_existing_marker(base: Path) -> None:
 	      "маркер уже стоит" in out and "prod" in out, out[-500:])
 
 
+def case_init_reminder(base: Path) -> None:
+	"""Напоминание init: обычный запуск и --share-base."""
+	main = make_main(base / "reminder")
+	seed_main(main, f"File={main}/build/ib")
+	worktree = add_worktree(main, base / "reminder" / "wt-reminder")
+	result = run_init(worktree)
+	out = result.stdout + result.stderr
+	command = f'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" "{worktree}"'
+	lines = [line for line in result.stdout.splitlines()
+	         if "1c-db" in line and "напомин" in line.lower()]
+	line = lines[0] if lines else ""
+
+	check("reminder: обычный init exit 0", result.returncode == 0,
+	      out[-800:])
+	check("reminder: строка напоминания обычного запуска", bool(lines),
+	      out[-800:])
+	check("reminder: без своего стенда и db-share адрес после подъёма",
+	      "без своего стенда" in line and "db-share" in line
+	      and "адрес 1c-db" in line and "после подъёма" in line, line)
+	check("reminder: исполнимая команда подъёма", command in line, line)
+	check("reminder: contour.local.json не скопирован",
+	      not (worktree / ".dsh" / "1c" / "contour.local.json").exists())
+
+	shared = add_worktree(main, base / "reminder" / "wt-reminder-share")
+	result = run_init(shared, "--share-base", str(main))
+	out = result.stdout + result.stderr
+	lines = [line for line in result.stdout.splitlines()
+	         if "1c-db" in line and "напомин" in line.lower()]
+	line = lines[0] if lines else ""
+	check("reminder: --share-base init exit 0", result.returncode == 0,
+	      out[-800:])
+	check("reminder: строка напоминания --share-base", bool(lines),
+	      out[-800:])
+	check("reminder: при --share-base адрес даёт владелец",
+	      "владелец" in line and "db-share" in line, line)
+	check("reminder: --share-base contour.local.json не скопирован",
+	      not (shared / ".dsh" / "1c" / "contour.local.json").exists())
+
+
 def case_empty_share(base: Path) -> None:
 	"""Пустой --share-base (и --share-base=) — отказ rc 2, не молчание."""
 	main = make_main(base / "emptyshare")
@@ -638,6 +677,7 @@ def main() -> int:
 		case_blank_comment_context(base)
 		case_lowercase_file(base)
 		case_existing_marker(base)
+		case_init_reminder(base)
 		case_empty_share(base)
 		case_outside_v8project(base)
 		case_outside_profile(base)
