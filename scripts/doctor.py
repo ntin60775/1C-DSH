@@ -1079,7 +1079,9 @@ def _check_profile_bases(report: Report, path: Path) -> None:
 			"mcp",
 			f"профили testpilot: base не резолвится в каталог — {message}; "
 			"относительный base считается от каталога profiles.yaml "
-			"(образец — templates/profiles.example.yaml)",
+			"(образец — templates/profiles.example.yaml). "
+			"В ворктри база не переносится: убери профиль или скопируй "
+			"каталог базы",
 			code="mcp.testpilot-base", profiles=bad)
 	if bad_desktop:
 		message = "; ".join(

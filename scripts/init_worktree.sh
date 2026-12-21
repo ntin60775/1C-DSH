@@ -17,7 +17,8 @@
 #      своя копия); путь вне основного дерева — отказ
 #   1б. Копирует машино-локальные входы (профили testpilot, инстансы) с той же
 #      нормализацией base профилей; contour.local.json не копируется — факт
-#      url у каждого дерева свой
+#      url у каждого дерева свой; профили и инстансы, чья файловая база не
+#      перенесена в ворктри, из копии убираются (шаг 3б)
 #   1в. Дополняет .agents/skills, .agents/packs и tools/ только отсутствующими
 #      файлами (существующие не перезаписываются; в git эти входы не живут)
 #   2. Дополняет build/tools/ (артефакты инструментов v8-runner) так же, без
@@ -217,6 +218,40 @@ elif kind == "profiles":
         lines[index] = line.replace(entry["base"], new_base, 1)
         changed = True
         print(f"• {os.path.basename(path)}: {key}: {entry['base']} → {new_base}")
+elif kind == "instances":
+    for index, line in enumerate(lines):
+        stripped = line.strip()
+        if not stripped or stripped.startswith("#"):
+            continue
+        match = re.match(r"^connection\s*:\s*(.+?)\s*$", stripped)
+        if not match:
+            continue
+        value = cp._yaml_scalar(match.group(1))
+        if not value.lower().startswith("file="):
+            continue
+        rest = value[len("file="):]
+        path_quote = ""
+        if rest[:1] in ("'", '"'):
+            path_quote = rest[0]
+            end = rest.find(path_quote, 1)
+            absolute = rest[1:end] if end >= 0 else rest[1:]
+            tail = rest[end + 1:] if end >= 0 else ""
+        else:
+            absolute, _, tail = rest.partition(";")
+        if not os.path.isabs(absolute):
+            continue
+        resolved = os.path.realpath(absolute)
+        if under(resolved, tree_root):
+            relative = os.path.relpath(resolved, tree_root)
+        elif under(resolved, main_root):
+            relative = os.path.relpath(resolved, main_root)
+        else:
+            continue  # внешняя база инстанса: как есть
+        new_value = "File=" + path_quote + relative + path_quote + tail
+        lines[index] = line.replace(value, new_value, 1)
+        changed = True
+        print(f"• {os.path.basename(path)}: instances.connection: "
+              f"{absolute} → {relative}")
 if changed:
     directory = os.path.dirname(os.path.abspath(path))
     descriptor, temporary = tempfile.mkstemp(
@@ -232,6 +267,125 @@ if changed:
         except OSError:
             pass
         raise
+PY
+}
+
+# 3б. Профили и инстансы, чья файловая база не перенесена в ворктри (вторая
+# база проекта, которую init не копирует): из копии они убираются, иначе
+# doctor падает на нерезолвящемся base, а инстанс указывает в чужое дерево.
+prune_absent_bases() { # $1 — вид (profiles|instances), $2 — файл, $3 — корень
+	python3 - "$SELF_DIR" "$1" "$2" "$3" <<'PY'
+import os, pathlib, sys, tempfile
+
+module_dir, kind, path_arg, tree_arg = sys.argv[1:5]
+sys.path.insert(0, module_dir)
+import contour_paths as cp
+
+path = pathlib.Path(path_arg)
+tree = pathlib.Path(tree_arg).resolve()
+if not path.is_file():
+    raise SystemExit(0)
+text = path.read_text(encoding="utf-8")
+lines = text.splitlines(keepends=True)
+
+
+def inside_tree(target):
+    try:
+        resolved = pathlib.Path(target).resolve()
+    except OSError:
+        return False
+    return resolved == tree or str(resolved).startswith(str(tree) + os.sep)
+
+
+names = []
+if kind == "profiles":
+    for entry in cp.parse_profiles(text):
+        if entry["server"] or not entry["base"] or "\\" in entry["base"]:
+            continue
+        target = pathlib.Path(entry["base"]).expanduser()
+        if not target.is_absolute():
+            target = path.parent / target
+        try:
+            resolved = target.resolve()
+        except OSError:
+            continue
+        if not resolved.is_dir():
+            names.append(entry["name"])
+            print(f"• профиль {entry['name']} убран: базы нет в ворктри "
+                  f"({entry['base']})")
+else:
+    try:
+        instances = cp.parse_instances_at(path)
+    except (OSError, ValueError) as error:
+        print(f"✗ {path}: {error}", file=sys.stderr)
+        raise SystemExit(2)
+    for instance in instances:
+        connection = (instance.get("connection") or "").strip()
+        if not connection.lower().startswith("file="):
+            continue
+        rest = connection[len("file="):]
+        if rest[:1] in ("'", '"'):
+            quote = rest[0]
+            end = rest.find(quote, 1)
+            raw = rest[1:end] if end >= 0 else rest[1:]
+        else:
+            raw = rest.split(";", 1)[0]
+        raw = raw.strip()
+        if not raw or raw.startswith("~"):
+            continue
+        target = pathlib.Path(raw)
+        if not target.is_absolute():
+            target = tree / target
+        try:
+            resolved = target.resolve()
+        except OSError:
+            continue
+        if inside_tree(resolved) and not resolved.is_dir():
+            names.append(instance["name"])
+            print(f"• инстанс {instance['name']} убран: базы нет в ворктри "
+                  f"({raw})")
+
+if not names:
+    raise SystemExit(0)
+
+indents = {2} if kind == "profiles" else {1, 2}
+out = []
+index = 0
+while index < len(lines):
+    line = lines[index]
+    stripped = line.strip()
+    indent = len(line) - len(line.lstrip(" "))
+    key = stripped.split(":", 1)[0].strip() if ":" in stripped else ""
+    if stripped and not stripped.startswith("#") and indent in indents \
+            and key in names:
+        index += 1
+        while index < len(lines):
+            nxt = lines[index]
+            if not nxt.strip():
+                index += 1
+                continue
+            nind = len(nxt) - len(nxt.lstrip(" "))
+            if nind <= indent:
+                break
+            index += 1
+        continue
+    out.append(line)
+    index += 1
+
+directory = os.path.dirname(os.path.abspath(path))
+descriptor, temporary = tempfile.mkstemp(
+    dir=directory, prefix=path.name + ".", suffix=".tmp")
+try:
+    with os.fdopen(descriptor, "w", encoding="utf-8") as handle:
+        handle.write("".join(out))
+    os.chmod(temporary, os.stat(path).st_mode)
+    os.replace(temporary, path)
+except BaseException:
+    try:
+        os.unlink(temporary)
+    except OSError:
+        pass
+    raise
 PY
 }
 
@@ -286,6 +440,8 @@ for f in .dsh/1c/testpilot/profiles.yaml .dsh/1c/db-instances.yaml; do
 		cp -p "$MAIN_TREE/$f" "$WORKTREE/$f"
 		if [[ "$f" == .dsh/1c/testpilot/profiles.yaml ]]; then
 			normalize_copy profiles "$WORKTREE/$f"
+		elif [[ "$f" == .dsh/1c/db-instances.yaml ]]; then
+			normalize_copy instances "$WORKTREE/$f"
 		fi
 		echo "✓ $f (машино-локальный)"
 	fi
@@ -436,6 +592,16 @@ else
 	echo "⚠ база серверная и общая для всех деревьев: $CONNECTION"
 	echo "  изоляции здесь нет и быть не может — одновременные операции разводит"
 	echo "  замок гейта unica_source_gate (TTL 20 минут)."
+fi
+
+# 3б. Профили и инстансы без базы в ворктри не остаются: вторая база проекта
+# не копируется, а профиль на неё роняет doctor. Копия — уже после шага 3,
+# чтобы основная база успела появиться в дереве.
+if [[ -f "$WORKTREE/.dsh/1c/testpilot/profiles.yaml" ]]; then
+	prune_absent_bases profiles "$WORKTREE/.dsh/1c/testpilot/profiles.yaml" "$WORKTREE"
+fi
+if [[ -f "$WORKTREE/.dsh/1c/db-instances.yaml" ]]; then
+	prune_absent_bases instances "$WORKTREE/.dsh/1c/db-instances.yaml" "$WORKTREE"
 fi
 
 # 4б. build/.ibsrv/ibases.json — конфиг публикации под базу ворктри. KB

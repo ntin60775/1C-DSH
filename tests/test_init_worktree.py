@@ -396,6 +396,67 @@ def case_file_base(base: Path) -> None:
 	      "--test-contour" in out and "автоматическ" in out.lower(), out[-500:])
 
 
+def case_secondary_base(base: Path) -> None:
+	"""Вторая база только в основном дереве: профиль и инстанс убираются."""
+	main = make_main(base / "secondary")
+	seed_main(main, f"File={main}/build/ib")
+	(main / "build" / "ib-base2").mkdir(parents=True)
+	(main / "build" / "ib-base2" / "1Cv8.1CL").write_text("ib2\n", encoding="utf-8")
+	profiles = main / ".dsh" / "1c" / "testpilot" / "profiles.yaml"
+	profiles.write_text(
+		"profiles:\n"
+		"  main:\n"
+		f"    base: {main}/build/ib\n"
+		"    user: test\n"
+		"    password: ''\n"
+		"    desktop: isolated\n"
+		"  base2:\n"
+		f"    base: {main}/build/ib-base2\n"
+		"    user: test\n"
+		"    password: ''\n"
+		"    desktop: isolated\n",
+		encoding="utf-8")
+	(main / ".dsh" / "1c" / "db-instances.yaml").write_text(
+		"instances:\n"
+		"  main:\n"
+		f"    connection: File={main}/build/ib\n"
+		"    user: test\n"
+		"    password: ''\n"
+		"  base2:\n"
+		f"    connection: File={main}/build/ib-base2\n"
+		"    user: test\n"
+		"    password: ''\n",
+		encoding="utf-8")
+	worktree = add_worktree(main, base / "secondary" / "wt-secondary")
+	result = run_init(worktree)
+	out = result.stdout + result.stderr
+
+	check("secondary: init exit 0", result.returncode == 0, out[-800:])
+	wt_profiles = (worktree / ".dsh" / "1c" / "testpilot"
+	               / "profiles.yaml").read_text(encoding="utf-8")
+	check("secondary: профиль main остался",
+	      "  main:" in wt_profiles and "base2" not in wt_profiles,
+	      wt_profiles)
+	check("secondary: убранный профиль назван в выводе",
+	      "профиль base2 убран" in out, out[-500:])
+	wt_instances = (worktree / ".dsh" / "1c"
+	                / "db-instances.yaml").read_text(encoding="utf-8")
+	check("secondary: инстанс main остался и нормализован",
+	      "  main:" in wt_instances and "File=build/ib" in wt_instances
+	      and "base2" not in wt_instances, wt_instances)
+	check("secondary: убранный инстанс назван в выводе",
+	      "инстанс base2 убран" in out, out[-500:])
+
+	sys.path.insert(0, str(REPO / "scripts"))
+	import doctor as doctor_module  # noqa: E402
+	report = doctor_module.Report(True)
+	doctor_module._check_profile_bases(
+		report, worktree / ".dsh" / "1c" / "testpilot" / "profiles.yaml")
+	check("secondary: doctor не ругается на base профилей",
+	      report.sections["mcp"]["status"] == "ok",
+	      report.sections["mcp"])
+
+
 def case_srvr(base: Path) -> None:
 	"""Серверная база: --test-contour игнорируется, маркера нет, prod."""
 	main = make_main(base / "srvr")
@@ -888,6 +949,7 @@ def main() -> int:
 	with tempfile.TemporaryDirectory(prefix="init-worktree-") as tmp:
 		base = Path(tmp).resolve()
 		case_file_base(base)
+		case_secondary_base(base)
 		case_srvr(base)
 		case_external_file(base)
 		case_quoted_comment(base)
