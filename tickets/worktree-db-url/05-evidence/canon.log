@@ -1,0 +1,98 @@
+# Тикет 05, К5.1 — канон правила адреса 1c-db (Г7)
+# Ветка: worktree-db-url-05; база: 4e0c128; код-коммиты: aca484f, ec8b466, ddb29c9
+# Носители: skills/1c-db-data/SKILL.md (REST-раздел),
+# skills/1c-unica-worktree/SKILL.md, skills/1c-test-contour/SKILL.md,
+# docs/reference/contour-components.md
+#
+# Краснота на базовом коммите 4e0c128: tests/test_worktree_canon.py exit=1
+# (30 провалов), tests/test_unica_worktree_skill.py exit=1 (4 провала);
+# полный вывод — red-on-base.log.
+
+## python3 tests/test_worktree_canon.py
+  OK  1c-db-data: файл есть
+  OK  1c-db-data: слова правила Г1 — действительный факт
+  OK  1c-db-data: слова правила Г1 — db-share
+  OK  1c-db-data: слова правила Г1 — только самому основному дереву
+  OK  1c-db-data: слова правила Г1 — явный адрес
+  OK  1c-db-data: слова правила Г1 — эффективный канал
+  OK  1c-db-data: исполнимая команда подъёма
+  OK  1c-db-data: снят безусловный совет адреса
+  OK  1c-db-data: снят безусловный совет адреса
+  OK  1c-unica-worktree: файл есть
+  OK  1c-unica-worktree: слова правила Г1 — действительный факт
+  OK  1c-unica-worktree: слова правила Г1 — db-share
+  OK  1c-unica-worktree: слова правила Г1 — только самому основному дереву
+  OK  1c-unica-worktree: слова правила Г1 — явный адрес
+  OK  1c-unica-worktree: слова правила Г1 — эффективный канал
+  OK  1c-unica-worktree: исполнимая команда подъёма
+  OK  1c-unica-worktree: снят безусловный совет адреса
+  OK  1c-unica-worktree: снят безусловный совет адреса
+  OK  1c-test-contour: файл есть
+  OK  1c-test-contour: слова правила Г1 — действительный факт
+  OK  1c-test-contour: слова правила Г1 — db-share
+  OK  1c-test-contour: слова правила Г1 — только самому основному дереву
+  OK  1c-test-contour: слова правила Г1 — явный адрес
+  OK  1c-test-contour: слова правила Г1 — эффективный канал
+  OK  1c-test-contour: исполнимая команда подъёма
+  OK  1c-test-contour: снят безусловный совет адреса
+  OK  1c-test-contour: снят безусловный совет адреса
+  OK  contour-components: файл есть
+  OK  contour-components: слова правила Г1 — действительный факт
+  OK  contour-components: слова правила Г1 — db-share
+  OK  contour-components: слова правила Г1 — только самому основному дереву
+  OK  contour-components: слова правила Г1 — явный адрес
+  OK  contour-components: слова правила Г1 — эффективный канал
+  OK  contour-components: исполнимая команда подъёма
+  OK  contour-components: снят безусловный совет адреса
+  OK  contour-components: снят безусловный совет адреса
+  OK  1c-db-data: REST-раздел есть
+  OK  1c-db-data REST: правило — действительный факт
+  OK  1c-db-data REST: правило — db-share
+  OK  1c-db-data REST: правило — только самому основному дереву
+  OK  1c-db-data REST: правило — канал
+  OK  1c-db-data REST: команда подъёма
+  OK  1c-db-data REST: нет старого совета читать 1c_db.url
+
+все проверки прошли
+[exit code: 0]
+
+## python3 tests/test_unica_worktree_skill.py
+  OK  SKILL.md существует
+  OK  линтер фронтматтера чист
+  OK  маркер канона: _meta
+  OK  маркер канона: pro.ingvar/unica-dsh-workspace
+  OK  маркер канона: The host did not supply workspace context
+  OK  маркер канона: workspaceRootOrigin
+  OK  маркер канона: structuredContent
+  OK  маркер канона: init_worktree.sh
+  OK  маркер канона: действительный факт
+  OK  маркер канона: db-share
+  OK  маркер канона: только самому основному дереву
+  OK  маркер канона: эффективный канал
+  OK  маркер канона: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" <корень>
+  OK  env-канала привязки нет
+  OK  1c-contour ссылается на скилл
+  OK  docs/UNICA.md ссылается на скилл
+
+все проверки прошли
+[exit code: 0]
+
+## python3 scripts/lint_skill_frontmatter.py
+ок: 19 скилл(ов)/команд без замечаний
+[exit code: 0]
+
+## python3 scripts/lint_skill_frontmatter.py .agents/skills
+ок: 12 скилл(ов)/команд без замечаний
+[exit code: 0]
+
+## python3 .agents/skills/kb-search/gitmark.py lint --strict
+
+[32m✓ чисто[0m  (324 файлов · —)
+[exit code: 0]
+
+## Проверка имён по .forbidden-names.txt
+Машино-локальный .forbidden-names.txt взят из корня репозитория; команда — по AGENTS.md.
+Изменённые файлы тикета: чисто (0 совпадений, grep rc=1).
+Полная проверка поставляемого слоя: единственное совпадение на базовом коммите —
+skills/1c-ibcmd-delivery/SKILL.md:155:`DataProcessor.РХ_НастройкиОбменаССайтом.Form.Форма`, а `ibcmd config import`
+skills/1c-ibcmd-delivery/SKILL.md тикетом не тронут.

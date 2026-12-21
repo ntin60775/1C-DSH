@@ -1,0 +1,411 @@
+# Тикет 05 — дифф кода и тестов тикета
+# Ветка: worktree-db-url-05; база: 4e0c128; код-коммиты: aca484f, ec8b466, ddb29c9
+
+$ git diff --name-only 4e0c128..HEAD
+docs/reference/contour-components.md
+scripts/init_worktree.sh
+skills/1c-db-data/SKILL.md
+skills/1c-test-contour/SKILL.md
+skills/1c-unica-worktree/SKILL.md
+tests/test_init_worktree.py
+tests/test_unica_worktree_skill.py
+tests/test_worktree_canon.py
+[exit code: 0]
+
+$ git diff 4e0c128..HEAD
+diff --git a/docs/reference/contour-components.md b/docs/reference/contour-components.md
+index 122c838..aa583d5 100644
+--- a/docs/reference/contour-components.md
++++ b/docs/reference/contour-components.md
+@@ -3,7 +3,7 @@ node_type: reference
+ title: Инвентаризация компонентов контура 1С на DSH
+ service: _platform
+ status: active
+-updated: 2026-12-17
++updated: 2026-12-21
+ tags: [inventory, components, dsh, preset, gates, skills, delivery]
+ links:
+   part_of: [README.md]
+@@ -123,6 +123,22 @@ Python — stdlib без зависимостей; bash — стартеры и
+ — каркас топологии проекта; doctor проверяет им обязательный минимум
+ (`project.topology`).
+ 
++### Адрес 1c-db в дереве
++
++Адрес 1c-db разрешает одно правило `scripts/contour_paths.py` → `resolve_db`:
++свой действительный факт своего дерева сильнее `db-share`; годный `db-share`
++даёт адрес владельца (основное дерево или дерево с действительным фактом,
++цепочки нет). Желаемый адрес основного дерева без факта разрешай только
++самому основному дереву. Ворктри без своего действительного факта и без
++годного `db-share` адреса не получает; отказ называет `realpath` корня и
++исполнимую команду подъёма
++`bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" <корень>`. Явный адрес (`--url`,
++`ONEC_DB_URL`) проверяй правилом: эффективный канал — `channel` из query
++явного адреса, иначе `1c_db.channel` из `contour.json`, иначе `default`;
++другой канал — отказ, каналы объявленных в `db-instances.yaml` дерева
++инстансов допустимы. Доставка (`src/delivery/config.ts` → `resolveDb`)
++зеркалит правило.
++
+ ### Шаблоны и workflow
+ 
+ - `templates/`: `agents-section.md` (секция AGENTS.md проекта между маркерами
+@@ -185,7 +201,7 @@ Python — stdlib без зависимостей; bash — стартеры и
+ | `KD_START_SCRIPT` | подмена скрипта старта станции КД (тестовый шов и нестандартная поставка) | `src/gates/kd-session-start.ts` |
+ | `KD_RULES_PYTHON` | интерпретатор с pyyaml для станции КД; умолчание — venv станции | `scripts/kd_register_project.py` |
+ | `ONEC_MCP_TOOLKIT_DIR` | путь чекаута тулкита при установке прокси 1c-db | `scripts/install_1c_mcp_proxy.sh`, `scripts/start_1c_db.sh` |
+-| `ONEC_DB_URL` | перекрытие адреса 1c-db для скриптов и прогонов из ворктри | `scripts/db_status.py`, `scripts/e2e_sweep.py` |
++| `ONEC_DB_URL` | явный адрес 1c-db для скриптов и прогонов из ворктри; сужает выбор и проверяется правилом адреса дерева | `scripts/db_status.py`, `scripts/e2e_sweep.py` |
+ 
+ ## Процессный слой (не поставляется)
+ 
+diff --git a/scripts/init_worktree.sh b/scripts/init_worktree.sh
+index 21604ba..7cb3232 100755
+--- a/scripts/init_worktree.sh
++++ b/scripts/init_worktree.sh
+@@ -566,6 +566,12 @@ if [[ -n "$SHARE_REAL" ]]; then
+ 	fi
+ fi
+ 
++if [[ -n "$SHARE_REAL" ]]; then
++	echo "Напоминание: адрес 1c-db в ворктри даёт владелец db-share: $SHARE_REAL"
++else
++	echo "Напоминание: без своего стенда и без db-share адрес 1c-db в ворктри появится после подъёма своего стенда: bash \"\$DSH_1C_ROOT/scripts/start_1c_db.sh\" \"$WORKTREE\""
++fi
++
+ echo ""
+ echo "Воркспейс готов. Проверь: unica.project.status { \"cwd\": \"$WORKTREE\" }"
+ echo "Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов"
+diff --git a/skills/1c-db-data/SKILL.md b/skills/1c-db-data/SKILL.md
+index c736aa3..dcfe128 100644
+--- a/skills/1c-db-data/SKILL.md
++++ b/skills/1c-db-data/SKILL.md
+@@ -84,8 +84,12 @@ execute_query — precise-путь анонимайзера вызывает о
+   канона: останови работу с каналом, погаси и подними заново
+   (`start_1c_db.sh <root> --stop` → обычный запуск), доложи владельцу.
+ 
+-Адрес сервера `1c-db` — из `.dsh/1c/contour.json` (ключ `1c_db.url`);
+-порт — не константа: у каждого проекта он свой, не подставляй его из головы.
++Адрес сервера `1c-db` бери только из разрешённого адреса дерева.
++Разрешённый адрес дают свой действительный факт в `contour.local.json`,
++годный `db-share` или желаемый `1c_db.url` из `.dsh/1c/contour.json` —
++только самому основному дереву без факта. Правило — раздел «Свой стенд и
++строки базы в сессии». Порт — не константа: у каждого проекта он свой,
++не подставляй его из головы.
+ Несколько баз одного проекта — инстансы `start_1c_db.sh --instance <имя>`
+ (связь, канал и дисплей — из `.dsh/1c/db-instances.yaml`); разнесённые
+ стенды — свои `1c_db.url` в contour.json каждого проекта.
+@@ -109,14 +113,21 @@ bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" .    # Xvfb + WM, дисплей из
+ ## Свой стенд и строки базы в сессии
+ 
+ Доставка монтирует `1c-db` и инстансы `1c-db-<имя>` по своему
+-верифицированному факту url (свой стенд) либо по явному `db-share`; в
++действительному факту url (свой стенд) либо по явному `db-share`; в
+ основном дереве (отдельном проекте) без факта — по желаемому url, если
+ порт свободен или принадлежит этому дереву. Ворктри по желаемому url не
+-монтирует: без своего стенда и без `db-share` (в том числе с унаследованным
+-чужим `contour.local.json`) — пропуск. Дерево, чей порт занят живым стендом
+-другого, — тоже пропуск: строк `1c-db*` и `1c-testpilot` в сессии нет,
+-`1c-kd` остаётся. В контекст сессии приходит заметка с причиной, ожидаемым
+-адресом и командой подъёма.
++монтирует: без своего действительного факта и без годного `db-share` (в том
++числе с унаследованным чужим `contour.local.json`) — пропуск. Дерево, чей
++порт занят живым стендом другого, — тоже пропуск: строк `1c-db*` и
++`1c-testpilot` в сессии нет, `1c-kd` остаётся. В контекст сессии приходит
++заметка с причиной, ожидаемым адресом и командой подъёма.
++
++Явный адрес (`--url`, `ONEC_DB_URL`) правило не обходит. Принимай его
++только при совпадении схемы, хоста, порта, пути и эффективного канала с
++разрешённым дереву. Каналы, объявленные в `db-instances.yaml` дерева,
++допустимы; другой канал — отказ. Отказ называет `realpath` корня и
++исполнимую команду подъёма
++`bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" <корень>`.
+ 
+ Порядок по заметке:
+ 
+@@ -472,16 +483,26 @@ legacy-ключу `contour:` или локальности базы) свобо
+ 
+ ## REST-fallback (curl, без MCP)
+ 
+-Обработка публикует те же операции на `/api/*`. Порт — фактический: из
+-`1c_db.url` в `contour.json` или `contour.local.json` (арбитраж стенда мог
+-увезти его с желаемого):
++Обработка публикует те же операции на `/api/*`. Адрес бери только из
++разрешённого адреса дерева: свой действительный факт своего дерева в
++`contour.local.json`, годный `db-share` или желаемый `1c_db.url` из
++`contour.json` — только самому основному дереву без факта. Ворктри без
++своего действительного факта и без годного `db-share` адреса не получает.
++Явный `--url`/`ONEC_DB_URL` правило не обходит: проверяй его вместе с
++эффективным каналом. Порт бери из разрешённого адреса: арбитраж стенда
++мог увезти его с желаемого. Отказ называет `realpath` корня и исполнимую
++команду подъёма:
++`bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" <корень>`.
+ 
+ ```bash
+-curl -s http://127.0.0.1:6003/api/execute_query \
++curl -s http://127.0.0.1:<порт>/api/execute_query \
+   -H 'Content-Type: application/json' \
+   -d '{"query": "ВЫБРАТЬ ПЕРВЫЕ 5 Наименование ИЗ Справочник.Номенклатура"}'
+ ```
+ 
++Если эффективный канал не `default`, добавь `?channel=<канал>` к адресу
++запроса.
++
+ Опасные REST-операции (`execute_code` и др.) гейт распознаёт и в bash —
+ прод-контур блокируется одинаково.
+ 
+diff --git a/skills/1c-test-contour/SKILL.md b/skills/1c-test-contour/SKILL.md
+index 3924b53..450e64e 100644
+--- a/skills/1c-test-contour/SKILL.md
++++ b/skills/1c-test-contour/SKILL.md
+@@ -263,8 +263,19 @@ NER/regex-эшелон, гарантии нет. Вне границ «как е
+ [1c-onec-db](https://github.com/ntin60775/1c-onec-db) (pytest-плагин, ставит
+ `"$DSH_1C_ROOT/scripts/install_testpilot.sh"`) — conftest в проекте не нужен.
+ Подключение —
+-MCP `1c-db` (клиент: `bash "$DSH_1C_ROOT/scripts/start_1c_db.sh"`; в проде
+-execute_code блокирован гейтом — уровень только на тестовых деревьях).
++MCP `1c-db` (клиент: `bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" <корень>`;
++в проде execute_code блокирован гейтом — уровень только на тестовых
++деревьях). Адрес базы получай по правилу дерева: свой действительный
++факт своего дерева или объявленный годный `db-share`; желаемый адрес
++основного дерева — только самому основному дереву. Явный адрес (`--url`,
++`ONEC_DB_URL`) проверяй вместе с эффективным каналом: эффективный канал —
++`channel` из query, иначе `1c_db.channel` из `contour.json`, иначе
++`default`; другой канал — отказ, каналы объявленных в
++`db-instances.yaml` дерева инстансов допустимы. Ворктри без своего
++действительного факта и без годного
++`db-share` адреса не получает; отказ называет `realpath` корня и
++исполнимую команду подъёма
++`bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" <корень>`.
+ Фикстура сверяет принадлежность базы: прокси отдаёт чужую базу — прогон
+ не стартует; из ворктри — свой прокси и `ONEC_DB_URL` (скилл
+ `1c-unica-worktree`).
+diff --git a/skills/1c-unica-worktree/SKILL.md b/skills/1c-unica-worktree/SKILL.md
+index 68f8fcf..03710f1 100644
+--- a/skills/1c-unica-worktree/SKILL.md
++++ b/skills/1c-unica-worktree/SKILL.md
+@@ -60,14 +60,24 @@ whenToUse: "Создание или использование git-ворктр
+    инициализации unica-вызов блокируется, а гейт пака отвечает «паков нет:
+    гейтов 0». `--empty-ib` — когда копия базы не нужна (первая сборка из
+    исходников).
+-2. **Поднять свой стенд — он обязателен для тулов базы.** Без своего
+-   верифицированного факта url или объявленного `db-share` ворктри не
+-   получает тулов базы: `1c-db`, инстансы `1c-db-<имя>` и `1c-testpilot` не
+-   монтируются, а в сессию приходит заметка с причиной. Стенд поднимает
+-   оператор или агент вручную — доставка станции не поднимает:
+-   `bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" <путь>`. Общая база с другим
+-   деревом — только явный `--share-base <корень>` при init (`db-share`);
+-   свой поднятый стенд выводит дерево из шаринга со следующей сессии.
++2. **Поднять свой стенд — он обязателен для тулов базы.** Правило адреса:
++   действительный факт своего дерева сильнее `db-share`, годный `db-share`
++   даёт адрес владельца. Без своего действительного факта url или
++   объявленного годного `db-share` ворктри не получает тулов базы:
++   `1c-db`, инстансы `1c-db-<имя>` и `1c-testpilot` не монтируются, а в
++   сессию приходит заметка с причиной. Желаемый адрес основного дерева
++   разрешай только самому основному дереву, а не ворктри. Явный адрес
++   (`--url`, `ONEC_DB_URL`) правило не обходит: проверяй совпадение схемы,
++   хоста, порта, пути и эффективного канала. Проверяй и эффективный канал:
++   `channel` из query, иначе `1c_db.channel` из `contour.json`, иначе
++   `default`; другой канал — отказ, каналы объявленных в
++   `db-instances.yaml` дерева инстансов допустимы. Стенд поднимает оператор
++   или агент вручную — доставка станции не поднимает:
++   `bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" <корень>`. Отказ называет
++   `realpath` корня и эту же исполнимую команду. Общая база с другим
++   деревом — только явный `--share-base <корень>` при init (`db-share`),
++   адрес даёт владелец; свой поднятый стенд выводит дерево из шаринга со
++   следующей сессии.
+ 3. Открыть сессию в каталоге ворктри (новая сессия или рестарт с этим
+    каталогом) либо переключить cwd текущей сессии. Плагин подставит cwd сам;
+    отдельный запуск сервера не нужен. Сюда же ведёт подсказка гейта
+@@ -109,13 +119,14 @@ whenToUse: "Создание или использование git-ворктр
+ корня ворктри. Дефолт плагина `:6003` без своего канала указывает на
+ прокси основного дерева: тесты молча пишут и читают чужую базу. Строки
+ MCP при пропуске не монтируются (шаг 2 выше), но прогон по `ONEC_DB_URL`
+-с дефолтом уйдёт на порт основного дерева — адрес бери из своего стенда.
++с дефолтом уйдёт на порт основного дерева — адрес бери из своего
++действительного факта.
+ Порядок:
+ 
+-1. Свой порт: `1c_db.url` в `contour.json` ворктри (свободный порт;
++1. Свой порт: задай `1c_db.url` в `contour.json` ворктри (свободный порт;
+    `:6003` с живым основным прокси не делить — при занятом порте арбитраж
+-   стенда сам уедет на первый свободный, фактический порт возьми из
+-   `contour.local.json`).
++   стенда сам уедет на первый свободный; фактический адрес после подъёма
++   — из своего действительного факта в `contour.local.json`).
+ 2. Стенд от корня ворктри:
+    `bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" <ворктри>`
+    — база ворктри из его local-слоя (файловая — своя копия, серверная —
+diff --git a/tests/test_init_worktree.py b/tests/test_init_worktree.py
+index 6144ade..4b1d95f 100644
+--- a/tests/test_init_worktree.py
++++ b/tests/test_init_worktree.py
+@@ -337,6 +337,45 @@ def case_existing_marker(base: Path) -> None:
+ 	      "маркер уже стоит" in out and "prod" in out, out[-500:])
+ 
+ 
++def case_init_reminder(base: Path) -> None:
++	"""Напоминание init: обычный запуск и --share-base."""
++	main = make_main(base / "reminder")
++	seed_main(main, f"File={main}/build/ib")
++	worktree = add_worktree(main, base / "reminder" / "wt-reminder")
++	result = run_init(worktree)
++	out = result.stdout + result.stderr
++	command = f'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" "{worktree}"'
++	lines = [line for line in result.stdout.splitlines()
++	         if "1c-db" in line and "напомин" in line.lower()]
++	line = lines[0] if lines else ""
++
++	check("reminder: обычный init exit 0", result.returncode == 0,
++	      out[-800:])
++	check("reminder: строка напоминания обычного запуска", bool(lines),
++	      out[-800:])
++	check("reminder: без своего стенда и db-share адрес после подъёма",
++	      "без своего стенда" in line and "db-share" in line
++	      and "адрес 1c-db" in line and "после подъёма" in line, line)
++	check("reminder: исполнимая команда подъёма", command in line, line)
++	check("reminder: contour.local.json не скопирован",
++	      not (worktree / ".dsh" / "1c" / "contour.local.json").exists())
++
++	shared = add_worktree(main, base / "reminder" / "wt-reminder-share")
++	result = run_init(shared, "--share-base", str(main))
++	out = result.stdout + result.stderr
++	lines = [line for line in result.stdout.splitlines()
++	         if "1c-db" in line and "напомин" in line.lower()]
++	line = lines[0] if lines else ""
++	check("reminder: --share-base init exit 0", result.returncode == 0,
++	      out[-800:])
++	check("reminder: строка напоминания --share-base", bool(lines),
++	      out[-800:])
++	check("reminder: при --share-base адрес даёт владелец",
++	      "владелец" in line and "db-share" in line, line)
++	check("reminder: --share-base contour.local.json не скопирован",
++	      not (shared / ".dsh" / "1c" / "contour.local.json").exists())
++
++
+ def case_empty_share(base: Path) -> None:
+ 	"""Пустой --share-base (и --share-base=) — отказ rc 2, не молчание."""
+ 	main = make_main(base / "emptyshare")
+@@ -638,6 +677,7 @@ def main() -> int:
+ 		case_blank_comment_context(base)
+ 		case_lowercase_file(base)
+ 		case_existing_marker(base)
++		case_init_reminder(base)
+ 		case_empty_share(base)
+ 		case_outside_v8project(base)
+ 		case_outside_profile(base)
+diff --git a/tests/test_unica_worktree_skill.py b/tests/test_unica_worktree_skill.py
+index 4e237c7..49090dd 100644
+--- a/tests/test_unica_worktree_skill.py
++++ b/tests/test_unica_worktree_skill.py
+@@ -37,6 +37,11 @@ def main() -> int:
+ 		"workspaceRootOrigin",               # канал привязки смотрят unica.view
+ 		"structuredContent",                 # данные не в content
+ 		"init_worktree.sh",                  # инициализация воркспейса
++		"действительный факт",               # правило адреса 1c-db (Г7)
++		"db-share",                          # объявленная общая база
++		"только самому основному дереву",   # желаемый адрес — не ворктри
++		"эффективный канал",                 # явный адрес сверяется с каналом
++		'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" <корень>',
+ 	):
+ 		check(f"маркер канона: {marker}", marker in text, "")
+ 
+diff --git a/tests/test_worktree_canon.py b/tests/test_worktree_canon.py
+new file mode 100644
+index 0000000..9ef34ef
+--- /dev/null
++++ b/tests/test_worktree_canon.py
+@@ -0,0 +1,94 @@
++#!/usr/bin/env python3
++"""Канон адреса 1c-db: скиллы и справка называют правило дерева.
++
++spec: docs/plans/worktree-db-url.md, Г7 — `skills/1c-db-data/SKILL.md`
++`skills/1c-unica-worktree/SKILL.md`, `skills/1c-test-contour/SKILL.md` и
++`docs/reference/contour-components.md` называют правило Г1: свой
++действительный факт или объявленный `db-share`; основное дерево как
++источник — только самому основному дереву; явный адрес проверяется вместе
++с каналом; отказ называет исполнимую команду подъёма.
++tickets/worktree-db-url/05-canon-init.md, К5.1.
++invariant: в четырёх файлах нет безусловного совета читать `1c_db.url` из
++`contour.json`, а слова правила и команда подъёма присутствуют.
++target: базовый коммит 4e0c128 — REST-раздел `1c-db-data` называет порт из
++`1c_db.url` в `contour.json` или `contour.local.json`, правило Г1 и команда
++подъёма не названы — тест красный.
++Запуск: python3 tests/test_worktree_canon.py
++"""
++import sys
++from pathlib import Path
++
++sys.path.insert(0, str(Path(__file__).resolve().parent))
++from _lib import check, summary  # noqa: E402
++
++ROOT = Path(__file__).resolve().parent.parent
++
++CANON_FILES = (
++	("1c-db-data", "skills/1c-db-data/SKILL.md"),
++	("1c-unica-worktree", "skills/1c-unica-worktree/SKILL.md"),
++	("1c-test-contour", "skills/1c-test-contour/SKILL.md"),
++	("contour-components", "docs/reference/contour-components.md"),
++)
++COMMAND = 'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" <корень>'
++OLD_UNCONDITIONAL = (
++	"`1c_db.url` в `contour.json` или `contour.local.json`",
++	"Адрес сервера `1c-db` — из `.dsh/1c/contour.json`",
++)
++
++
++def flat(text: str) -> str:
++	"""Текст одной строкой: канон переносит фразы по ширине колонки."""
++	return " ".join(text.split())
++
++
++def section(text: str, head: str) -> str:
++	"""Раздел до следующего заголовка второго уровня ("" — раздела нет)."""
++	start = text.find(head)
++	if start < 0:
++		return ""
++	end = text.find("\n## ", start + len(head))
++	return text[start:] if end < 0 else text[start:end]
++
++
++def main() -> int:
++	for name, relative in CANON_FILES:
++		path = ROOT / relative
++		check(f"{name}: файл есть", path.is_file(), str(path))
++		if not path.is_file():
++			continue
++		raw = path.read_text(encoding="utf-8")
++		text = flat(raw)
++		lower = text.lower()
++		for marker in (
++			"действительный факт",
++			"db-share",
++			"только самому основному дереву",
++			"явный адрес",
++			"эффективный канал",
++		):
++			check(f"{name}: слова правила Г1 — {marker}", marker in lower, "")
++		check(f"{name}: исполнимая команда подъёма", COMMAND in text,
++		      text[:300])
++		for old in OLD_UNCONDITIONAL:
++			check(f"{name}: снят безусловный совет адреса", old not in text,
++			      old)
++
++	db_data = (ROOT / "skills" / "1c-db-data" / "SKILL.md") \
++		.read_text(encoding="utf-8")
++	rest = flat(section(db_data, "## REST-fallback"))
++	check("1c-db-data: REST-раздел есть", bool(rest), str(ROOT))
++	for marker in ("действительный факт", "db-share",
++	               "только самому основному дереву", "канал"):
++		check(f"1c-db-data REST: правило — {marker}",
++		      marker in rest.lower(), rest[:300])
++	check("1c-db-data REST: команда подъёма", COMMAND in rest,
++	      rest[:300])
++	check("1c-db-data REST: нет старого совета читать 1c_db.url",
++	      OLD_UNCONDITIONAL[0] not in rest
++	      and "Порт — фактический: из" not in rest, rest[:400])
++
++	return summary()
++
++
++if __name__ == "__main__":
++	sys.exit(main())

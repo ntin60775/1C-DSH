@@ -1,0 +1,274 @@
+# Тикет 05 — краснота новых тестов на базовом коммите 4e0c128
+# Команда: git archive 4e0c128 в /tmp + новые/обновлённые тесты из ветки;
+# python3 tests/test_worktree_canon.py; python3 tests/test_unica_worktree_skill.py; python3 tests/test_init_worktree.py
+# Базовый коммит 4e0c128 (до правок тикета 05); новые/обновлённые тесты скопированы из ветки
+== tests/test_worktree_canon.py ==
+  OK  1c-db-data: файл есть
+ FAIL 1c-db-data: слова правила Г1 — действительный факт
+  OK  1c-db-data: слова правила Г1 — db-share
+ FAIL 1c-db-data: слова правила Г1 — только самому основному дереву
+ FAIL 1c-db-data: слова правила Г1 — явный адрес
+ FAIL 1c-db-data: слова правила Г1 — эффективный канал
+ FAIL 1c-db-data: исполнимая команда подъёма
+ FAIL 1c-db-data: снят безусловный совет адреса
+ FAIL 1c-db-data: снят безусловный совет адреса
+  OK  1c-unica-worktree: файл есть
+ FAIL 1c-unica-worktree: слова правила Г1 — действительный факт
+  OK  1c-unica-worktree: слова правила Г1 — db-share
+ FAIL 1c-unica-worktree: слова правила Г1 — только самому основному дереву
+ FAIL 1c-unica-worktree: слова правила Г1 — явный адрес
+ FAIL 1c-unica-worktree: слова правила Г1 — эффективный канал
+ FAIL 1c-unica-worktree: исполнимая команда подъёма
+  OK  1c-unica-worktree: снят безусловный совет адреса
+  OK  1c-unica-worktree: снят безусловный совет адреса
+  OK  1c-test-contour: файл есть
+ FAIL 1c-test-contour: слова правила Г1 — действительный факт
+ FAIL 1c-test-contour: слова правила Г1 — db-share
+ FAIL 1c-test-contour: слова правила Г1 — только самому основному дереву
+ FAIL 1c-test-contour: слова правила Г1 — явный адрес
+ FAIL 1c-test-contour: слова правила Г1 — эффективный канал
+ FAIL 1c-test-contour: исполнимая команда подъёма
+  OK  1c-test-contour: снят безусловный совет адреса
+  OK  1c-test-contour: снят безусловный совет адреса
+  OK  contour-components: файл есть
+ FAIL contour-components: слова правила Г1 — действительный факт
+ FAIL contour-components: слова правила Г1 — db-share
+ FAIL contour-components: слова правила Г1 — только самому основному дереву
+ FAIL contour-components: слова правила Г1 — явный адрес
+ FAIL contour-components: слова правила Г1 — эффективный канал
+ FAIL contour-components: исполнимая команда подъёма
+  OK  contour-components: снят безусловный совет адреса
+  OK  contour-components: снят безусловный совет адреса
+  OK  1c-db-data: REST-раздел есть
+ FAIL 1c-db-data REST: правило — действительный факт
+ FAIL 1c-db-data REST: правило — db-share
+ FAIL 1c-db-data REST: правило — только самому основному дереву
+ FAIL 1c-db-data REST: правило — канал
+ FAIL 1c-db-data REST: команда подъёма
+ FAIL 1c-db-data REST: нет старого совета читать 1c_db.url
+
+провалено проверок: 30
+  - 1c-db-data: слова правила Г1 — действительный факт: 
+  - 1c-db-data: слова правила Г1 — только самому основному дереву: 
+  - 1c-db-data: слова правила Г1 — явный адрес: 
+  - 1c-db-data: слова правила Г1 — эффективный канал: 
+  - 1c-db-data: исполнимая команда подъёма: --- name: 1c-db-data description: "Работа с данными базы 1С через MCP 1c-db (1c-mcp-toolkit): запросы, метаданные, журнал регистрации, поиск ссылок, права, скриншоты; fallback — REST через curl. Применяй при анализе данных, подготовке фикстур e2e-тестов, сверке метаданных и разборе ошибок по ЖР." wh
+  - 1c-db-data: снят безусловный совет адреса: `1c_db.url` в `contour.json` или `contour.local.json`
+  - 1c-db-data: снят безусловный совет адреса: Адрес сервера `1c-db` — из `.dsh/1c/contour.json`
+  - 1c-unica-worktree: слова правила Г1 — действительный факт: 
+  - 1c-unica-worktree: слова правила Г1 — только самому основному дереву: 
+  - 1c-unica-worktree: слова правила Г1 — явный адрес: 
+  - 1c-unica-worktree: слова правила Г1 — эффективный канал: 
+  - 1c-unica-worktree: исполнимая команда подъёма: --- name: 1c-unica-worktree description: "Привязка воркспейса Unica в DSH: upstream-плагин подаёт воркспейс на каждый вызов из cwd сессии агента, поэтому работа в git-ворктри — это сессия, открытая в каталоге ворктри (или переключение cwd). Диагноз «The host did not supply workspace context», провер
+  - 1c-test-contour: слова правила Г1 — действительный факт: 
+  - 1c-test-contour: слова правила Г1 — db-share: 
+  - 1c-test-contour: слова правила Г1 — только самому основному дереву: 
+  - 1c-test-contour: слова правила Г1 — явный адрес: 
+  - 1c-test-contour: слова правила Г1 — эффективный канал: 
+  - 1c-test-contour: исполнимая команда подъёма: --- name: 1c-test-contour description: "E2E-тестирование 1С без человека: агент сам пишет e2e-тест (pytest: GUI через Python API 1c-testpilot, API через HTTP-публикацию), сам гонит его, сверяет журнал регистрации. Применяй при покрытии бизнес-сценариев и HTTP-сервисов тестами, приёмке после правок, 
+  - contour-components: слова правила Г1 — действительный факт: 
+  - contour-components: слова правила Г1 — db-share: 
+  - contour-components: слова правила Г1 — только самому основному дереву: 
+  - contour-components: слова правила Г1 — явный адрес: 
+  - contour-components: слова правила Г1 — эффективный канал: 
+  - contour-components: исполнимая команда подъёма: --- node_type: reference title: Инвентаризация компонентов контура 1С на DSH service: _platform status: active updated: 2026-12-17 tags: [inventory, components, dsh, preset, gates, skills, delivery] links: part_of: [README.md] documents: [../../src/index.ts, ../../src/contract.ts] relates_to: [../ds
+  - 1c-db-data REST: правило — действительный факт: ## REST-fallback (curl, без MCP) Обработка публикует те же операции на `/api/*`. Порт — фактический: из `1c_db.url` в `contour.json` или `contour.local.json` (арбитраж стенда мог увезти его с желаемого): ```bash curl -s http://127.0.0.1:6003/api/execute_query \ -H 'Content-Type: application/json' \ 
+  - 1c-db-data REST: правило — db-share: ## REST-fallback (curl, без MCP) Обработка публикует те же операции на `/api/*`. Порт — фактический: из `1c_db.url` в `contour.json` или `contour.local.json` (арбитраж стенда мог увезти его с желаемого): ```bash curl -s http://127.0.0.1:6003/api/execute_query \ -H 'Content-Type: application/json' \ 
+  - 1c-db-data REST: правило — только самому основному дереву: ## REST-fallback (curl, без MCP) Обработка публикует те же операции на `/api/*`. Порт — фактический: из `1c_db.url` в `contour.json` или `contour.local.json` (арбитраж стенда мог увезти его с желаемого): ```bash curl -s http://127.0.0.1:6003/api/execute_query \ -H 'Content-Type: application/json' \ 
+  - 1c-db-data REST: правило — канал: ## REST-fallback (curl, без MCP) Обработка публикует те же операции на `/api/*`. Порт — фактический: из `1c_db.url` в `contour.json` или `contour.local.json` (арбитраж стенда мог увезти его с желаемого): ```bash curl -s http://127.0.0.1:6003/api/execute_query \ -H 'Content-Type: application/json' \ 
+  - 1c-db-data REST: команда подъёма: ## REST-fallback (curl, без MCP) Обработка публикует те же операции на `/api/*`. Порт — фактический: из `1c_db.url` в `contour.json` или `contour.local.json` (арбитраж стенда мог увезти его с желаемого): ```bash curl -s http://127.0.0.1:6003/api/execute_query \ -H 'Content-Type: application/json' \ 
+  - 1c-db-data REST: нет старого совета читать 1c_db.url: ## REST-fallback (curl, без MCP) Обработка публикует те же операции на `/api/*`. Порт — фактический: из `1c_db.url` в `contour.json` или `contour.local.json` (арбитраж стенда мог увезти его с желаемого): ```bash curl -s http://127.0.0.1:6003/api/execute_query \ -H 'Content-Type: application/json' \ -d '{"query": "ВЫБРАТЬ ПЕРВЫЕ 5 Наименование ИЗ Справочник.Номенклатура"}' ``` Опасные REST-операции
+tests/test_worktree_canon.py exit=1
+== tests/test_unica_worktree_skill.py ==
+  OK  SKILL.md существует
+  OK  линтер фронтматтера чист
+  OK  маркер канона: _meta
+  OK  маркер канона: pro.ingvar/unica-dsh-workspace
+  OK  маркер канона: The host did not supply workspace context
+  OK  маркер канона: workspaceRootOrigin
+  OK  маркер канона: structuredContent
+  OK  маркер канона: init_worktree.sh
+ FAIL маркер канона: действительный факт
+  OK  маркер канона: db-share
+ FAIL маркер канона: только самому основному дереву
+ FAIL маркер канона: эффективный канал
+ FAIL маркер канона: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" <корень>
+  OK  env-канала привязки нет
+  OK  1c-contour ссылается на скилл
+  OK  docs/UNICA.md ссылается на скилл
+
+провалено проверок: 4
+  - маркер канона: действительный факт: 
+  - маркер канона: только самому основному дереву: 
+  - маркер канона: эффективный канал: 
+  - маркер канона: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" <корень>: 
+tests/test_unica_worktree_skill.py exit=1
+== tests/test_init_worktree.py ==
+  OK  file: init exit 0
+  OK  file: contour.local.json не скопирован
+  OK  file: contour.local.json основного дерева не тронут
+  OK  file: маркер контура test
+  OK  file: строка контура test в выводе
+  OK  file: абсолютный File= стал относительным
+  OK  file: абсолютный путь в основном дереве не переписан
+  OK  file: base профиля стал относительным
+  OK  file: base профиля резолвится в копию базы ворктри
+  OK  file: база скопирована в ворктри
+  OK  file: db-instances.yaml скопирован
+  OK  file: --test-contour принят и объяснён как автоматический
+  OK  srvr: init exit 0
+  OK  srvr: маркера нет даже с --test-contour
+  OK  srvr: строка контура prod (серверная база)
+  OK  srvr: contour.local.json не скопирован
+  OK  srvr: Srvr= перенесён как есть
+  OK  external: init exit 0
+  OK  external: маркера нет
+  OK  external: строка контура prod (внешняя файловая база)
+  OK  external: contour.local.json не скопирован
+  OK  quoted: init exit 0
+  OK  quoted: connection нормализован при кавычках и комментарии
+  OK  quoted: base профиля нормализован при кавычках и комментарии
+  OK  quoted: маркер test
+  OK  quoted: база скопирована в ворктри
+  OK  blank: init exit 0
+  OK  blank: connection нормализован через пустую строку и комментарий
+  OK  blank: маркер test
+  OK  blank: база скопирована в ворктри
+  OK  lower: init exit 0
+  OK  lower: connection остался file= (регистр входа не меняется)
+  OK  lower: маркер test
+  OK  lower: строки «база серверная» нет
+  OK  lower: база скопирована в ворктри
+  OK  marker: init exit 0
+  OK  marker: явный prod сохранён
+  OK  marker: в выводе «маркер уже стоит» со значением
+  OK  reminder: обычный init exit 0
+ FAIL reminder: строка напоминания обычного запуска
+ FAIL reminder: без своего стенда и db-share адрес после подъёма
+ FAIL reminder: исполнимая команда подъёма
+  OK  reminder: contour.local.json не скопирован
+  OK  reminder: --share-base init exit 0
+ FAIL reminder: строка напоминания --share-base
+ FAIL reminder: при --share-base адрес даёт владелец
+  OK  reminder: --share-base contour.local.json не скопирован
+  OK  empty-share: пустой аргумент — rc 2
+  OK  empty-share: назван флаг и пустой путь
+  OK  empty-share: db-share не создан
+  OK  empty-share=: пустое значение — rc 2
+  OK  empty-share=: назван флаг и пустой путь
+  OK  outside: отказ rc 2
+  OK  outside: назван файл
+  OK  outside: назван ключ
+  OK  outside: назван путь
+  OK  outside: маркер не поставлен
+  OK  profile-outside: отказ rc 2
+  OK  profile-outside: назван файл
+  OK  profile-outside: назван ключ
+  OK  profile-outside: назван путь
+  OK  profile-outside: маркер не поставлен
+  OK  share: init exit 0
+  OK  share: db-share создан
+  OK  share: строка — realpath владельца (симлинк снят)
+  OK  share: маркер test поставлен автоматически
+  OK  share: предупреждение о git-ignore
+  OK  share-ignored: init exit 0
+  OK  share-ignored: предупреждения нет
+  OK  share-ignored: db-share записан
+  OK  share-refused: отказ rc 2
+  OK  share-refused: назван не-проект
+  OK  share-refused: db-share не создан
+  OK  full: init exit 0
+  OK  full: .agents/packs перенесены
+  OK  full: новое в .agents/skills дополнено
+  OK  full: существующий .agents/skills не перезаписан
+  OK  full: локальные tools перенесены
+  OK  full: существующий tools не перезаписан
+  OK  full: build/tools дополнен
+  OK  full: build/hash-storages перенесены
+  OK  full: ibases.json сгенерирован под базу ворктри
+  OK  full: build/.ibsrv/data не перенесён
+  OK  full: производное не перенесено: vendor
+  OK  full: производное не перенесено: .local
+  OK  full: производное не перенесено: .gitmark
+  OK  full: производное не перенесено: .scratch
+  OK  full: производное не перенесено: test-results
+  OK  full: производное не перенесено: __pycache__
+  OK  full: производное не перенесено: docs-map.html
+  OK  full: повторный init exit 0
+  OK  full: повторный init не вкладывает build/tools
+  OK  full: повторный init не вкладывает build/hash-storages
+  OK  full: повторный init не перезаписывает tools
+  OK  empty-ib: init exit 0
+  OK  empty-ib: база создана пустой
+  OK  empty-ib: build/hash-storages не перенесён
+  OK  empty-ib: маркер test
+  OK  empty-ib: ibases.json под пустую базу ворктри
+  OK  missing: rc 1 при недостающем
+  OK  missing: напечатан список с числом
+  OK  missing: список называет v8project.yaml
+  OK  missing: список называет contour.json
+  OK  missing: маркер не поставлен
+  OK  new: exit 0
+  OK  new: ворктри создан
+  OK  new: ветка создана
+  OK  new: паки перенесены
+  OK  new: локальные tools перенесены
+  OK  new: база скопирована
+  OK  new: маркер test
+  OK  new: ibases.json под базу ворктри
+  OK  new: --empty-ib проброшен
+  OK  new: --empty-ib дал пустую базу
+  OK  new: --share-base проброшен
+  OK  new: db-share записан realpath владельца
+  OK  new: из подкаталога основного дерева
+  OK  new: без -b отказ rc 2
+  OK  new: без -b ворктри не создан
+  OK  new: существующий путь — отказ rc 2
+  OK  new: существующая ветка — отказ rc 2
+
+провалено проверок: 5
+  - reminder: строка напоминания обычного запуска: а внутри дерева)
+• копирую файловую базу из основного дерева: build/ib (4,0K)…
+✓ база скопирована
+✓ build/.ibsrv/ibases.json (конфиг публикации под базу ворктри)
+
+=== Проверка воркспейса ===
+✓ v8project.local.yaml
+✓ v8project.yaml
+✓ .dsh/1c/contour.json
+✓ .dsh/1c/testpilot/profiles.yaml
+• .agents/skills/ нет и в основном дереве — гейты пака в ворктри недоступны
+• .agents/packs/ нет и в основном дереве — не переносится
+✓ tools/
+✓ build/tools/
+✓ build/.ibsrv/ibases.json
+✓ .dsh/1c/contour = test
+
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-rew4vced/reminder/wt-reminder" }
+Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-rew4vced/reminder/wt-reminder"
+
+  - reminder: без своего стенда и db-share адрес после подъёма: 
+  - reminder: исполнимая команда подъёма: 
+  - reminder: строка напоминания --share-base: 
+
+=== Проверка воркспейса ===
+✓ v8project.local.yaml
+✓ v8project.yaml
+✓ .dsh/1c/contour.json
+✓ .dsh/1c/testpilot/profiles.yaml
+• .agents/skills/ нет и в основном дереве — гейты пака в ворктри недоступны
+• .agents/packs/ нет и в основном дереве — не переносится
+✓ tools/
+✓ build/tools/
+✓ build/.ibsrv/ibases.json
+✓ .dsh/1c/contour = test
+✓ .dsh/1c/db-share: /tmp/init-worktree-rew4vced/reminder/main
+
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-rew4vced/reminder/wt-reminder-share" }
+Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-rew4vced/reminder/wt-reminder-share"
+⚠ .dsh/1c/db-share не покрыт git-ignore — добавь строку в .gitignore: .dsh/1c/db-share
+
+  - reminder: при --share-base адрес даёт владелец: 
+tests/test_init_worktree.py exit=1
