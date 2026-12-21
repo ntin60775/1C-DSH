@@ -74,9 +74,10 @@ function files(dir: string, rel: string): string[] {
     const path = join(dir, name)
     const relative = rel === '' ? name : `${rel}/${name}`
     if (statSync(path).isDirectory()) {
-      // Процессные записи (планы, оперативные, тикеты) фиксируют факты
-      // с путями — это их назначение, они вне критерия Т10.
-      if (relative === 'docs/plans' || relative === 'docs/ops' || relative === 'tickets') continue
+      // Процессные записи (планы, оперативные, тикеты, ишью) фиксируют
+      // факты с путями — это их назначение, они вне критерия Т10.
+      if (relative === 'docs/plans' || relative === 'docs/ops'
+        || relative === 'tickets' || relative === 'issues') continue
       result.push(...files(path, relative))
     } else if (EXT.test(name) && !DOC_EXCLUDE.has(name) && relative !== SELF
       && !FLOW.has(relative)) {

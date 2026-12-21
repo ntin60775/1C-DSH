@@ -163,12 +163,14 @@ def make_proj(root: Path, *, solo: bool = True):
 
 
 def run(root: Path, *args: str):
+	# Своё состояние контура: живой чужой 1c-db не влияет на выборку.
 	return subprocess.run(
 		["bash", str(root / ".pkg" / "scripts" / "run_e2e.sh"), *args],
 		capture_output=True, text=True, cwd=str(root), timeout=180,
 		env=script_env(TESTPILOT_PYTHON=str(root / "fakepy"),
 		               PYTEST_DISABLE_PLUGIN_AUTOLOAD="1",
-		               PYTHONDONTWRITEBYTECODE="1"))
+		               PYTHONDONTWRITEBYTECODE="1",
+		               DSH_1C_STATE_DIR=str(root / ".state")))
 
 
 def junit_classnames(path: Path):
