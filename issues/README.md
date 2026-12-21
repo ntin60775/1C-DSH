@@ -30,8 +30,8 @@
 - [09 — Unica не умеет включать видимость подсистемы расширения в командном интерфейсе](09-unica-subsystem-visibility.md) — open; метки: bug
 - [10 — Unica item.add не создаёт ProgressBarField (ПолеИндикатора)](10-unica-progressbar-field.md) — open; метки: bug
 - [11 — Unica: у CommonCommand нельзя задать Group/синоним и удалить команду](11-unica-commoncommand.md) — open; метки: bug
-- [12 — unica-source-gate блокирует чтение src через sed как запись](12-source-gate-blocks-sed-read.md) — open; метки: bug
-- [13 — Гейт visible-launch блокирует pgrep по тексту команды](13-visible-launch-gate-false-positive.md) — open; метки: bug
+- [12 — unica-source-gate блокирует чтение src через sed как запись](12-source-gate-blocks-sed-read.md) — closed; метки: bug
+- [13 — Гейт visible-launch блокирует pgrep по тексту команды](13-visible-launch-gate-false-positive.md) — closed; метки: bug
 - [14 — Ворктри до подъёма своего стенда смотрит 1c_db.url в основную ИБ](14-worktree-db-url-main.md) — open; метки: bug
 - [15 — Сессия стартует с погашенным 1c-db: MCP-инструменты не смонтированы до ручного подъёма](15-1c-db-proxy-not-started.md) — open; метки: enhancement
 - [16 — 1С: post-merge bsl-анализ и review-worktree для Unica Designer](16-post-merge-analyzer-designer-review.md) — open; метки: enhancement

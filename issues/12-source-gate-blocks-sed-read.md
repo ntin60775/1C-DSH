@@ -1,6 +1,6 @@
 # unica-source-gate блокирует чтение src через sed как запись
 
-- Статус: open
+- Статус: closed
 - Метки: bug
 - Источник: сессия
 - Проекция: —
@@ -24,3 +24,13 @@ sed -n '1,140p' src/cfe/ЭР_Доработки/DataProcessors/РХ_Настро
    и для чтения, с подсказкой `read`/`grep`.
 2. Тест гейта: `sed -n … src/...` и `cat`/`grep` не должны попадать под
    сообщение «Запись…», либо должны иметь отдельный код/текст.
+
+## Сделано
+
+- `sedOperands` в `src/gates/unica-source.ts` возвращает признак правки на
+  месте (`-i`, `-ie`, `-ni`, `--in-place`); `bashWritesToSource` проверяет
+  цели `sed` только при этом флаге. Чтение `sed -n … src/...` и
+  `sed 's/a/b/' src/...` проходит.
+- Тесты: `tests/unit/bash-writes.spec.ts` (чтение исходника, в том числе
+  через переменную; `-ni` и `--in-place` блокируются), вектор
+  `bash-sed-read-src` в `tests/vectors/unica-source.json`.

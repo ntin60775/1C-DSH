@@ -44,6 +44,7 @@ describe('designerHit', () => {
       'grep -n DESIGNER v8project.yaml',
       'strings /opt/1cv8/x86_64/8.3.27.1859/1cv8 | grep DESIGNER',
       "echo '1cv8 DESIGNER'",
+      "pgrep -af '1cv8 DESIGNER' | head",
       'cat build/tools/platform-bin/1cv8',
       'v8-runner push main',
       'v8-runner launch thin',
