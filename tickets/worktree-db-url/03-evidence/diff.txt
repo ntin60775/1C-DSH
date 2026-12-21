@@ -1,0 +1,1132 @@
+Охранник diff (тикет 03, worktree-db-url)
+
+Ветка: worktree-db-url-03; база: e6caa67; коммит кода и тестов: 1a4ac8a;
+доказательства (tickets/worktree-db-url/03-evidence/*) — следующим коммитом.
+
+$ git diff --name-only e6caa67..1a4ac8a
+scripts/db_status.py
+scripts/doctor.py
+tests/test_db_status.py
+tests/test_doctor.py
+tests/test_start_1c_db.py
+
+$ git diff --name-only e6caa67..1a4ac8a -- scripts/start_1c_db.sh scripts/init_worktree.sh
+(пусто: механика стартера и init не тронута)
+
+$ python3 tests/test_contour_paths.py
+[exit code: 0] — см. tickets/worktree-db-url/03-evidence/contour-paths.log
+$ pnpm test / pnpm typecheck
+[exit code: 0] — см. pnpm-test.log и pnpm-typecheck.log
+
+diff --git a/scripts/db_status.py b/scripts/db_status.py
+index 5438dd1..6e24328 100644
+--- a/scripts/db_status.py
++++ b/scripts/db_status.py
+@@ -20,12 +20,17 @@
+ 6. дисплей — аренда стенда (`display-leases/`), номер и pid владельца.
+ 
+ Входы контура (url, инстансы) читаются раскладкой `contour_paths`
+-(`.dsh/1c`, затем промежуточная `.dsh`): адрес — верифицированный (свой
+-факт с совпавшим root, иначе желаемый из contour.json). Сборка ничего не
+-гасит и не поднимает, стенд не требует: недоступное честно помечается
+-«не проверен». Коды выхода: 0 — состояние снято (в том числе с пробелами),
+-2 — вызов негоден (неизвестный инстанс, разбор `db-instances.yaml`, нет
+-корня), 1 — сборка сорвалась (вызывающий показывает текст причины).
++(`.dsh/1c`, затем промежуточная `.dsh`). Адрес — правило дерева
++`contour_paths.resolve_db`: действительный факт своего дерева, годный
++`db-share` или желаемый адрес основного дерева; ворктри без своего
++стенда и без годного шаринга получает отказ до единой пробы, с причиной,
++`realpath` корня и командой подъёма. Явный `ONEC_DB_URL` сужает набор
++разрешённых адресов той же проверкой. Сборка ничего не гасит и не
++поднимает, стенд не требует: недоступное честно помечается «не проверен».
++Коды выхода: 0 — состояние снято (в том числе с пробелами), 2 — вызов
++негоден (адрес не разрешён, неизвестный инстанс, разбор
++`db-instances.yaml`, нет корня), 1 — сборка сорвалась (вызывающий
++показывает текст причины).
+ 
+ Печатать креды запрещено: stand-замок и состояние замков пишутся
+ `ib_lock` без Usr/Pwd, cmdline клиентов маскируется на чтении (правило
+@@ -41,6 +46,7 @@ pid может отсутствовать; «не найдено» и «своб
+ import hashlib
+ import os
+ import re
++import shlex
+ import shutil
+ import subprocess
+ import sys
+@@ -66,26 +72,6 @@ def _note_input(notes: list, found, error: str, tail: str) -> None:
+ 	notes.append(f"{found[1]}: {reason} — {tail}")
+ 
+ 
+-def _base_url(root: Path, notes: list) -> str:
+-	"""Верифицированный url: свой факт (root совпал) либо желаемый из contour."""
+-	contour = {}
+-	found = contour_paths.find_input(root, "contour.json")
+-	if found:
+-		data, error = contour_paths.load_json(found[0])
+-		if error:
+-			_note_input(notes, found, error, "url по умолчанию")
+-		contour = data or {}
+-	local = {}
+-	found = contour_paths.find_input(root, "contour.local.json")
+-	if found:
+-		data, error = contour_paths.load_json(found[0])
+-		if error:
+-			_note_input(notes, found, error, "дрейф порта не учтён")
+-		local = data or {}
+-	return contour_paths.db_fact_url(
+-		contour_paths.actual_db_url(contour, local, root))
+-
+-
+ def _without_channel(url: str) -> str:
+ 	split = urllib.parse.urlsplit(url)
+ 	query = [(key, value) for key, value in
+@@ -115,11 +101,29 @@ def _instances(root: Path):
+ def _resolve(root: Path, instance: str, notes: list):
+ 	"""(url, канал, строка соединения базы) — с заметками о пробелах.
+ 
+-	url: env ONEC_DB_URL перекрывает контур (плагин адресует тот же адрес,
+-	что видел сам); инстанс добавляет канал в url. Строка соединения —
+-	запись инстанса, иначе привязка дерева.
++	Адрес разрешает правило дерева (`contour_paths.resolve_db`): явный
++	`ONEC_DB_URL` сужает выбор, но не расширяет его. Отказ правила —
++	exit 2 с причиной, `realpath` корня и командой подъёма до любых проб.
++	Инстанс добавляет свой канал в url. Строка соединения — запись
++	инстанса, иначе привязка дерева.
+ 	"""
+-	url = os.environ.get("ONEC_DB_URL") or _base_url(root, notes)
++	explicit = os.environ.get("ONEC_DB_URL") or None
++	decision = contour_paths.resolve_db(root, explicit=explicit)
++	if decision.get("kind") == "skip":
++		root_real = str(Path(root).resolve())
++		reason = decision.get("reason") or "адрес не разрешён"
++		_fail(
++			f"адрес 1c-db не разрешён для {root_real}: {reason}\n"
++			f'  подними стенд своего дерева: bash "$DSH_1C_ROOT/scripts/'
++			f'start_1c_db.sh" {shlex.quote(root_real)}')
++	url = decision["url"]
++	display_channel = decision.get("channel") or ""
++	found = contour_paths.find_input(root, "contour.local.json")
++	if found:
++		data, error = contour_paths.load_json(found[0])
++		if error:
++			_note_input(notes, found, error,
++			            "факт недействителен — адрес по правилу дерева")
+ 	conn = ib_lock.resolve_infobase_connection(str(root)) or ""
+ 	channel = ""
+ 	if instance:
+@@ -146,7 +150,7 @@ def _resolve(root: Path, instance: str, notes: list):
+ 		return url, channel, conn
+ 	channel = _channel(url)
+ 	if not channel:
+-		return url, "", conn
++		return url, display_channel, conn
+ 	entries, error = _instances(root)
+ 	if error:
+ 		notes.append(f"db-instances.yaml не разобран: {error}")
+@@ -498,4 +502,4 @@ def main(argv: list) -> int:
+ 
+ 
+ if __name__ == "__main__":
+-	sys.exit(main(sys.argv[1:]))
+\ No newline at end of file
++	sys.exit(main(sys.argv[1:]))
+diff --git a/scripts/doctor.py b/scripts/doctor.py
+index 7377141..f11ab6a 100644
+--- a/scripts/doctor.py
++++ b/scripts/doctor.py
+@@ -36,6 +36,7 @@ ibsrv. Без `--fix` doctor read-only.
+ import json
+ import os
+ import re
++import shlex
+ import shutil
+ import signal
+ import subprocess
+@@ -53,7 +54,7 @@ from contour_paths import (  # noqa: E402
+ 	actual_db_url,
+ 	channel_url,
+ 	contour_of,
+-	db_fact_url,
++	db_effective_url,
+ 	db_share_of,
+ 	find_input,
+ 	is_worktree,
+@@ -63,6 +64,7 @@ from contour_paths import (  # noqa: E402
+ 	parse_instances_at,
+ 	parse_profiles,
+ 	read_text,
++	resolve_db,
+ 	state_root,
+ 	update_registry,
+ )
+@@ -523,6 +525,9 @@ def read_project(root: Path) -> dict:
+ 			instances = parse_instances_at(hit[0])
+ 		except (OSError, ValueError) as error:
+ 			problems.append(str(error))
++	decision = resolve_db(root)
++	db_url = None if decision.get("kind") == "skip" \
++		else db_effective_url(decision)
+ 	return {
+ 		"contour": contour,
+ 		"contourPath": contour_path,
+@@ -535,7 +540,10 @@ def read_project(root: Path) -> dict:
+ 		"instances": instances,
+ 		"instancesPath": instances_path,
+ 		"problems": problems,
+-		"dbUrl": db_fact_url(actual_db_url(contour, local, root)),
++		# Адрес — типизированный исход правила дерева (contour_paths.resolve_db):
++		# отказ правила даёт None, остальные выходы MCP-записей не строятся.
++		"dbDecision": decision,
++		"dbUrl": db_url,
+ 		"kdUrl": kd_url(contour),
+ 		# Правило контура читается тем же зеркалом, что гейт и стартер (Т4):
+ 		# вердикты doctor по нему — Т5; в выводе — только факт, с маской
+@@ -633,8 +641,36 @@ def check_contour_local(report: Report, root: Path, project: dict) -> None:
+ 				f"перезапусти стенд — стартер перепишет факт с root",
+ 				code="contour.local-no-root")
+ 	else:
+-		report.ok("mcp", f"local: свой факт url (root {fact['root']} "
+-		          "совпал с деревом)", code="contour.local-ok")
++		# root совпал — ещё не факт: url обязан быть, а desired_url —
++		# совпадать с желанием дерева (действительный факт Г1).
++		actual = actual_db_url(project.get("contour") or {},
++		                       project.get("local") or {}, root)
++		decision = project.get("dbDecision") or {}
++		if actual["kind"] == "own" and decision.get("cause") != "input-unreadable":
++			report.ok("mcp", f"local: свой факт url (root {fact['root']} "
++			          "совпал с деревом)", code="contour.local-ok")
++		else:
++			if actual["kind"] == "port-foreign":
++				detail = (f"порт занят живым стендом дерева "
++				          f"{actual.get('owner')}")
++			elif actual["kind"] == "own":
++				detail = "контур не читается — желаемый адрес не определить"
++			else:
++				detail = "url не записан или desired_url не совпал с желаемым"
++			if is_worktree(root):
++				report.fail(
++					"mcp",
++					f"local с root дерева недействителен ({path}): "
++					f"{detail}; подними стенд в этом дереве: bash "
++					f'"$DSH_1C_ROOT/scripts/start_1c_db.sh" {tree}',
++					code="contour.local-stale")
++			else:
++				report.warn(
++					"mcp",
++					f"local с root дерева недействителен ({path}): "
++					f"{detail} — до перезапуска стенда доставка идёт "
++					f"желаемым url; перезапусти стенд — стартер перепишет "
++					f"факт", code="contour.local-stale")
+ 
+ 
+ def check_db_share(report: Report, root: Path, project: dict) -> None:
+@@ -713,6 +749,14 @@ def check_db_share(report: Report, root: Path, project: dict) -> None:
+ 			f"{fact['owner']} — факт/желание не резолвится",
+ 			code="contour.db-share-owner")
+ 		return
++	if fact["kind"] == "no-fact" and is_worktree(owner_path):
++		report.fail(
++			"mcp",
++			f"db-share: владелец-ворктри {owner} без действительного факта "
++			f"— адрес владельца не разрешён; подними стенд владельца: "
++			f'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" {owner}',
++			code="contour.db-share-owner")
++		return
+ 	tracked, ignored = _git_share_state(root, SHARE_RELATIVE)
+ 	project["shareInfo"].update({"tracked": tracked, "ignored": ignored})
+ 	how = "факт" if fact["kind"] == "own" else "желание"
+@@ -744,6 +788,26 @@ def check_db_share(report: Report, root: Path, project: dict) -> None:
+ 			code="contour.db-share-not-ignored")
+ 
+ 
++def check_db_address(report: Report, root: Path, project: dict) -> None:
++	"""Вердикт адреса 1c-db по типизированному исходу резолвера Г1.
++
++	FAIL и `dbUrl: null` определяет отсутствие разрешённого дереву адреса,
++	а не отсутствие `contour.local.json`. Отказ называет `realpath` корня
++	и исполнимую команду подъёма своего стенда.
++	"""
++	decision = project.get("dbDecision") or {}
++	if decision.get("kind") != "skip":
++		return
++	tree = str(Path(root).resolve())
++	reason = decision.get("reason") or "адрес не разрешён"
++	report.fail(
++		"mcp",
++		f"адрес 1c-db не разрешён для {tree}: {reason}; MCP-записи "
++		f"1c-db* и пробы по ним не строятся; подними стенд своего дерева: "
++		f'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" {shlex.quote(tree)}',
++		code="contour.db-address")
++
++
+ def migration_summary(report: Report, root: Path) -> None:
+ 	"""Сколько деревьев/проектов ждут перезапуска стенда (local без root).
+ 
+@@ -1176,12 +1240,13 @@ def check_instances(report: Report, project: dict) -> list:
+ 				bad += 1
+ 			else:
+ 				ports[port] = name
+-		records.append({
+-			"name": f"1c-db-{name}",
+-			"transport": "streamable-http",
+-			"url": channel_url(project["dbUrl"], channel),
+-			"state": "ok",
+-		})
++		if project.get("dbUrl") is not None:
++			records.append({
++				"name": f"1c-db-{name}",
++				"transport": "streamable-http",
++				"url": channel_url(project["dbUrl"], channel),
++				"state": "ok",
++			})
+ 	if instances and not bad:
+ 		report.ok("mcp", "1c-db: инстансы " + ", ".join(item["name"] for item in instances)
+ 		          + " — коллизий каналов/дисплеев/портов нет")
+@@ -1198,32 +1263,37 @@ def check_mcp(report: Report, root: Path, no_ping: bool, bundle: dict) -> dict:
+ 	# Вердикты контура до живости серверов: их коды — первые причины раздела.
+ 	check_contour_local(report, root, project)
+ 	check_db_share(report, root, project)
++	check_db_address(report, root, project)
+ 	servers = []
+ 	records = [
+ 		{"name": "unica", "transport": "stdio"},
+ 		{"name": "1c-testpilot", "transport": "stdio"},
+-		{"name": "1c-db", "transport": "streamable-http", "url": project["dbUrl"]},
+-		{"name": "1c-kd", "transport": "streamable-http", "url": project["kdUrl"]},
+ 	]
++	if project["dbUrl"] is not None:
++		records.append({"name": "1c-db", "transport": "streamable-http",
++		                "url": project["dbUrl"]})
++	records.append({"name": "1c-kd", "transport": "streamable-http",
++	                "url": project["kdUrl"]})
+ 	servers.append(check_unica_liveness(report, root, no_ping, bundle))
+ 	servers.append(check_testpilot(report, root))
+ 	records.extend(check_instances(report, project))
+ 
+-	alive, detail = http_alive(project["dbUrl"])
+ 	channels = []
+-	if alive:
+-		report.ok("mcp", f"1c-db отвечает: {project['dbUrl']} ({detail})")
+-		servers.append({"name": "1c-db", "transport": "streamable-http",
+-		                "url": project["dbUrl"], "state": "ok", "detail": detail})
+-		channels = probe_channels(report, project)
+-	else:
+-		report.warn("mcp", f"1c-db не отвечает ({project['dbUrl']}, {detail}) — "
+-		            "тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки "
+-		            "доставки несут политику реконнекта ≈57 мин (120 попыток, "
+-		            "потолок 30 с), после бюджета — рестарт хоста",
+-		            code="mcp.db-down")
+-		servers.append({"name": "1c-db", "transport": "streamable-http",
+-		                "url": project["dbUrl"], "state": "down", "detail": detail})
++	if project["dbUrl"] is not None:
++		alive, detail = http_alive(project["dbUrl"])
++		if alive:
++			report.ok("mcp", f"1c-db отвечает: {project['dbUrl']} ({detail})")
++			servers.append({"name": "1c-db", "transport": "streamable-http",
++			                "url": project["dbUrl"], "state": "ok", "detail": detail})
++			channels = probe_channels(report, project)
++		else:
++			report.warn("mcp", f"1c-db не отвечает ({project['dbUrl']}, {detail}) — "
++			            "тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки "
++			            "доставки несут политику реконнекта ≈57 мин (120 попыток, "
++			            "потолок 30 с), после бюджета — рестарт хоста",
++			            code="mcp.db-down")
++			servers.append({"name": "1c-db", "transport": "streamable-http",
++			                "url": project["dbUrl"], "state": "down", "detail": detail})
+ 
+ 	station = Path(os.environ.get("KD_RULES_STATION")
+ 	               or Path.home() / ".local" / "share" / "1c-dsh" / "kd-rules-mcp")
+@@ -1247,7 +1317,8 @@ def check_mcp(report: Report, root: Path, no_ping: bool, bundle: dict) -> dict:
+ 	check_visible_display(report, root)
+ 	report.sections["mcp"].update({"servers": servers, "records": records,
+ 	                               "problems": project["problems"],
+-	                               "channels": channels})
++	                               "channels": channels,
++	                               "dbUrl": project["dbUrl"]})
+ 	return project
+ 
+ 
+@@ -2169,4 +2240,4 @@ def main() -> int:
+ 
+ 
+ if __name__ == "__main__":
+-	sys.exit(main())
+\ No newline at end of file
++	sys.exit(main())
+diff --git a/tests/test_db_status.py b/tests/test_db_status.py
+index 583e3b4..2b09b71 100644
+--- a/tests/test_db_status.py
++++ b/tests/test_db_status.py
+@@ -15,6 +15,13 @@
+   spec: tickets/tree-base-isolation/05-diagnostics-migration.md — `--status`
+         печатает эффективный контур строкой (`test|prod`, источник) по тому
+         же `contour_of`, что гейт, доставка и стартер.
++  spec: docs/plans/worktree-db-url.md, «Г4»; tickets/worktree-db-url/
++        03-diagnostics.md, К3.1 — ворктри без действительного факта и без
++        годного `db-share` отказывает exit 2 с корнем и командой подъёма до
++        проб; явный чужой адрес и чужой канал отвергаются; нечитаемый вход
++        права на чужой адрес не даёт; основной прокси не пробуется.
++  target: e6caa67 — ворктри без факта получает желаемый адрес и пробует
++        прокси вместо отказа.
+   invariant: сборка ничего не гасит и не поднимает; Usr/Pwd и значения
+         паролей не печатаются ни одной веткой (в т.ч. `;` внутри кавычек
+         значения); недоступное помечается, а не выдаётся за факт.
+@@ -30,6 +37,7 @@
+ Запуск: python3 tests/test_db_status.py
+ """
+ import hashlib
++import json
+ import os
+ import re
+ import socket
+@@ -214,20 +222,43 @@ def project(name, port, connection=TREE_CONN, instances=""):
+     return root
+ 
+ 
+-def run(root, *args):
++def make_worktree(root):
++    """Подпись git-ворктри: `.git` — файл (канон isWorktree)."""
++    (root / ".git").write_text("gitdir: worktree\n", encoding="utf-8")
++
++
++def write_local(root, layer):
++    (root / ".dsh" / "1c" / "contour.local.json").write_text(
++        json.dumps({"1c_db": layer}), encoding="utf-8")
++
++
++def ss_stub(marker):
++    """Заглушка `ss` в PATH: вызов фиксируется файлом-маркером."""
++    bin_dir = tmp / f"ss-stub-{marker.name}"
++    bin_dir.mkdir(parents=True, exist_ok=True)
++    script = bin_dir / "ss"
++    script.write_text(f"#!/bin/sh\necho called >> {marker}\nexit 0\n",
++                      encoding="utf-8")
++    script.chmod(0o755)
++    return bin_dir
++
++
++def run(root, *args, extra_env=None):
+     # HOME — пустой каталог: venv прокси и обработки нет, старт стенда в
+     # таком окружении падает сразу; rc 0 доказывает, что сборка старт не
+     # звала. Адрес — только из contour.json (ONEC_DB_URL герметичен).
+     env = dict(os.environ, DSH_1C_STATE_DIR=str(STATE), HOME=str(HOME))
+     env.pop("ONEC_DB_URL", None)
++    env.update(extra_env or {})
+     return subprocess.run(
+         ["bash", str(SCRIPT), str(root), *args],
+         capture_output=True, text=True, timeout=120, env=env)
+ 
+ 
+-def run_collector(root, *args):
++def run_collector(root, *args, extra_env=None):
+     env = dict(os.environ, DSH_1C_STATE_DIR=str(STATE), HOME=str(HOME))
+     env.pop("ONEC_DB_URL", None)
++    env.update(extra_env or {})
+     return subprocess.run(
+         [sys.executable, str(COLLECTOR), str(root), *args],
+         capture_output=True, text=True, timeout=120, env=env)
+@@ -474,24 +505,46 @@ try:
+         bad.returncode == 2 and "инстанса нет" in bad.stderr,
+         f"rc={bad.returncode}, stderr={bad.stderr[:300]!r}")
+ 
+-    # ── деградация: проект без контура — сборка честно помечает пробелы ──
++    # ── проект без контура с ONEC_DB_URL переработан под правило Г1 ──
+     bare = tmp / "bare"
+     bare.mkdir()
+     (bare / "v8project.yaml").write_text("имя: demo\n", encoding="utf-8")
+-    # Герметичность: дефолтный 6003 на машине может быть занят живым
+-    # прокси тулкита (стенд другого проекта); адрес проверки — свободный
+-    # порт через ONEC_DB_URL, кейс «проект без контура» сохранён.
+     bare_port = free_port()
++    bare_log = tmp / "bare.log"
++    status_stub(PROXY_STUB, bare_port, "client", bare_log)
+     env_b = dict(os.environ, DSH_1C_STATE_DIR=str(STATE), HOME=str(HOME),
+                  ONEC_DB_URL=f"http://127.0.0.1:{bare_port}/mcp")
+     rb = subprocess.run(["bash", str(SCRIPT), str(bare), "--status"],
+                         capture_output=True, text=True, timeout=120, env=env_b)
+-    out_b = rb.stdout + rb.stderr
+     _lib.check(
+-        "сборка переживает проект без контура: rc 0 и честные пометки",
+-        rb.returncode == 0 and "не проверен" in out_b
+-        and str(bare_port) in out_b and "свободен" in out_b,
+-        f"rc={rb.returncode}, out={out_b[:500]!r}")
++        "проект без контура с ONEC_DB_URL: явный адрес не расширяет "
++        "разрешённый — exit 2 с причиной, корнем и командой, прокси не пробуется",
++        rb.returncode == 2 and "явный адрес" in rb.stderr
++        and "не совпадает" in rb.stderr and str(bare) in rb.stderr
++        and 'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh"' in rb.stderr
++        and not log_text(bare_log),
++        f"rc={rb.returncode}, err={rb.stderr[:600]!r}, "
++        f"log={log_text(bare_log)!r}")
++    # дерево получает contour.json под явный адрес — адрес принят
++    bare_ok = tmp / "bare-ok"
++    bare_ok.mkdir()
++    (bare_ok / "v8project.yaml").write_text("имя: demo\n", encoding="utf-8")
++    (bare_ok / ".dsh" / "1c").mkdir(parents=True)
++    ok_port = free_port()
++    (bare_ok / ".dsh" / "1c" / "contour.json").write_text(
++        f'{{"1c_db": {{"url": "http://127.0.0.1:{ok_port}/mcp"}}}}',
++        encoding="utf-8")
++    env_ok = dict(os.environ, DSH_1C_STATE_DIR=str(STATE), HOME=str(HOME),
++                  ONEC_DB_URL=f"http://127.0.0.1:{ok_port}/mcp")
++    rbo = subprocess.run(["bash", str(SCRIPT), str(bare_ok), "--status"],
++                         capture_output=True, text=True, timeout=120, env=env_ok)
++    out_bo = rbo.stdout + rbo.stderr
++    _lib.check(
++        "дерево с contour.json под явный ONEC_DB_URL: адрес принят, состояние "
++        "снято с честными пометками",
++        rbo.returncode == 0 and "не проверен" in out_bo
++        and str(ok_port) in out_bo and "свободен" in out_bo,
++        f"rc={rbo.returncode}, out={out_bo[:600]!r}")
+ 
+     # ── серверная база: лок и stand-замок не применимы, а не «свободен» ──
+     srv_port = free_port()
+@@ -522,6 +575,202 @@ try:
+         rm.returncode == 0 and "контур: prod (источник marker)" in out_m,
+         f"rc={rm.returncode}, out={out_m[:600]!r}")
+ 
++    # ── Г4: адрес 1c-db по правилу Г1 (тикет 03) ──
++    # spec: docs/plans/worktree-db-url.md, Г4; tickets/worktree-db-url/
++    #       03-diagnostics.md, К3.1 — ворктри без действительного факта и
++    #       без годного db-share отказывает до проб; явный чужой адрес
++    #       отвергается; основной прокси не пробуется.
++    wt_port = free_port()
++    wt_root = project("wt-noaddr", wt_port)
++    make_worktree(wt_root)
++    wt_log = tmp / "wt-noaddr.log"
++    status_stub(PROXY_STUB, wt_port, "client", wt_log)
++    wt_ss = tmp / "wt-noaddr.ss"
++    wt_ss_bin = ss_stub(wt_ss)
++    wt_env = {"PATH": f"{wt_ss_bin}:{os.environ['PATH']}"}
++    rw = run(wt_root, "--status", extra_env=wt_env)
++    out_w = rw.stdout + rw.stderr
++    _lib.check(
++        "Г4: ворктри без факта и db-share — --status exit 2 с причиной, "
++        "realpath корня и исполнимой командой подъёма",
++        rw.returncode == 2
++        and "ворктри без своего стенда и без db-share" in rw.stderr
++        and str(wt_root) in rw.stderr
++        and 'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh"' in rw.stderr
++        and f'start_1c_db.sh" {wt_root}' in rw.stderr
++        and "url:" not in out_w and f":{wt_port}" not in out_w,
++        f"rc={rw.returncode}, out={out_w[:800]!r}")
++    _lib.check(
++        "Г4: отказ не пробует основной прокси и не зовёт ss или /1c/status",
++        not log_text(wt_log) and not wt_ss.exists(),
++        f"log={log_text(wt_log)!r}, ss={wt_ss.exists()}")
++    rcw = run_collector(wt_root, extra_env=wt_env)
++    _lib.check(
++        "Г4: db_status.py напрямую — тот же отказ exit 2 без единой пробы",
++        rcw.returncode == 2
++        and "ворктри без своего стенда и без db-share" in rcw.stderr
++        and str(wt_root) in rcw.stderr
++        and 'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh"' in rcw.stderr
++        and not log_text(wt_log) and not wt_ss.exists(),
++        f"rc={rcw.returncode}, out={(rcw.stdout + rcw.stderr)[:800]!r}, "
++        f"log={log_text(wt_log)!r}, ss={wt_ss.exists()}")
++
++    # явный адрес не обходит правило: ворктри без своего стенда отвергнут,
++    # даже если явный адрес совпадает с желаемым адресом основного дерева
++    wt2_port = free_port()
++    wt2_root = project("wt-explicit", wt2_port)
++    make_worktree(wt2_root)
++    wt2_log = tmp / "wt-explicit.log"
++    status_stub(PROXY_STUB, wt2_port, "client", wt2_log)
++    rw2 = run(wt2_root, "--status",
++              extra_env={"ONEC_DB_URL": f"http://127.0.0.1:{wt2_port}/mcp"})
++    _lib.check(
++        "Г4: явный ONEC_DB_URL в ворктри без стенда не даёт адреса и не "
++        "пробует прокси",
++        rw2.returncode == 2
++        and "ворктри без своего стенда и без db-share" in rw2.stderr
++        and str(wt2_root) in rw2.stderr
++        and not log_text(wt2_log),
++        f"rc={rw2.returncode}, err={rw2.stderr[:600]!r}, "
++        f"log={log_text(wt2_log)!r}")
++
++    # явный чужой адрес в основном дереве
++    main_port = free_port()
++    main_root = project("main-explicit", main_port)
++    main_log = tmp / "main-explicit.log"
++    status_stub(PROXY_STUB, main_port, "client", main_log)
++    foreign_port = free_port()
++    foreign_log = tmp / "main-explicit-foreign.log"
++    status_stub(PROXY_STUB, foreign_port, "client", foreign_log)
++    main_ss = tmp / "main-explicit.ss"
++    main_ss_bin = ss_stub(main_ss)
++    rm_foreign = run(
++        main_root, "--status",
++        extra_env={"ONEC_DB_URL": f"http://127.0.0.1:{foreign_port}/mcp",
++                   "PATH": f"{main_ss_bin}:{os.environ['PATH']}"})
++    _lib.check(
++        "Г4: явный чужой адрес отвергнут той же проверкой — exit 2 с "
++        "причиной, корнем и командой; ни свой, ни чужой прокси не пробуется",
++        rm_foreign.returncode == 2
++        and "явный адрес" in rm_foreign.stderr
++        and "не совпадает" in rm_foreign.stderr
++        and str(main_root) in rm_foreign.stderr
++        and 'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh"' in rm_foreign.stderr
++        and not log_text(main_log) and not log_text(foreign_log)
++        and not main_ss.exists(),
++        f"rc={rm_foreign.returncode}, err={rm_foreign.stderr[:700]!r}, "
++        f"свой={log_text(main_log)!r}, чужой={log_text(foreign_log)!r}, "
++        f"ss={main_ss.exists()}")
++
++    # явный адрес с чужим эффективным каналом
++    chan_port = free_port()
++    chan_root = project("main-explicit-channel", chan_port)
++    (chan_root / ".dsh" / "1c" / "contour.json").write_text(
++        f'{{"1c_db": {{"url": "http://127.0.0.1:{chan_port}/mcp", '
++        f'"channel": "main"}}}}', encoding="utf-8")
++    chan_exp_log = tmp / "main-explicit-channel.log"
++    status_stub(PROXY_STUB, chan_port, "client", chan_exp_log)
++    rm_chan = run(
++        chan_root, "--status",
++        extra_env={"ONEC_DB_URL":
++                   f"http://127.0.0.1:{chan_port}/mcp?channel=other"})
++    _lib.check(
++        "Г4: явный адрес с чужим каналом отвергнут и не пробует прокси",
++        rm_chan.returncode == 2 and "канал other" in rm_chan.stderr
++        and "main" in rm_chan.stderr and str(chan_root) in rm_chan.stderr
++        and not log_text(chan_exp_log),
++        f"rc={rm_chan.returncode}, err={rm_chan.stderr[:700]!r}, "
++        f"log={log_text(chan_exp_log)!r}")
++
++    # нечитаемый вход ворктри — отказ без права на явный чужой адрес
++    unread_port = free_port()
++    unread_root = project("wt-unreadable-contour", unread_port)
++    make_worktree(unread_root)
++    (unread_root / ".dsh" / "1c" / "contour.json").write_text(
++        "{not json", encoding="utf-8")
++    unread_log = tmp / "wt-unreadable.log"
++    unread_exp_port = free_port()
++    status_stub(PROXY_STUB, unread_exp_port, "client", unread_log)
++    ru = run(unread_root, "--status",
++             extra_env={"ONEC_DB_URL":
++                        f"http://127.0.0.1:{unread_exp_port}/mcp"})
++    _lib.check(
++        "Г4: нечитаемый contour.json в ворктри — отказ, явный чужой адрес "
++        "права не даёт, прокси не пробуется",
++        ru.returncode == 2 and "нечитаемый вход" in ru.stderr
++        and str(unread_root) in ru.stderr
++        and 'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh"' in ru.stderr
++        and not log_text(unread_log),
++        f"rc={ru.returncode}, err={ru.stderr[:700]!r}, "
++        f"log={log_text(unread_log)!r}")
++    unread_local_port = free_port()
++    unread_local_root = project("wt-unreadable-local", unread_local_port)
++    make_worktree(unread_local_root)
++    (unread_local_root / ".dsh" / "1c" / "contour.local.json").write_text(
++        "{not json", encoding="utf-8")
++    unread_local_log = tmp / "wt-unreadable-local.log"
++    status_stub(PROXY_STUB, unread_local_port, "client", unread_local_log)
++    rul = run(unread_local_root, "--status")
++    _lib.check(
++        "Г4: нечитаемый contour.local.json в ворктри — отказ без права на "
++        "желаемый адрес, прокси не пробуется",
++        rul.returncode == 2
++        and "ворктри без своего стенда и без db-share" in rul.stderr
++        and "contour.local.json" in rul.stderr
++        and str(unread_local_root) in rul.stderr
++        and not log_text(unread_local_log),
++        f"rc={rul.returncode}, err={rul.stderr[:700]!r}, "
++        f"log={log_text(unread_local_log)!r}")
++
++    # свой действительный факт в ворктри снимает отказ
++    fact_port = free_port()
++    fact_desired = free_port()
++    fact_root = project("wt-own-fact", fact_desired)
++    make_worktree(fact_root)
++    write_local(fact_root, {
++        "url": f"http://127.0.0.1:{fact_port}/mcp",
++        "desired_url": f"http://127.0.0.1:{fact_desired}/mcp",
++        "root": str(fact_root)})
++    rf = run(fact_root, "--status")
++    out_f = rf.stdout + rf.stderr
++    _lib.check(
++        "Г4: ворктри со своим действительным фактом — состояние снято с "
++        "фактического адреса",
++        rf.returncode == 0
++        and f"url: http://127.0.0.1:{fact_port}/mcp" in out_f,
++        f"rc={rf.returncode}, out={out_f[:700]!r}")
++
++    # годный db-share в ворктри — адрес и канал владельца
++    share_owner_port = free_port()
++    share_owner = project("share-owner", share_owner_port)
++    (share_owner / ".dsh" / "1c" / "contour.json").write_text(
++        f'{{"1c_db": {{"url": "http://127.0.0.1:{share_owner_port}/mcp", '
++        f'"channel": "ownerch"}}}}', encoding="utf-8")
++    share_wt = project("wt-valid-share", free_port())
++    make_worktree(share_wt)
++    (share_wt / ".dsh" / "1c" / "db-share").write_text(
++        str(share_owner) + "\n", encoding="utf-8")
++    rs_share = run(share_wt, "--status")
++    out_share = rs_share.stdout + rs_share.stderr
++    _lib.check(
++        "Г4: ворктри с годным db-share — состояние снято с адреса и "
++        "эффективного канала владельца",
++        rs_share.returncode == 0
++        and f"url: http://127.0.0.1:{share_owner_port}/mcp "
++            "(канал ownerch)" in out_share,
++        f"rc={rs_share.returncode}, out={out_share[:800]!r}")
++
++    # основное дерево без факта — прежнее поведение
++    main_nofact_port = free_port()
++    main_nofact = project("main-nofact", main_nofact_port)
++    rmn = run(main_nofact, "--status")
++    out_mn = rmn.stdout + rmn.stderr
++    _lib.check(
++        "Г4: основное дерево без факта — желаемый адрес, состояние снято",
++        rmn.returncode == 0
++        and f"url: http://127.0.0.1:{main_nofact_port}/mcp" in out_mn,
++        f"rc={rmn.returncode}, out={out_mn[:700]!r}")
++
+     # ── критерий 4: канон — сырого pgrep-рецепта диагностики нет ──
+     # Граница тикета: проверяется 1c-test-contour (канон-замена на --status —
+     # Т9). Рецепт — вызов в командной позиции (`pgrep -…`); проза вида
+@@ -541,4 +790,4 @@ finally:
+         except (OSError, subprocess.TimeoutExpired):
+             pass
+ 
+-sys.exit(_lib.summary())
+\ No newline at end of file
++sys.exit(_lib.summary())
+diff --git a/tests/test_doctor.py b/tests/test_doctor.py
+index e202643..16a5545 100644
+--- a/tests/test_doctor.py
++++ b/tests/test_doctor.py
+@@ -56,6 +56,16 @@
+         (`db-share`: валидный — ok, владелец не проект — FAIL, путь через
+         симлинк — realpath, не в git-ignore — WARN с готовой строкой, битый —
+         FAIL), критерий 3 (`--json` несёт `project.local` и `contour`);
++  spec: docs/plans/worktree-db-url.md, «Г5»; tickets/worktree-db-url/
++        03-diagnostics.md, К3.2 — FAIL и `dbUrl: null` по типизированному
++        исходу правила адреса (ворктри без факта/годного share, устаревший
++        local, local без url, нечитаемый local, чужой root, битый или
++        нерезолвящийся share, владелец-ворктри без факта); при `dbUrl: null`
++        записи и пробы `1c-db*` не строятся; годный share даёт эффективный
++        адрес владельца; основное дерево без факта — без нового FAIL;
++  target: e6caa67 — doctor не даёт FAIL ворктри без local, устаревший
++        `desired_url` при своём root считает фактом ok, `dbUrl` — желаемый
++        адрес основного дерева;
+   invariant: T5 — `--fix` в основном дереве local не удаляет (легитимный факт
+         до перезапуска стенда); doctor не падает на не-UTF8 и каталоге вместо
+         `db-share`; миграционная строка считает local без root;
+@@ -358,6 +368,10 @@ class Handler(BaseHTTPRequestHandler):
+ 
+     def do_GET(self):
+         split = urlsplit(self.path)
++        log = os.environ.get("STUB_LOG", "")
++        if log:
++            with open(log, "a", encoding="utf-8") as handle:
++                handle.write(self.path + "\\n")
+         if split.path == "/1c/status":
+             if MODE == "missing":
+                 self._reply(404, {})
+@@ -394,12 +408,15 @@ class ProxyStub:
+ 	— эндпоинт не прокси тулкита (404).
+ 	"""
+ 
+-	def __init__(self, script: Path, mode: str = "channels", no_client=()):
++	def __init__(self, script: Path, mode: str = "channels", no_client=(),
++	             log=None):
+ 		self.port = free_port()
++		self.log = log
+ 		self.proc = subprocess.Popen(
+ 			[sys.executable, str(script)],
+ 			env=dict(os.environ, PORT=str(self.port), STUB_MODE=mode,
+-			         STUB_NO_CLIENT=",".join(no_client)),
++			         STUB_NO_CLIENT=",".join(no_client),
++			         STUB_LOG=str(log) if log else ""),
+ 			stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+ 		deadline = time.monotonic() + 10
+ 		while time.monotonic() < deadline:
+@@ -468,12 +485,16 @@ def write_local(fx: Fixture, *, root=None, url="http://127.0.0.1:1/mcp"):
+ 		json.dumps({"1c_db": layer}), encoding="utf-8")
+ 
+ 
+-def make_owner(base: Path, name: str = "owner", url="http://127.0.0.1:2/mcp") -> Path:
++def make_owner(base: Path, name: str = "owner",
++               url="http://127.0.0.1:2/mcp", channel=None) -> Path:
+ 	"""Проект-владелец шаринга: входы контура и v8project.yaml."""
+ 	owner = (base / name).resolve()
+ 	(owner / ".dsh" / "1c").mkdir(parents=True)
++	layer = {"url": url}
++	if channel:
++		layer["channel"] = channel
+ 	(owner / ".dsh" / "1c" / "contour.json").write_text(
+-		json.dumps({"1c_db": {"url": url}}), encoding="utf-8")
++		json.dumps({"1c_db": layer}), encoding="utf-8")
+ 	(owner / "v8project.yaml").write_text(
+ 		"workPath: build\nformat: DESIGNER\n", encoding="utf-8")
+ 	return owner
+@@ -1685,8 +1706,13 @@ def main() -> int:
+ 		      in failing(rep_fix_wt["data"]),
+ 		      rep_fix_wt["result"].stdout[-700:])
+ 		rep_fix_wt2 = fx_fix_wt.report("--fix")
+-		check("T5 --fix — второй прогон: FAIL исчез, действий нет",
+-		      rep_fix_wt2["result"].returncode == 0
++		check("T5 --fix — второй прогон: FAIL local-no-root исчез, действий "
++		      "нет; ворктри без стенда остаётся отказом адреса",
++		      rep_fix_wt2["result"].returncode == 1
++		      and ("mcp", "contour.local-no-root")
++		      not in failing(rep_fix_wt2["data"])
++		      and ("mcp", "contour.db-address")
++		      in failing(rep_fix_wt2["data"])
+ 		      and not any(item["code"] == "fix.contour-local"
+ 		                  for item in (rep_fix_wt2["data"]["fix"]["actions"] or [])),
+ 		      rep_fix_wt2["result"].stdout[-700:])
+@@ -2010,6 +2036,271 @@ def main() -> int:
+ 		      json.dumps(rep_missing_owner["data"]["mcp"],
+ 		                 ensure_ascii=False)[:700])
+ 
++		# ── T6: Г5 — вердикт адреса по правилу Г1 ──
++		# spec: docs/plans/worktree-db-url.md, Г5; tickets/worktree-db-url/
++		#       03-diagnostics.md, К3.2 — FAIL и dbUrl:null по типизированному
++		#       исходу резолвера, а не по отсутствию contour.local.json;
++		#       отказ называет корень и команду подъёма; записи и пробы
++		#       1c-db* при dbUrl:null не строятся.
++		def address_message(rep):
++			messages = rep["data"]["mcp"].get("messages") or []
++			return next((item for item in messages
++			             if "адрес 1c-db не разрешён" in item), "")
++
++		def refusal_ok(rep, root):
++			text = address_message(rep)
++			root_real = str(Path(root).resolve())
++			return bool(text) and root_real in text \
++				and f'start_1c_db.sh" {root_real}' in text \
++				and 'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh"' in text
++
++		def no_db_entries(rep):
++			items = list(rep["data"]["mcp"].get("records") or []) \
++				+ list(rep["data"]["mcp"].get("servers") or [])
++			return not any(str(item.get("name", "")).startswith("1c-db")
++			               for item in items)
++
++		def no_db_probes(rep):
++			messages = rep["data"]["mcp"].get("messages") or []
++			return not any("1c-db отвечает" in item
++			               or "1c-db не отвечает" in item
++			               for item in messages)
++
++		def null_outcome(rep, root):
++			return (rep["result"].returncode == 1
++			        and refusal_ok(rep, root)
++			        and rep["data"]["mcp"].get("dbUrl") is None
++			        and no_db_entries(rep) and no_db_probes(rep))
++
++		def point_contour(fx, url):
++			path = fx.project / ".dsh" / "1c" / "contour.json"
++			data = json.loads(path.read_text(encoding="utf-8"))
++			data["1c_db"]["url"] = url
++			path.write_text(json.dumps(data), encoding="utf-8")
++
++		# ворктри без local и без share: адрес не разрешён; прокси не пробит
++		wt_nolocal_log = Path(tmp) / "t6-wt-nolocal.log"
++		stub_nolocal = ProxyStub(stub_script, log=wt_nolocal_log)
++		try:
++			fx_wt_nolocal = t5_fixture(Path(tmp), "t6-address-wt-nolocal")
++			make_worktree(fx_wt_nolocal.project)
++			point_contour(fx_wt_nolocal, stub_nolocal.url("main"))
++			rep_wt_nolocal = fx_wt_nolocal.report()
++		finally:
++			stub_nolocal.close()
++		check("T6 doctor — ворктри без факта и share: FAIL адреса, корень и "
++		      "команда подъёма, dbUrl null, записей и проб 1c-db нет",
++		      null_outcome(rep_wt_nolocal, fx_wt_nolocal.project)
++		      and ("mcp", "contour.db-address")
++		      in failing(rep_wt_nolocal["data"])
++		      and (not wt_nolocal_log.exists()
++		           or not wt_nolocal_log.read_text(encoding="utf-8")),
++		      f"rc={rep_wt_nolocal['result'].returncode}, "
++		      f"mcp={json.dumps(rep_wt_nolocal['data']['mcp'], ensure_ascii=False)[:900]}, "
++		      f"log={wt_nolocal_log.read_text(encoding='utf-8') if wt_nolocal_log.exists() else ''!r}")
++
++		# local без root в ворктри
++		fx_wt_noroot = t5_fixture(Path(tmp), "t6-address-wt-no-root")
++		make_worktree(fx_wt_noroot.project)
++		write_local(fx_wt_noroot)
++		rep_wt_noroot = fx_wt_noroot.report()
++		check("T6 doctor — ворктри с local без root: FAIL local-no-root и "
++		      "адреса, dbUrl null, записей 1c-db нет",
++		      null_outcome(rep_wt_noroot, fx_wt_noroot.project)
++		      and ("mcp", "contour.local-no-root")
++		      in failing(rep_wt_noroot["data"]),
++		      json.dumps(rep_wt_noroot["data"]["mcp"],
++		                 ensure_ascii=False)[:900])
++
++		# устаревший desired_url при своём root
++		fx_stale = t5_fixture(Path(tmp), "t6-address-stale")
++		make_worktree(fx_stale.project)
++		desired_stale = json.loads(
++			(fx_stale.project / ".dsh" / "1c" / "contour.json")
++			.read_text(encoding="utf-8"))["1c_db"]["url"]
++		(fx_stale.project / ".dsh" / "1c" / "contour.local.json").write_text(
++			json.dumps({"1c_db": {
++				"url": desired_stale,
++				"desired_url": "http://127.0.0.1:9/mcp",
++				"root": str(fx_stale.project.resolve())}}), encoding="utf-8")
++		rep_stale = fx_stale.report()
++		check("T6 doctor — устаревший desired_url в ворктри: FAIL "
++		      "local-stale и адреса, dbUrl null, корень и команда",
++		      null_outcome(rep_stale, fx_stale.project)
++		      and ("mcp", "contour.local-stale")
++		      in failing(rep_stale["data"])
++		      and any("desired_url" in item
++		              for item in (rep_stale["data"]["mcp"].get("messages") or [])),
++		      json.dumps(rep_stale["data"]["mcp"],
++		                 ensure_ascii=False)[:900])
++
++		# local с root, но без url
++		fx_nourl = t5_fixture(Path(tmp), "t6-address-no-url")
++		make_worktree(fx_nourl.project)
++		(fx_nourl.project / ".dsh" / "1c" / "contour.local.json").write_text(
++			json.dumps({"1c_db": {
++				"desired_url": "http://127.0.0.1:1/mcp",
++				"root": str(fx_nourl.project.resolve())}}), encoding="utf-8")
++		rep_nourl = fx_nourl.report()
++		check("T6 doctor — local без url в ворктри: FAIL local-stale и "
++		      "адреса, dbUrl null",
++		      null_outcome(rep_nourl, fx_nourl.project)
++		      and ("mcp", "contour.local-stale")
++		      in failing(rep_nourl["data"])
++		      and any("url не записан" in item
++		              for item in (rep_nourl["data"]["mcp"].get("messages") or [])),
++		      json.dumps(rep_nourl["data"]["mcp"],
++		                 ensure_ascii=False)[:900])
++
++		# нечитаемый local в ворктри
++		fx_unread_local = t5_fixture(Path(tmp), "t6-address-unreadable")
++		make_worktree(fx_unread_local.project)
++		(fx_unread_local.project / ".dsh" / "1c" / "contour.local.json").write_text(
++			"{not json", encoding="utf-8")
++		rep_unread_local = fx_unread_local.report()
++		check("T6 doctor — нечитаемый local в ворктри: FAIL и адреса, "
++		      "dbUrl null, корень и команда",
++		      null_outcome(rep_unread_local, fx_unread_local.project)
++		      and ("mcp", "mcp.records")
++		      in failing(rep_unread_local["data"]),
++		      json.dumps(rep_unread_local["data"]["mcp"],
++		                 ensure_ascii=False)[:900])
++
++		# чужой root в ворктри
++		fx_foreign_addr = t5_fixture(Path(tmp), "t6-address-foreign")
++		make_worktree(fx_foreign_addr.project)
++		foreign_addr = (Path(tmp) / "t6-address-foreign-tree").resolve()
++		foreign_addr.mkdir(parents=True)
++		write_local(fx_foreign_addr, root=foreign_addr)
++		rep_foreign_addr = fx_foreign_addr.report()
++		check("T6 doctor — чужой root в ворктри: FAIL foreign-local и "
++		      "адреса, dbUrl null",
++		      null_outcome(rep_foreign_addr, fx_foreign_addr.project)
++		      and ("mcp", "contour.foreign-local")
++		      in failing(rep_foreign_addr["data"]),
++		      json.dumps(rep_foreign_addr["data"]["mcp"],
++		                 ensure_ascii=False)[:900])
++
++		# битый share
++		fx_broken_addr = t5_fixture(Path(tmp), "t6-address-share-broken")
++		make_worktree(fx_broken_addr.project)
++		(fx_broken_addr.project / ".dsh" / "1c" / "db-share").write_text(
++			"one\ntwo\n", encoding="utf-8")
++		rep_broken_addr = fx_broken_addr.report()
++		check("T6 doctor — битый db-share: FAIL share-broken и адреса, "
++		      "dbUrl null",
++		      null_outcome(rep_broken_addr, fx_broken_addr.project)
++		      and ("mcp", "contour.db-share-broken")
++		      in failing(rep_broken_addr["data"]),
++		      json.dumps(rep_broken_addr["data"]["mcp"],
++		                 ensure_ascii=False)[:900])
++
++		# владелец-ворктри без факта — share нерезолвящийся
++		fx_owner_wt = t5_fixture(Path(tmp), "t6-address-owner-worktree")
++		make_worktree(fx_owner_wt.project)
++		fx_share_owner_wt = t5_fixture(
++			Path(tmp), "t6-address-share-owner-worktree")
++		make_worktree(fx_share_owner_wt.project)
++		(fx_share_owner_wt.project / ".dsh" / "1c" / "db-share").write_text(
++			str(fx_owner_wt.project.resolve()) + "\n", encoding="utf-8")
++		rep_owner_wt = fx_share_owner_wt.report()
++		check("T6 doctor — владелец-ворктри без факта: FAIL share-owner и "
++		      "адреса, dbUrl null, корень и команда",
++		      null_outcome(rep_owner_wt, fx_share_owner_wt.project)
++		      and ("mcp", "contour.db-share-owner")
++		      in failing(rep_owner_wt["data"])
++		      and any("владелец-ворктри" in item
++		              for item in (rep_owner_wt["data"]["mcp"].get("messages") or [])),
++		      json.dumps(rep_owner_wt["data"]["mcp"],
++		                 ensure_ascii=False)[:900])
++
++		# годный share: адрес владельца и его канал, без FAIL
++		share_owner = make_owner(Path(tmp) / "t6-address-share",
++		                         "owner", url="http://127.0.0.1:2/mcp",
++		                         channel="ownerch")
++		fx_valid_share = t5_fixture(Path(tmp), "t6-address-share-wt")
++		make_worktree(fx_valid_share.project)
++		(fx_valid_share.project / ".dsh" / "1c" / "db-share").write_text(
++			str(share_owner) + "\n", encoding="utf-8")
++		rep_valid_share = fx_valid_share.report()
++		share_expected = "http://127.0.0.1:2/mcp?channel=ownerch"
++		share_records = rep_valid_share["data"]["mcp"].get("records") or []
++		share_record = next((item for item in share_records
++		                     if item.get("name") == "1c-db"), {})
++		check("T6 doctor — годный db-share: без FAIL, dbUrl и запись 1c-db "
++		      "несут эффективный адрес владельца",
++		      not failing(rep_valid_share["data"])
++		      and rep_valid_share["data"]["mcp"].get("dbUrl") == share_expected
++		      and share_record.get("url") == share_expected
++		      and not address_message(rep_valid_share),
++		      f"failing={failing(rep_valid_share['data'])}, "
++		      f"mcp={json.dumps(rep_valid_share['data']['mcp'], ensure_ascii=False)[:900]}")
++
++		# годный share: владелец с собственным фактом
++		share_owner_fact = make_owner(
++			Path(tmp) / "t6-address-share-fact", "owner",
++			url="http://127.0.0.1:3/mcp")
++		(share_owner_fact / ".dsh" / "1c" / "contour.local.json").write_text(
++			json.dumps({"1c_db": {
++				"url": "http://127.0.0.1:3/mcp",
++				"desired_url": "http://127.0.0.1:3/mcp",
++				"root": str(share_owner_fact)}}), encoding="utf-8")
++		fx_share_fact = t5_fixture(Path(tmp), "t6-address-share-fact-wt")
++		make_worktree(fx_share_fact.project)
++		(fx_share_fact.project / ".dsh" / "1c" / "db-share").write_text(
++			str(share_owner_fact) + "\n", encoding="utf-8")
++		rep_share_fact = fx_share_fact.report()
++		check("T6 doctor — годный share владельца с фактом: без FAIL, "
++		      "dbUrl — эффективный факт владельца",
++		      not failing(rep_share_fact["data"])
++		      and rep_share_fact["data"]["mcp"].get("dbUrl")
++		      == "http://127.0.0.1:3/mcp?channel=default",
++		      f"failing={failing(rep_share_fact['data'])}, "
++		      f"mcp={json.dumps(rep_share_fact['data']['mcp'], ensure_ascii=False)[:900]}")
++
++		# основное дерево без факта — без нового FAIL
++		fx_main_addr = t5_fixture(Path(tmp), "t6-address-main")
++		rep_main_addr = fx_main_addr.report()
++		check("T6 doctor — основное дерево без факта: без нового FAIL, "
++		      "dbUrl — желаемый адрес",
++		      rep_main_addr["result"].returncode == 0
++		      and not failing(rep_main_addr["data"])
++		      and bool(rep_main_addr["data"]["mcp"].get("dbUrl"))
++		      and not address_message(rep_main_addr),
++		      f"failing={failing(rep_main_addr['data'])}, "
++		      f"mcp={json.dumps(rep_main_addr['data']['mcp'], ensure_ascii=False)[:900]}")
++
++		# db-instances.yaml в ворктри без стенда: URL не строится, проб нет
++		inst_log = Path(tmp) / "t6-wt-instances.log"
++		stub_instances = ProxyStub(stub_script, log=inst_log)
++		try:
++			fx_wt_inst = t5_fixture(Path(tmp), "t6-address-wt-instances")
++			make_worktree(fx_wt_inst.project)
++			point_contour(fx_wt_inst, stub_instances.url("main"))
++			(fx_wt_inst.project / ".dsh" / "1c" / "db-instances.yaml").write_text(
++				"instances:\n"
++				"  inst2:\n"
++				"    channel: inst2\n"
++				"    connection: File=x\n"
++				"    user: u\n"
++				'    password: ""\n', encoding="utf-8")
++			rep_wt_inst = fx_wt_inst.report()
++		finally:
++			stub_instances.close()
++		inst_records = rep_wt_inst["data"]["mcp"].get("records") or []
++		check("T6 doctor — db-instances.yaml в ворктри без стенда: FAIL "
++		      "адреса, URL не строится, записей 1c-db* и проб нет, --json цел",
++		      null_outcome(rep_wt_inst, fx_wt_inst.project)
++		      and any(item.get("name") == "1c-kd" for item in inst_records)
++		      and not any(item.get("name") == "1c-db-inst2"
++		                  for item in inst_records)
++		      and (not inst_log.exists()
++		           or not inst_log.read_text(encoding="utf-8"))
++		      and not (rep_wt_inst["data"]["mcp"].get("channels") or []),
++		      f"rc={rep_wt_inst['result'].returncode}, "
++		      f"mcp={json.dumps(rep_wt_inst['data']['mcp'], ensure_ascii=False)[:900]}, "
++		      f"log={inst_log.read_text(encoding='utf-8') if inst_log.exists() else ''!r}")
++
+ 		return summary()
+ 
+ 
+diff --git a/tests/test_start_1c_db.py b/tests/test_start_1c_db.py
+index c284206..f5fa679 100644
+--- a/tests/test_start_1c_db.py
++++ b/tests/test_start_1c_db.py
+@@ -17,7 +17,12 @@
+ spec: docs/plans/tree-base-isolation.md, «Готово» 1 — root факта и реестр
+ владельцев порта: старт пишет `root`/`{root, treeKey, pid, url}` и снимает
+ запись при остановке; `--stop`/усыновление pid — только доказанно своё
+-дерево (реестр либо собственный pidfile)."""
++дерево (реестр либо собственный pidfile).
++
++spec: docs/plans/worktree-db-url.md, «Г4»; tickets/worktree-db-url/
++03-diagnostics.md, К3.1 — `start_1c_db.sh --status` делегирует сборке и
++отказывает по правилу адреса: ворктри без своего стенда и `db-share` —
++exit 2 с корнем и командой подъёма, свой факт снимает отказ."""
+ import json
+ import os
+ import shlex
+@@ -1252,6 +1257,62 @@ echo "rc=$rc"
+                    re_start.returncode == 1 and "чужой стенд" in re_start.stderr
+                    and str(rootF.resolve()) in re_start.stderr,
+                    f"rc={re_start.returncode}, err={re_start.stderr[-300:]!r}")
++
++        # 10. Г4 тикета 03: --status делегирует сборке и отказывает по
++        #    правилу адреса — ворктри без действительного факта и годного
++        #    db-share получает exit 2 с корнем и командой подъёма; свой факт
++        #    снимает отказ.
++        status_env = dict(os.environ,
++                          DSH_1C_STATE_DIR=str(tmp / "status-state"),
++                          HOME=str(tmp / "status-home"))
++        status_env.pop("ONEC_DB_URL", None)
++        status_wt = tmp / "status-wt"
++        status_wt.mkdir()
++        (status_wt / ".dsh" / "1c").mkdir(parents=True)
++        (status_wt / "v8project.yaml").write_text("имя: demo\n", encoding="utf-8")
++        status_port = free_port()
++        (status_wt / ".dsh" / "1c" / "contour.json").write_text(
++            json.dumps({"1c_db": {
++                "url": f"http://127.0.0.1:{status_port}/mcp"}}),
++            encoding="utf-8")
++        (status_wt / ".git").write_text("gitdir: worktree\n", encoding="utf-8")
++        rst = subprocess.run(
++            ["bash", str(SCRIPT), str(status_wt), "--status"],
++            capture_output=True, text=True, env=status_env, timeout=120)
++        _lib.check(
++            "Г4: --status в ворктри без факта и db-share — exit 2 с "
++            "причиной, realpath корня и командой подъёма",
++            rst.returncode == 2
++            and "ворктри без своего стенда и без db-share" in rst.stderr
++            and str(status_wt.resolve()) in rst.stderr
++            and 'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh"' in rst.stderr
++            and f'start_1c_db.sh" {status_wt.resolve()}' in rst.stderr,
++            f"rc={rst.returncode}, out={(rst.stdout + rst.stderr)[:700]!r}")
++        fact_root = tmp / "status-fact"
++        fact_root.mkdir()
++        (fact_root / ".dsh" / "1c").mkdir(parents=True)
++        (fact_root / "v8project.yaml").write_text("имя: demo\n", encoding="utf-8")
++        fact_desired = free_port()
++        fact_port = free_port()
++        (fact_root / ".dsh" / "1c" / "contour.json").write_text(
++            json.dumps({"1c_db": {
++                "url": f"http://127.0.0.1:{fact_desired}/mcp"}}),
++            encoding="utf-8")
++        (fact_root / ".git").write_text("gitdir: worktree\n", encoding="utf-8")
++        (fact_root / ".dsh" / "1c" / "contour.local.json").write_text(
++            json.dumps({"1c_db": {
++                "url": f"http://127.0.0.1:{fact_port}/mcp",
++                "desired_url": f"http://127.0.0.1:{fact_desired}/mcp",
++                "root": str(fact_root.resolve())}}), encoding="utf-8")
++        rsf = subprocess.run(
++            ["bash", str(SCRIPT), str(fact_root), "--status"],
++            capture_output=True, text=True, env=status_env, timeout=120)
++        _lib.check(
++            "Г4: --status в ворктри со своим действительным фактом — rc 0 "
++            "и фактический адрес",
++            rsf.returncode == 0
++            and f"url: http://127.0.0.1:{fact_port}/mcp" in rsf.stdout,
++            f"rc={rsf.returncode}, out={(rsf.stdout + rsf.stderr)[:700]!r}")
+     finally:
+         # Ресурсы стенда гасит тот же стартер, что их поднял: --stop снимает
+         # клиента, WM, аренду Xvfb и прокси. Без этого после теста оставались
