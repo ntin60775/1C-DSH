@@ -14,9 +14,9 @@ tickets/worktree-db-url/04-e2e-baseline-template.md, К4.1.
 Матрица гоняет настоящий шаблон из `skills/1c-project-layout/templates/e2e`
 на временных деревьях: копия шаблона кладётся в `tests/e2e` дерева, пакет
 контура — во временный `$DSH_1C_ROOT` с настоящим `contour_paths.py` и
-заглушкой стартера, которая только пишет факт вызова. Отказы проверяются
-реальным запуском pytest; разрешённые адреса и автоподъём — импортом
-скопированного шаблона.
+заглушкой стартера, которая только пишет факт вызова. Отказы, канал REST и
+автоподъём проверяются реальным запуском pytest; разрешённые адреса —
+импортом скопированного шаблона.
 Запуск: python3 tests/test_e2e_baseline.py
 """
 import json
@@ -28,6 +28,9 @@ import socket
 import subprocess
 import sys
 import tempfile
+import threading
+import urllib.parse
+from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -44,13 +47,13 @@ spec = importlib.util.spec_from_file_location("e2e_template_under_test", sys.arg
 module = importlib.util.module_from_spec(spec)
 spec.loader.exec_module(module)
 try:
-    if sys.argv[2] == "origin":
-        result = {"ok": True, "origin": module._origin()}
-    elif sys.argv[2] == "autoraise":
-        module._anon_on = lambda api: True
-        result = {"ok": True, "origin": module._channel_origin()}
+    if hasattr(module, "_address"):
+        address = module._address()
+        result = {"ok": True, "origin": address["origin"],
+                  "channel": address["channel"],
+                  "raise_root": str(address["root"])}
     else:
-        raise SystemExit("неизвестный режим: " + sys.argv[2])
+        result = {"ok": True, "origin": module._origin()}
 except BaseException as error:
     result = {"ok": False, "type": type(error).__name__, "error": str(error)}
 print(json.dumps(result, ensure_ascii=False))
@@ -85,13 +88,16 @@ def make_tree(base: Path, name: str, *, worktree: bool = False,
               desired: str = "http://127.0.0.1:6100/mcp",
               fact: str | None = None, fact_root: Path | None = None,
               desired_in_local: str | None = None,
-              share: str | None = None) -> Path:
+              share: str | None = None, channel: str | None = None) -> Path:
     tree = base / name
     (tree / ".dsh" / "1c").mkdir(parents=True)
     (tree / "v8project.yaml").write_text("infobases:\n  origin:\n",
                                          encoding="utf-8")
+    layer = {"url": desired}
+    if channel:
+        layer["channel"] = channel
     (tree / ".dsh" / "1c" / "contour.json").write_text(
-        json.dumps({"1c_db": {"url": desired}}), encoding="utf-8")
+        json.dumps({"1c_db": layer}), encoding="utf-8")
     if fact is not None:
         local = {"1c_db": {
             "url": fact,
@@ -110,14 +116,14 @@ def make_tree(base: Path, name: str, *, worktree: bool = False,
 
 
 def run_driver(driver: Path, tree: Path, pkg: Path, log: Path, state: Path,
-               mode: str, dsh_1c_root: str | None = "pkg") -> dict:
+               dsh_1c_root: str | None = "pkg") -> dict:
     env = clean_env(DSH_1C_STATE_DIR=str(state),
                     E2E_STARTER_LOG=str(log))
     if dsh_1c_root is not None:
         env["DSH_1C_ROOT"] = str(pkg) if dsh_1c_root == "pkg" else dsh_1c_root
     template_copy = tree / "tests" / "e2e" / "test_contour_basics.py"
     r = subprocess.run(
-        [sys.executable, str(driver), str(template_copy), mode],
+        [sys.executable, str(driver), str(template_copy)],
         capture_output=True, text=True, cwd=str(tree), env=env, timeout=60)
     try:
         return json.loads(r.stdout.strip().splitlines()[-1])
@@ -126,27 +132,89 @@ def run_driver(driver: Path, tree: Path, pkg: Path, log: Path, state: Path,
 
 
 def run_pytest(tree: Path, pkg: Path, log: Path, state: Path,
-               dsh_1c_root: str | None = "pkg"):
+               dsh_1c_root: str | None = "pkg", all_tests: bool = False):
     env = clean_env(DSH_1C_STATE_DIR=str(state),
                     E2E_STARTER_LOG=str(log))
     if dsh_1c_root is not None:
         env["DSH_1C_ROOT"] = str(pkg)
+    args = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
+            "tests/e2e/test_contour_basics.py"]
+    if not all_tests:
+        args += ["-k", "test_health"]
     return subprocess.run(
-        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
-         "tests/e2e/test_contour_basics.py", "-k", "test_health"],
+        args,
         capture_output=True, text=True, cwd=str(tree), env=env, timeout=120)
-
-
-def origin_of(url: str) -> str:
-    from urllib.parse import urlsplit
-    split = urlsplit(url)
-    return f"{split.scheme}://{split.netloc}"
 
 
 def free_port() -> int:
     with socket.socket() as sock:
         sock.bind(("127.0.0.1", 0))
         return sock.getsockname()[1]
+
+
+def read_log(path: Path) -> str:
+    return path.read_text(encoding="utf-8") if path.exists() else ""
+
+
+def clear_log(path: Path) -> None:
+    if path.exists():
+        path.unlink()
+
+
+class RecordingProxy(ThreadingHTTPServer):
+    def __init__(self):
+        super().__init__(("127.0.0.1", 0), RecordingHandler)
+        self.requests = []
+
+
+class RecordingHandler(BaseHTTPRequestHandler):
+    server: RecordingProxy
+
+    def log_message(self, *args):
+        pass
+
+    def _respond(self, payload, status: int = 200):
+        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def do_GET(self):
+        self.server.requests.append(self.path)
+        path = urllib.parse.urlsplit(self.path).path
+        if path == "/health":
+            return self._respond({"status": "healthy"})
+        if path == "/1c/status":
+            return self._respond({"version": 1, "channel": "treechan"})
+        if path == "/api/get_metadata":
+            return self._respond({"success": True})
+        return self._respond({"error": "unknown"}, status=404)
+
+    def do_POST(self):
+        self.server.requests.append(self.path)
+        length = int(self.headers.get("Content-Length", "0"))
+        raw = self.rfile.read(length) if length else b""
+        path = urllib.parse.urlsplit(self.path).path
+        if path in ("/api/get_object_by_link", "/api/get_link_of_object"):
+            return self._respond({"error": "bad link"}, status=422)
+        if path == "/api/execute_query":
+            try:
+                payload = json.loads(raw.decode("utf-8"))
+            except (UnicodeDecodeError, json.JSONDecodeError):
+                payload = {}
+            query = payload.get("query", "")
+            if "ПроверкаAnon" in query:
+                data = "[PER-1]"
+            elif "Контрагенты" in query:
+                data = "[ORG-1]"
+            elif "6*7" in query:
+                data = "42"
+            else:
+                data = "[ORG-1]"
+            return self._respond({"success": True, "data": data})
+        return self._respond({"error": "unknown"}, status=404)
 
 
 def refusal_ok(r, tree: Path) -> tuple[bool, str]:
@@ -203,10 +271,10 @@ def main() -> int:
             tmp, "wt-fact", worktree=True,
             desired="http://127.0.0.1:6100/mcp",
             fact="http://127.0.0.1:6101/mcp")
-        got = run_driver(driver, wt_fact, pkg, starter_log, state, "origin")
+        got = run_driver(driver, wt_fact, pkg, starter_log, state)
         _lib.check("ворктри с действительным фактом — свой адрес",
                    got.get("ok") is True
-                   and got.get("origin") == origin_of("http://127.0.0.1:6101/mcp"),
+                   and got.get("origin") == "http://127.0.0.1:6101",
                    str(got))
 
         # ── свой факт сильнее db-share ──
@@ -217,11 +285,10 @@ def main() -> int:
             desired="http://127.0.0.1:6100/mcp",
             fact="http://127.0.0.1:6101/mcp",
             share=f"{owner_main.resolve()}\n")
-        got = run_driver(driver, wt_fact_share, pkg, starter_log, state,
-                         "origin")
+        got = run_driver(driver, wt_fact_share, pkg, starter_log, state)
         _lib.check("ворктри: свой факт сильнее db-share",
                    got.get("ok") is True
-                   and got.get("origin") == origin_of("http://127.0.0.1:6101/mcp"),
+                   and got.get("origin") == "http://127.0.0.1:6101",
                    str(got))
 
         # ── годный db-share — адрес владельца ──
@@ -229,10 +296,10 @@ def main() -> int:
             tmp, "wt-share", worktree=True,
             desired="http://127.0.0.1:6100/mcp",
             share=f"{owner_main.resolve()}\n")
-        got = run_driver(driver, wt_share, pkg, starter_log, state, "origin")
+        got = run_driver(driver, wt_share, pkg, starter_log, state)
         _lib.check("ворктри с годным db-share — адрес владельца",
                    got.get("ok") is True
-                   and got.get("origin") == origin_of("http://127.0.0.1:6200/mcp"),
+                   and got.get("origin") == "http://127.0.0.1:6200",
                    str(got))
 
         owner_fact = make_tree(
@@ -243,20 +310,19 @@ def main() -> int:
             tmp, "wt-share-fact", worktree=True,
             desired="http://127.0.0.1:6100/mcp",
             share=f"{owner_fact.resolve()}\n")
-        got = run_driver(driver, wt_share_fact, pkg, starter_log, state,
-                         "origin")
+        got = run_driver(driver, wt_share_fact, pkg, starter_log, state)
         _lib.check("ворктри с db-share на владельца с фактом — его факт",
                    got.get("ok") is True
-                   and got.get("origin") == origin_of("http://127.0.0.1:6301/mcp"),
+                   and got.get("origin") == "http://127.0.0.1:6301",
                    str(got))
 
         # ── основное дерево без факта — желаемый адрес ──
         main_tree = make_tree(
             tmp, "main-desired", desired="http://127.0.0.1:6400/mcp")
-        got = run_driver(driver, main_tree, pkg, starter_log, state, "origin")
+        got = run_driver(driver, main_tree, pkg, starter_log, state)
         _lib.check("основное дерево — желаемый адрес",
                    got.get("ok") is True
-                   and got.get("origin") == origin_of("http://127.0.0.1:6400/mcp"),
+                   and got.get("origin") == "http://127.0.0.1:6400",
                    str(got))
 
         # ── отсутствие DSH_1C_ROOT — явная ошибка, без сырого входа ──
@@ -273,22 +339,80 @@ def main() -> int:
                    starter_log.read_text(encoding="utf-8")
                    if starter_log.exists() else "")
 
+        # ── канал дерева несётся во все REST-запросы шаблона ──
+        proxy = RecordingProxy()
+        server_thread = threading.Thread(target=proxy.serve_forever,
+                                         daemon=True)
+        server_thread.start()
+        try:
+            proxy_port = proxy.server_address[1]
+            proxy_url = f"http://127.0.0.1:{proxy_port}/mcp"
+            channel_tree = make_tree(
+                tmp, "channel-tree", worktree=True,
+                desired=proxy_url, fact=proxy_url, channel="treechan")
+            clear_log(starter_log)
+            r = run_pytest(channel_tree, pkg, starter_log, state,
+                           all_tests=True)
+            channels = [
+                (urllib.parse.parse_qs(
+                    urllib.parse.urlsplit(path).query).get("channel")
+                 or [""])[0]
+                for path in proxy.requests
+            ]
+            paths = {urllib.parse.urlsplit(path).path
+                     for path in proxy.requests}
+            expected_paths = {
+                "/health", "/1c/status", "/api/execute_query",
+                "/api/get_metadata", "/api/get_object_by_link",
+                "/api/get_link_of_object",
+            }
+            _lib.check("шаблон: канал дерева во всех REST-запросах",
+                       r.returncode == 0 and proxy.requests
+                       and all(channel == "treechan" for channel in channels)
+                       and expected_paths <= paths,
+                       f"rc={r.returncode} channels={channels} "
+                       f"paths={sorted(paths)} out={(r.stdout + r.stderr)[-300:]}")
+        finally:
+            proxy.shutdown()
+            proxy.server_close()
+            server_thread.join(timeout=5)
+
         # ── автоподъём при спящем прокси для разрешённого адреса ──
         sleeping_port = free_port()
         sleeping = make_tree(
             tmp, "sleeping",
             desired=f"http://127.0.0.1:{sleeping_port}/mcp")
-        got = run_driver(driver, sleeping, pkg, starter_log, state,
-                         "autoraise")
-        starter_text = starter_log.read_text(encoding="utf-8") \
-            if starter_log.exists() else ""
-        _lib.check("спящий прокси разрешённого адреса — автоподъём сохранён",
-                   got.get("ok") is True
-                   and got.get("origin")
-                   == origin_of(f"http://127.0.0.1:{sleeping_port}/mcp")
-                   and str(sleeping.resolve()) in starter_text
-                   and "--stop" in starter_text,
-                   f"{got}; starter={starter_text!r}")
+        clear_log(starter_log)
+        r = run_pytest(sleeping, pkg, starter_log, state)
+        starter_text = read_log(starter_log)
+        _lib.check("спящий прокси разрешённого адреса — автоподъём по своему "
+                   "корню",
+                   str(sleeping.resolve()) in starter_text
+                   and "--stop" in starter_text
+                   and "адрес 1c-db не разрешён" not in (r.stdout + r.stderr),
+                   f"rc={r.returncode}; starter={starter_text!r}; "
+                   f"out={(r.stdout + r.stderr)[-300:]}")
+
+        # ── автоподъём адреса из db-share — стенд владельца, не ворктри ──
+        owner_sleep_port = free_port()
+        owner_sleep = make_tree(
+            tmp, "owner-sleep",
+            desired=f"http://127.0.0.1:{owner_sleep_port}/mcp")
+        wt_desired_port = free_port()
+        wt_owner_raise = make_tree(
+            tmp, "wt-owner-raise", worktree=True,
+            desired=f"http://127.0.0.1:{wt_desired_port}/mcp",
+            share=f"{owner_sleep.resolve()}\n")
+        clear_log(starter_log)
+        r = run_pytest(wt_owner_raise, pkg, starter_log, state)
+        starter_text = read_log(starter_log)
+        owner_real = str(owner_sleep.resolve())
+        wt_real = str(wt_owner_raise.resolve())
+        _lib.check("db-share: автоподъём называет корень владельца, а не "
+                   "ворктри",
+                   owner_real in starter_text and wt_real not in starter_text,
+                   f"rc={r.returncode}; starter={starter_text!r}; "
+                   f"out={(r.stdout + r.stderr)[-300:]}")
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     sys.exit(_lib.summary())

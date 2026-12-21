@@ -305,6 +305,12 @@ def main() -> None:
 		           "from conftest" not in body and "import conftest" not in body)
 		# Канарейка расщеплена соседними литералами (python склеивает их
 		# в то же имя): гигиена-греп по имени проекта не ловит сам охранник.
+		# spec: docs/plans/worktree-db-url.md, Г6 — шаблон разрешает адрес
+		# правилом контура, отказ называет команду подъёма, без DSH_1C_ROOT
+		# явная ошибка; tickets/worktree-db-url/04-e2e-baseline-template.md,
+		# К4.2 — охраняющая проверка «без имён проектов и хардкода портов».
+		# invariant: шаблон не читает сырой вход контура и не несёт порт
+		# литералом.
 		_lib.check("набор: без имён проектов и хардкода портов",
 		           "erp-" "demo" not in body and "6003" not in body
 		           and re.search(r"(?:localhost|(?:\d{1,3}\.){3}\d{1,3}):\d+",

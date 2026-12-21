@@ -22,8 +22,6 @@ API-набор остаётся сессионным. Пример `tests/e2e/te
         # «открылось» = наблюдаемая реакция, а не код возврата
         assert форма.get_context(result_mode="full"), "форма списка пуста на контекст"
 """
-from urllib.parse import quote
-
 import importlib.util
 import json
 import os
@@ -85,8 +83,13 @@ def _contour_paths():
     return module
 
 
-def _origin() -> str:
-    """База url канала без пути (http://host:port) — правило дерева."""
+def _address() -> dict:
+    """Разрешённый адрес: origin, эффективный канал и корень подъёма.
+
+    Корень подъёма — дерево-владелец адреса: своё дерево для own/desired,
+    `owner` из решения правила для годного db-share. Стенд ворктри при
+    адресе владельца не поднимается.
+    """
     cp = _contour_paths()
     decision = cp.resolve_db(ROOT)
     if decision.get("kind") == "skip":
@@ -97,8 +100,34 @@ def _origin() -> str:
             f"адрес 1c-db не разрешён для {root_real}: "
             f"{decision.get('reason') or 'адрес не разрешён'}\n"
             f"  подними стенд своего дерева: {command}")
+    if decision.get("kind") == "share":
+        owner = decision.get("owner")
+        if not owner or not pathlib.Path(owner).is_dir():
+            pytest.fail(
+                f"адрес 1c-db из db-share не указывает на существующего "
+                f"владельца ({owner or 'владелец не назван'}) — поднимать "
+                "стенд ворктри нельзя")
+        raise_root = pathlib.Path(owner)
+    else:
+        raise_root = ROOT
     split = urllib.parse.urlsplit(cp.db_effective_url(decision))
-    return f"{split.scheme}://{split.netloc}"
+    return {
+        "origin": f"{split.scheme}://{split.netloc}",
+        "channel": cp.db_effective_channel(decision),
+        "root": raise_root,
+    }
+
+
+def _rest(address: dict, path: str) -> str:
+    """REST-адрес с эффективным каналом разрешённого адреса."""
+    split = urllib.parse.urlsplit(f"{address['origin']}{path}")
+    pairs = [(key, value) for key, value in
+             urllib.parse.parse_qsl(split.query, keep_blank_values=True)
+             if key != "channel"]
+    pairs.append(("channel", address["channel"]))
+    return urllib.parse.urlunsplit(
+        (split.scheme, split.netloc, split.path,
+         urllib.parse.urlencode(pairs), split.fragment))
 
 
 def http_json(url: str, payload=None, timeout: int = 180):
@@ -123,9 +152,9 @@ def query(api_url: str, sql: str) -> str:
     return body.get("data") or ""
 
 
-def _alive(origin: str) -> bool:
+def _alive(address: dict) -> bool:
     try:
-        status, _ = http_json(f"{origin}/health", timeout=5)
+        status, _ = http_json(_rest(address, "/health"), timeout=5)
         return status == 200
     except (urllib.error.URLError, OSError, TimeoutError):
         return False
@@ -136,36 +165,36 @@ def _anon_on(api_url: str) -> bool:
     return "[PER-" in probe
 
 
-def _raise_channel() -> None:
+def _raise_channel(root: pathlib.Path) -> None:
     script = _contour_script("start_1c_db.sh")
     if not script.is_file():
         pytest.fail("стенд 1c-db молчит, а $DSH_1C_ROOT/scripts/start_1c_db.sh нет — "
                     "задай DSH_1C_ROOT (корень пакета контура)")
     env = dict(os.environ, CONTOUR_ANON="on")
-    subprocess.run(["bash", str(script), str(ROOT), "--stop"],
+    subprocess.run(["bash", str(script), str(root), "--stop"],
                    env=env, timeout=120, capture_output=True)
-    done = subprocess.run(["bash", str(script), str(ROOT)],
+    done = subprocess.run(["bash", str(script), str(root)],
                           env=env, timeout=560, capture_output=True, text=True)
     if done.returncode != 0:
         pytest.fail(f"подъём стенда не удался (exit {done.returncode}): "
                     f"{(done.stdout + done.stderr).strip()[-400:]}")
 
 
-def _channel_origin() -> str:
+def _channel_address() -> dict:
     """Разрешённый адрес; молчащий стенд или канал без токенов поднимается."""
-    origin = _origin()
-    api = f"{origin}/api/execute_query"
-    if not _alive(origin):
-        _raise_channel()
+    address = _address()
+    api = _rest(address, "/api/execute_query")
+    if not _alive(address):
+        _raise_channel(address["root"])
     elif not _anon_on(api):
-        _raise_channel()
+        _raise_channel(address["root"])
     assert _anon_on(api), \
         "канал поднят, но пробы персон не токенизируются — анонимизация не включилась"
-    return origin
+    return address
 
 
 @pytest.fixture(scope="module")
-def db_origin() -> str:
+def db_address() -> dict:
     """Канал с включённой анонимизацией — на время проб и после них.
 
     Молчащий стенд или канал без токенов поднимается заново штатным
@@ -173,22 +202,22 @@ def db_origin() -> str:
     вызвавшего); в остальных случаях ничего не меняется. Подстройки под
     окружение нет: после модуля канал остаётся поднятым и токенизированным.
     """
-    return _channel_origin()
+    return _channel_address()
 
 
 @pytest.fixture(scope="module")
-def db_api(db_origin: str) -> str:
-    return f"{db_origin}/api/execute_query"
+def db_api(db_address: dict) -> str:
+    return _rest(db_address, "/api/execute_query")
 
 
-def test_health(db_origin: str):
-    status, body = http_json(f"{db_origin}/health", timeout=10)
+def test_health(db_address: dict):
+    status, body = http_json(_rest(db_address, "/health"), timeout=10)
     assert status == 200, f"HTTP {status}: {body}"
     assert body.get("status") == "healthy", body
 
 
-def test_status_endpoint(db_origin: str):
-    status, body = http_json(f"{db_origin}/1c/status", timeout=10)
+def test_status_endpoint(db_address: dict):
+    status, body = http_json(_rest(db_address, "/1c/status"), timeout=10)
     assert status == 200, f"HTTP {status}: {body}"
     assert body.get("version") == 1, body
     assert "channel" in body, body
@@ -214,18 +243,19 @@ def test_number_not_tokenized(db_api: str):
     assert last == "42", f"число исказилось или токенизировалось: {data[:200]}"
 
 
-def test_metadata_structure(db_origin: str):
+def test_metadata_structure(db_address: dict):
     status, body = http_json(
-        f"{db_origin}/api/get_metadata?filter={quote('Справочник.Контрагенты')}",
+        _rest(db_address, "/api/get_metadata?filter="
+              f"{urllib.parse.quote('Справочник.Контрагенты')}"),
         timeout=60)
     assert status == 200, f"HTTP {status}: {body}"
     assert body.get("success"), f"метаданные не прочитаны: {body.get('error')}"
 
 
-def test_link_validator_rejects_garbage(db_origin: str):
-    status, _ = http_json(f"{db_origin}/api/get_object_by_link",
+def test_link_validator_rejects_garbage(db_address: dict):
+    status, _ = http_json(_rest(db_address, "/api/get_object_by_link"),
                           {"link": "http://не-ссылка"}, timeout=30)
     assert status == 422, "валидатор пропустил не-e1cib ссылку"
-    status, _ = http_json(f"{db_origin}/api/get_link_of_object",
+    status, _ = http_json(_rest(db_address, "/api/get_link_of_object"),
                           {"object_description": {"_objectRef": True}}, timeout=30)
     assert status == 422, "валидатор пропустил описание без UUID и типа"
