@@ -43,4 +43,3 @@
 - В работе: 14, 03 (юниты `worktree-db-url`, `worktree-test-python`).
 - Далее: 05 → 06 (контурная часть; OntoShip-часть — `ntin60775/ontoship-ntin#23`) → 02 → 04 → 16 → 15.
 - Ждёт Unica: 07, 08, 09 (проекция — `IngvarConsulting/unica#3763`), 10 (`#3764`), 11 (`#3765`).
-- Черновик контурной части по ограничениям поверхности Unica: `docs/plans/unica-surface-limits.md`, юнит не открыт.
