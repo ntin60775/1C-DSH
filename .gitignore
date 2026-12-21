@@ -9,3 +9,4 @@ lib/
 coverage/
 .agents/worktrees/
 .agents/packs/
+.agents/upgrade/lock
