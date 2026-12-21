@@ -3,7 +3,7 @@
 - Статус: open
 - Метки: bug
 - Источник: сессия 02 `site-integration` (erp-mini), 21.12.2026
-- Проекция: —
+- Проекция: https://github.com/IngvarConsulting/unica/issues/3770
 
 ## Что не так
 
@@ -31,7 +31,10 @@ escalation после записи убраны).
 3. Регрессия: сворачиваемая группа с полем, растянутым по ширине формы; проверка
    скриншотом в testpilot и `ibcmd config import`.
 
-## Сделано (контурная часть)
+## Сделано
 
 - Временный обход — две строки `.dsh/1c/unica-gate-escalations.txt` для
   `Ext/Form.xml` формы журнала; после записи убраны.
+- Ишью в Unica заведено: `IngvarConsulting/unica#3770` (открыто).
+- Контурная часть не сделана: рецепта в `skills/1c-contour` и ссылки в
+  `docs/UNICA.md` нет.
