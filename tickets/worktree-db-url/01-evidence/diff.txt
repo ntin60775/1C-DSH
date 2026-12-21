@@ -1,0 +1,93 @@
+К1.3 — охранник diff и typecheck (тикет 01, worktree-db-url)
+
+Ветка: worktree-db-url-01; база: 52cb76f; коммиты кода: a9a2246, a903a62;
+доказательства добавляются следующим коммитом (файлы tickets/worktree-db-url/01-evidence/*).
+
+$ git diff --name-only 52cb76f..HEAD
+scripts/contour_paths.py
+src/delivery/config.ts
+tests/test_contour_paths.py
+tests/unit/delivery.spec.ts
+[exit 0]
+
+$ git diff --name-only 52cb76f..HEAD -- "*.ts"
+src/delivery/config.ts
+tests/unit/delivery.spec.ts
+[exit 0]
+
+$ git diff --name-only 52cb76f..HEAD -- scripts/start_1c_db.sh
+
+[exit 0] (пусто — не тронут)
+
+$ git diff 52cb76f..HEAD -- src/delivery/config.ts tests/unit/delivery.spec.ts
+diff --git a/src/delivery/config.ts b/src/delivery/config.ts
+index 80a332d..65bc9ba 100644
+--- a/src/delivery/config.ts
++++ b/src/delivery/config.ts
+@@ -491,7 +491,18 @@ function resolveShare(
+   const ownerReading = readProject(dataDirOf(ownerProject), read)
+   const fact = actualDbUrl(ownerReading.contour, ownerReading.local, shareRoot, stateDir)
+   if (fact.kind === 'own') return { kind: 'share', url: fact.url, owner: shareRoot, desired: ownDesired }
+-  if (fact.kind === 'no-fact') return { kind: 'share', url: fact.desired, owner: shareRoot, desired: ownDesired }
++  if (fact.kind === 'no-fact') {
++    if (treeIdentity(shareRoot).kind === 'worktree') {
++      return skipDecision(
++        'share-broken',
++        fact.desired,
++        `db-share: владелец-ворктри ${shareRoot} без действительного факта`,
++        shareRoot,
++        stateDir,
++      )
++    }
++    return { kind: 'share', url: fact.desired, owner: shareRoot, desired: ownDesired }
++  }
+   if (fact.kind === 'foreign') {
+     return skipDecision(
+       'share-broken',
+diff --git a/tests/unit/delivery.spec.ts b/tests/unit/delivery.spec.ts
+index 8ac9019..27d4715 100644
+--- a/tests/unit/delivery.spec.ts
++++ b/tests/unit/delivery.spec.ts
+@@ -546,6 +546,36 @@ describe('resolveDb: own/share/desired/skip', () => {
+     expect(delivery.mcp[1]?.config.url).toBe(ownerDesired)
+   })
+ 
++  it('владелец-ворктри без действительного факта — пропуск `share-broken`', () => {
++    const ownerDesired = 'http://127.0.0.1:6200/mcp'
++    const owner = fixture({ worktree: true, contour: { '1c_db': { url: ownerDesired } } })
++    const share = fixture({ worktree: true, share: `${realpathSync(owner.root)}\n` })
++    const registry = state()
++    const delivery = plan(share.root, registry.path)
++    const db = skipView(delivery)
++    expect(db).toMatchObject({
++      kind: 'skip',
++      cause: 'share-broken',
++      owner: realpathSync(owner.root),
++    })
++    expect(db.reason).toContain('владелец-ворктри')
++    expect(delivery.mcp.map((row) => row.config.serverName)).toEqual(['1c-kd'])
++  })
++
++  it('share: владелец-ворктри с действительным фактом — его факт', () => {
++    const ownerDesired = 'http://127.0.0.1:6200/mcp'
++    const ownerFact = 'http://127.0.0.1:6201/mcp'
++    const owner = fixture({ worktree: true, contour: { '1c_db': { url: ownerDesired } } })
++    writeLocal(owner.root, {
++      '1c_db': { url: ownerFact, desired_url: ownerDesired, root: realpathSync(owner.root) },
++    })
++    const share = fixture({ worktree: true, share: `${realpathSync(owner.root)}\n` })
++    const registry = state()
++    const delivery = plan(share.root, registry.path)
++    expect(delivery.db).toMatchObject({ kind: 'share', url: ownerFact, owner: realpathSync(owner.root) })
++    expect(delivery.mcp[1]?.config.url).toBe(ownerFact)
++  })
++
+   it('share: чужой local ворктри не мешает явному шарингу', () => {
+     const ownerFact = 'http://127.0.0.1:6201/mcp'
+     const owner = fixture({ contour: { '1c_db': { url: 'http://127.0.0.1:6200/mcp' } } })
+[exit 0]
+
+## pnpm typecheck
+
+$ tsc -p tsconfig.json --noEmit
+[exit 0]
