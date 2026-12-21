@@ -1,5 +1,5 @@
 # Тикет 04, К4.2 — самопроверки скаффолда e2e-baseline
-# Ветка: worktree-db-url-04, код-коммит: d4bfca5
+# Ветка: worktree-db-url-04, код-коммит: 67b9769
 # Команда: python3 tests/test_project_layout.py
   OK  structure exit 0
   OK  каталог src/cf создан

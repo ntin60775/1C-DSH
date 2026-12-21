@@ -1,4 +1,4 @@
-# Тикет 04 — краснота новых исходов на базовом коммите d7afde7
+# Тикет 04 — краснота новых исходов на базовом коммите d7afde7 (после панели 1)
 # На базе: шаблон читает contour.json напрямую, нового tests/test_e2e_baseline.py нет,
 # охрана test_project_layout.py не знает правило контура.
 # Команда: (базовый git archive d7afde7 + новые тесты) python3 tests/test_e2e_baseline.py
@@ -16,9 +16,11 @@
   OK  основное дерево — желаемый адрес
  FAIL без DSH_1C_ROOT — явная ошибка без сырого contour.json
  FAIL без DSH_1C_ROOT — стенд не поднимается
- FAIL спящий прокси разрешённого адреса — автоподъём сохранён
+ FAIL шаблон: канал дерева во всех REST-запросах
+  OK  спящий прокси разрешённого адреса — автоподъём по своему корню
+ FAIL db-share: автоподъём называет корень владельца, а не ворктри
 
-провалено проверок: 13
+провалено проверок: 14
   - шаблон: адрес разрешает contour_paths.resolve_db: """Базовый e2e-набор приёмки контура 1С на DSH.
 
 Проверяет живой канал 1c-db по канону скилла 1c-db-data: живость прокси и
@@ -49,10 +51,10 @@ E               urllib.error.URLError: <urlopen error [Errno 111] Connection ref
 /usr/lib/python3.13/urllib/request.py:1322: URLError
 =========================== short test summary info ============================
 ERROR tests/e2e/test_contour_basics.py::test_health - urllib.error.URLError: ...
-6 deselected, 1 error in 0.22s
+6 deselected, 1 error in 0.23s
 
-  - ворктри без факта и db-share: стенд не поднимается: /tmp/e2e-baseline-jh_33g0b/wt-bare --stop
-/tmp/e2e-baseline-jh_33g0b/wt-bare
+  - ворктри без факта и db-share: стенд не поднимается: /tmp/e2e-baseline-tgdmfadt/wt-bare --stop
+/tmp/e2e-baseline-tgdmfadt/wt-bare
 
   - ворктри с действительным фактом — свой адрес: {'ok': True, 'origin': 'http://127.0.0.1:6100'}
   - ворктри: свой факт сильнее db-share: {'ok': True, 'origin': 'http://127.0.0.1:6100'}
@@ -69,10 +71,19 @@ tests/e2e/test_contour_basics.py:113: Failed
 ERROR tests/e2e/test_contour_basics.py::test_health - Failed: стенд 1c-db мол...
 6 deselected, 1 error in 0.04s
 
-  - без DSH_1C_ROOT — стенд не поднимается: /tmp/e2e-baseline-jh_33g0b/wt-bare --stop
-/tmp/e2e-baseline-jh_33g0b/wt-bare
+  - без DSH_1C_ROOT — стенд не поднимается: /tmp/e2e-baseline-tgdmfadt/wt-bare --stop
+/tmp/e2e-baseline-tgdmfadt/wt-bare
 
-  - спящий прокси разрешённого адреса — автоподъём сохранён: {'ok': False, 'type': 'AttributeError', 'error': "module 'e2e_template_under_test' has no attribute '_channel_origin'"}; starter='/tmp/e2e-baseline-jh_33g0b/wt-bare --stop\n/tmp/e2e-baseline-jh_33g0b/wt-bare\n'
+  - шаблон: канал дерева во всех REST-запросах: rc=0 channels=['', '', '', '', '', '', '', '', '', '', ''] paths=['/1c/status', '/api/execute_query', '/api/get_link_of_object', '/api/get_metadata', '/api/get_object_by_link', '/health'] out=.......                                                                  [100%]
+7 passed in 0.04s
+
+  - db-share: автоподъём называет корень владельца, а не ворктри: rc=1; starter='/tmp/e2e-baseline-tgdmfadt/wt-owner-raise --stop\n/tmp/e2e-baseline-tgdmfadt/wt-owner-raise\n'; out=rror: <urlopen error [Errno 111] Connection refused>
+
+/usr/lib/python3.13/urllib/request.py:1322: URLError
+=========================== short test summary info ============================
+ERROR tests/e2e/test_contour_basics.py::test_health - urllib.error.URLError: ...
+6 deselected, 1 error in 0.19s
+
 [exit code: 1]
 
 # Команда: (базовый git archive d7afde7 + новый test_project_layout.py) python3 tests/test_project_layout.py

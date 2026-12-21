@@ -1,10 +1,19 @@
-# Тикет 04 — охранник diff: срез тикета
-# Ветка: worktree-db-url-04, код-коммит: d4bfca5, база: d7afde7
+# Тикет 04 — охранник diff: срез тикета (после панели 1)
+# Ветка: worktree-db-url-04, код-коммит: 67b9769, база: d7afde7
 
 $ git diff --name-only d7afde7..HEAD
 skills/1c-project-layout/templates/e2e/test_contour_basics.py
 tests/test_e2e_baseline.py
 tests/test_project_layout.py
+tickets/worktree-db-url/04-e2e-baseline-template.md
+tickets/worktree-db-url/04-evidence/contour-paths.log
+tickets/worktree-db-url/04-evidence/diff.txt
+tickets/worktree-db-url/04-evidence/e2e-baseline.log
+tickets/worktree-db-url/04-evidence/panel.md
+tickets/worktree-db-url/04-evidence/pnpm-test.log
+tickets/worktree-db-url/04-evidence/pnpm-typecheck.log
+tickets/worktree-db-url/04-evidence/project-layout.log
+tickets/worktree-db-url/04-evidence/red-on-base.log
 [exit 0]
 
 $ git diff --name-only d7afde7..HEAD -- "*.ts"
@@ -13,15 +22,17 @@ $ git diff --name-only d7afde7..HEAD -- "*.ts"
 $ git diff --name-only d7afde7..HEAD -- scripts/run_e2e.sh scripts/e2e_sweep.py scripts/db_status.py scripts/doctor.py scripts/start_1c_db.sh scripts/init_worktree.sh
 [exit 0] (пусто — вне среза тикета)
 
-$ git diff d7afde7..HEAD -- skills/1c-project-layout/templates/e2e/test_contour_basics.py tests/test_e2e_baseline.py tests/test_project_layout.py
+$ git diff d7afde7..HEAD -- skills/1c-project-layout/templates/e2e/test_contour_basics.py tests/test_e2e_baseline.py tests/test_project_layout.py tickets/worktree-db-url/04-e2e-baseline-template.md
 diff --git a/skills/1c-project-layout/templates/e2e/test_contour_basics.py b/skills/1c-project-layout/templates/e2e/test_contour_basics.py
-index 2f43a7d..bbe5965 100644
+index 2f43a7d..f294636 100644
 --- a/skills/1c-project-layout/templates/e2e/test_contour_basics.py
 +++ b/skills/1c-project-layout/templates/e2e/test_contour_basics.py
-@@ -24,23 +24,28 @@ API-набор остаётся сессионным. Пример `tests/e2e/te
+@@ -22,25 +22,28 @@ API-набор остаётся сессионным. Пример `tests/e2e/te
+         # «открылось» = наблюдаемая реакция, а не код возврата
+         assert форма.get_context(result_mode="full"), "форма списка пуста на контекст"
  """
- from urllib.parse import quote
- 
+-from urllib.parse import quote
+-
 +import importlib.util
  import json
  import os
@@ -52,7 +63,7 @@ index 2f43a7d..bbe5965 100644
  
  
  def _find_root() -> pathlib.Path:
-@@ -52,24 +57,48 @@ def _find_root() -> pathlib.Path:
+@@ -52,24 +55,79 @@ def _find_root() -> pathlib.Path:
  
  
  ROOT = _find_root()
@@ -64,10 +75,20 @@ index 2f43a7d..bbe5965 100644
 -    return pathlib.Path(DSH_1C_ROOT) / "scripts" / name
 +    return pathlib.Path(os.environ.get("DSH_1C_ROOT", "")) / "scripts" / name
 +
-+
+ 
 +def _contour_paths():
 +    """Общий слой контура из пакета: $DSH_1C_ROOT/scripts/contour_paths.py.
-+
+ 
+-def _origin() -> str:
+-    """База url канала без пути (http://host:port) — из contour.json."""
+-    cfg = ROOT / ".dsh" / "1c" / "contour.json"
+-    contour = json.loads(cfg.read_text(encoding="utf-8")) if cfg.is_file() else {}
+-    url = (contour.get("1c_db") or {}).get("url") or ""
+-    if not url:
+-        raise RuntimeError(
+-            "в .dsh/1c/contour.json нет 1c_db.url — контур не разведён "
+-            "(навык 1c-project-bootstrap)")
+-    return url.rsplit("/", 1)[0]
 +    Без DSH_1C_ROOT адрес не разрешается: сырой вход проекта не читается.
 +    """
 +    root = os.environ.get("DSH_1C_ROOT", "")
@@ -84,19 +105,15 @@ index 2f43a7d..bbe5965 100644
 +    module = importlib.util.module_from_spec(spec)
 +    spec.loader.exec_module(module)
 +    return module
- 
- 
- def _origin() -> str:
--    """База url канала без пути (http://host:port) — из contour.json."""
--    cfg = ROOT / ".dsh" / "1c" / "contour.json"
--    contour = json.loads(cfg.read_text(encoding="utf-8")) if cfg.is_file() else {}
--    url = (contour.get("1c_db") or {}).get("url") or ""
--    if not url:
--        raise RuntimeError(
--            "в .dsh/1c/contour.json нет 1c_db.url — контур не разведён "
--            "(навык 1c-project-bootstrap)")
--    return url.rsplit("/", 1)[0]
-+    """База url канала без пути (http://host:port) — правило дерева."""
++
++
++def _address() -> dict:
++    """Разрешённый адрес: origin, эффективный канал и корень подъёма.
++
++    Корень подъёма — дерево-владелец адреса: своё дерево для own/desired,
++    `owner` из решения правила для годного db-share. Стенд ворктри при
++    адресе владельца не поднимается.
++    """
 +    cp = _contour_paths()
 +    decision = cp.resolve_db(ROOT)
 +    if decision.get("kind") == "skip":
@@ -107,32 +124,91 @@ index 2f43a7d..bbe5965 100644
 +            f"адрес 1c-db не разрешён для {root_real}: "
 +            f"{decision.get('reason') or 'адрес не разрешён'}\n"
 +            f"  подними стенд своего дерева: {command}")
++    if decision.get("kind") == "share":
++        owner = decision.get("owner")
++        if not owner or not pathlib.Path(owner).is_dir():
++            pytest.fail(
++                f"адрес 1c-db из db-share не указывает на существующего "
++                f"владельца ({owner or 'владелец не назван'}) — поднимать "
++                "стенд ворктри нельзя")
++        raise_root = pathlib.Path(owner)
++    else:
++        raise_root = ROOT
 +    split = urllib.parse.urlsplit(cp.db_effective_url(decision))
-+    return f"{split.scheme}://{split.netloc}"
++    return {
++        "origin": f"{split.scheme}://{split.netloc}",
++        "channel": cp.db_effective_channel(decision),
++        "root": raise_root,
++    }
++
++
++def _rest(address: dict, path: str) -> str:
++    """REST-адрес с эффективным каналом разрешённого адреса."""
++    split = urllib.parse.urlsplit(f"{address['origin']}{path}")
++    pairs = [(key, value) for key, value in
++             urllib.parse.parse_qsl(split.query, keep_blank_values=True)
++             if key != "channel"]
++    pairs.append(("channel", address["channel"]))
++    return urllib.parse.urlunsplit(
++        (split.scheme, split.netloc, split.path,
++         urllib.parse.urlencode(pairs), split.fragment))
  
  
  def http_json(url: str, payload=None, timeout: int = 180):
-@@ -122,6 +151,19 @@ def _raise_channel() -> None:
+@@ -94,9 +152,9 @@ def query(api_url: str, sql: str) -> str:
+     return body.get("data") or ""
+ 
+ 
+-def _alive(origin: str) -> bool:
++def _alive(address: dict) -> bool:
+     try:
+-        status, _ = http_json(f"{origin}/health", timeout=5)
++        status, _ = http_json(_rest(address, "/health"), timeout=5)
+         return status == 200
+     except (urllib.error.URLError, OSError, TimeoutError):
+         return False
+@@ -107,23 +165,36 @@ def _anon_on(api_url: str) -> bool:
+     return "[PER-" in probe
+ 
+ 
+-def _raise_channel() -> None:
++def _raise_channel(root: pathlib.Path) -> None:
+     script = _contour_script("start_1c_db.sh")
+     if not script.is_file():
+         pytest.fail("стенд 1c-db молчит, а $DSH_1C_ROOT/scripts/start_1c_db.sh нет — "
+                     "задай DSH_1C_ROOT (корень пакета контура)")
+     env = dict(os.environ, CONTOUR_ANON="on")
+-    subprocess.run(["bash", str(script), str(ROOT), "--stop"],
++    subprocess.run(["bash", str(script), str(root), "--stop"],
+                    env=env, timeout=120, capture_output=True)
+-    done = subprocess.run(["bash", str(script), str(ROOT)],
++    done = subprocess.run(["bash", str(script), str(root)],
+                           env=env, timeout=560, capture_output=True, text=True)
+     if done.returncode != 0:
+         pytest.fail(f"подъём стенда не удался (exit {done.returncode}): "
                      f"{(done.stdout + done.stderr).strip()[-400:]}")
  
  
-+def _channel_origin() -> str:
++def _channel_address() -> dict:
 +    """Разрешённый адрес; молчащий стенд или канал без токенов поднимается."""
-+    origin = _origin()
-+    api = f"{origin}/api/execute_query"
-+    if not _alive(origin):
-+        _raise_channel()
++    address = _address()
++    api = _rest(address, "/api/execute_query")
++    if not _alive(address):
++        _raise_channel(address["root"])
 +    elif not _anon_on(api):
-+        _raise_channel()
++        _raise_channel(address["root"])
 +    assert _anon_on(api), \
 +        "канал поднят, но пробы персон не токенизируются — анонимизация не включилась"
-+    return origin
++    return address
 +
 +
  @pytest.fixture(scope="module")
- def db_origin() -> str:
+-def db_origin() -> str:
++def db_address() -> dict:
      """Канал с включённой анонимизацией — на время проб и после них.
-@@ -131,15 +173,7 @@ def db_origin() -> str:
+ 
+     Молчащий стенд или канал без токенов поднимается заново штатным
+@@ -131,30 +202,22 @@ def db_origin() -> str:
      вызвавшего); в остальных случаях ничего не меняется. Подстройки под
      окружение нет: после модуля канал остаётся поднятым и токенизированным.
      """
@@ -145,16 +221,62 @@ index 2f43a7d..bbe5965 100644
 -    assert _anon_on(api), \
 -        "канал поднят, но пробы персон не токенизируются — анонимизация не включилась"
 -    yield origin
-+    return _channel_origin()
++    return _channel_address()
  
  
  @pytest.fixture(scope="module")
+-def db_api(db_origin: str) -> str:
+-    return f"{db_origin}/api/execute_query"
++def db_api(db_address: dict) -> str:
++    return _rest(db_address, "/api/execute_query")
+ 
+ 
+-def test_health(db_origin: str):
+-    status, body = http_json(f"{db_origin}/health", timeout=10)
++def test_health(db_address: dict):
++    status, body = http_json(_rest(db_address, "/health"), timeout=10)
+     assert status == 200, f"HTTP {status}: {body}"
+     assert body.get("status") == "healthy", body
+ 
+ 
+-def test_status_endpoint(db_origin: str):
+-    status, body = http_json(f"{db_origin}/1c/status", timeout=10)
++def test_status_endpoint(db_address: dict):
++    status, body = http_json(_rest(db_address, "/1c/status"), timeout=10)
+     assert status == 200, f"HTTP {status}: {body}"
+     assert body.get("version") == 1, body
+     assert "channel" in body, body
+@@ -180,18 +243,19 @@ def test_number_not_tokenized(db_api: str):
+     assert last == "42", f"число исказилось или токенизировалось: {data[:200]}"
+ 
+ 
+-def test_metadata_structure(db_origin: str):
++def test_metadata_structure(db_address: dict):
+     status, body = http_json(
+-        f"{db_origin}/api/get_metadata?filter={quote('Справочник.Контрагенты')}",
++        _rest(db_address, "/api/get_metadata?filter="
++              f"{urllib.parse.quote('Справочник.Контрагенты')}"),
+         timeout=60)
+     assert status == 200, f"HTTP {status}: {body}"
+     assert body.get("success"), f"метаданные не прочитаны: {body.get('error')}"
+ 
+ 
+-def test_link_validator_rejects_garbage(db_origin: str):
+-    status, _ = http_json(f"{db_origin}/api/get_object_by_link",
++def test_link_validator_rejects_garbage(db_address: dict):
++    status, _ = http_json(_rest(db_address, "/api/get_object_by_link"),
+                           {"link": "http://не-ссылка"}, timeout=30)
+     assert status == 422, "валидатор пропустил не-e1cib ссылку"
+-    status, _ = http_json(f"{db_origin}/api/get_link_of_object",
++    status, _ = http_json(_rest(db_address, "/api/get_link_of_object"),
+                           {"object_description": {"_objectRef": True}}, timeout=30)
+     assert status == 422, "валидатор пропустил описание без UUID и типа"
 diff --git a/tests/test_e2e_baseline.py b/tests/test_e2e_baseline.py
 new file mode 100644
-index 0000000..4ccbe1b
+index 0000000..c9d73ca
 --- /dev/null
 +++ b/tests/test_e2e_baseline.py
-@@ -0,0 +1,298 @@
+@@ -0,0 +1,422 @@
 +#!/usr/bin/env python3
 +"""Тесты шаблона e2e-набора: адрес 1c-db правилом дерева.
 +
@@ -171,9 +293,9 @@ index 0000000..4ccbe1b
 +Матрица гоняет настоящий шаблон из `skills/1c-project-layout/templates/e2e`
 +на временных деревьях: копия шаблона кладётся в `tests/e2e` дерева, пакет
 +контура — во временный `$DSH_1C_ROOT` с настоящим `contour_paths.py` и
-+заглушкой стартера, которая только пишет факт вызова. Отказы проверяются
-+реальным запуском pytest; разрешённые адреса и автоподъём — импортом
-+скопированного шаблона.
++заглушкой стартера, которая только пишет факт вызова. Отказы, канал REST и
++автоподъём проверяются реальным запуском pytest; разрешённые адреса —
++импортом скопированного шаблона.
 +Запуск: python3 tests/test_e2e_baseline.py
 +"""
 +import json
@@ -185,6 +307,9 @@ index 0000000..4ccbe1b
 +import subprocess
 +import sys
 +import tempfile
++import threading
++import urllib.parse
++from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 +from pathlib import Path
 +
 +sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -201,13 +326,13 @@ index 0000000..4ccbe1b
 +module = importlib.util.module_from_spec(spec)
 +spec.loader.exec_module(module)
 +try:
-+    if sys.argv[2] == "origin":
-+        result = {"ok": True, "origin": module._origin()}
-+    elif sys.argv[2] == "autoraise":
-+        module._anon_on = lambda api: True
-+        result = {"ok": True, "origin": module._channel_origin()}
++    if hasattr(module, "_address"):
++        address = module._address()
++        result = {"ok": True, "origin": address["origin"],
++                  "channel": address["channel"],
++                  "raise_root": str(address["root"])}
 +    else:
-+        raise SystemExit("неизвестный режим: " + sys.argv[2])
++        result = {"ok": True, "origin": module._origin()}
 +except BaseException as error:
 +    result = {"ok": False, "type": type(error).__name__, "error": str(error)}
 +print(json.dumps(result, ensure_ascii=False))
@@ -242,13 +367,16 @@ index 0000000..4ccbe1b
 +              desired: str = "http://127.0.0.1:6100/mcp",
 +              fact: str | None = None, fact_root: Path | None = None,
 +              desired_in_local: str | None = None,
-+              share: str | None = None) -> Path:
++              share: str | None = None, channel: str | None = None) -> Path:
 +    tree = base / name
 +    (tree / ".dsh" / "1c").mkdir(parents=True)
 +    (tree / "v8project.yaml").write_text("infobases:\n  origin:\n",
 +                                         encoding="utf-8")
++    layer = {"url": desired}
++    if channel:
++        layer["channel"] = channel
 +    (tree / ".dsh" / "1c" / "contour.json").write_text(
-+        json.dumps({"1c_db": {"url": desired}}), encoding="utf-8")
++        json.dumps({"1c_db": layer}), encoding="utf-8")
 +    if fact is not None:
 +        local = {"1c_db": {
 +            "url": fact,
@@ -267,14 +395,14 @@ index 0000000..4ccbe1b
 +
 +
 +def run_driver(driver: Path, tree: Path, pkg: Path, log: Path, state: Path,
-+               mode: str, dsh_1c_root: str | None = "pkg") -> dict:
++               dsh_1c_root: str | None = "pkg") -> dict:
 +    env = clean_env(DSH_1C_STATE_DIR=str(state),
 +                    E2E_STARTER_LOG=str(log))
 +    if dsh_1c_root is not None:
 +        env["DSH_1C_ROOT"] = str(pkg) if dsh_1c_root == "pkg" else dsh_1c_root
 +    template_copy = tree / "tests" / "e2e" / "test_contour_basics.py"
 +    r = subprocess.run(
-+        [sys.executable, str(driver), str(template_copy), mode],
++        [sys.executable, str(driver), str(template_copy)],
 +        capture_output=True, text=True, cwd=str(tree), env=env, timeout=60)
 +    try:
 +        return json.loads(r.stdout.strip().splitlines()[-1])
@@ -283,27 +411,89 @@ index 0000000..4ccbe1b
 +
 +
 +def run_pytest(tree: Path, pkg: Path, log: Path, state: Path,
-+               dsh_1c_root: str | None = "pkg"):
++               dsh_1c_root: str | None = "pkg", all_tests: bool = False):
 +    env = clean_env(DSH_1C_STATE_DIR=str(state),
 +                    E2E_STARTER_LOG=str(log))
 +    if dsh_1c_root is not None:
 +        env["DSH_1C_ROOT"] = str(pkg)
++    args = [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
++            "tests/e2e/test_contour_basics.py"]
++    if not all_tests:
++        args += ["-k", "test_health"]
 +    return subprocess.run(
-+        [sys.executable, "-m", "pytest", "-q", "-p", "no:cacheprovider",
-+         "tests/e2e/test_contour_basics.py", "-k", "test_health"],
++        args,
 +        capture_output=True, text=True, cwd=str(tree), env=env, timeout=120)
-+
-+
-+def origin_of(url: str) -> str:
-+    from urllib.parse import urlsplit
-+    split = urlsplit(url)
-+    return f"{split.scheme}://{split.netloc}"
 +
 +
 +def free_port() -> int:
 +    with socket.socket() as sock:
 +        sock.bind(("127.0.0.1", 0))
 +        return sock.getsockname()[1]
++
++
++def read_log(path: Path) -> str:
++    return path.read_text(encoding="utf-8") if path.exists() else ""
++
++
++def clear_log(path: Path) -> None:
++    if path.exists():
++        path.unlink()
++
++
++class RecordingProxy(ThreadingHTTPServer):
++    def __init__(self):
++        super().__init__(("127.0.0.1", 0), RecordingHandler)
++        self.requests = []
++
++
++class RecordingHandler(BaseHTTPRequestHandler):
++    server: RecordingProxy
++
++    def log_message(self, *args):
++        pass
++
++    def _respond(self, payload, status: int = 200):
++        body = json.dumps(payload, ensure_ascii=False).encode("utf-8")
++        self.send_response(status)
++        self.send_header("Content-Type", "application/json")
++        self.send_header("Content-Length", str(len(body)))
++        self.end_headers()
++        self.wfile.write(body)
++
++    def do_GET(self):
++        self.server.requests.append(self.path)
++        path = urllib.parse.urlsplit(self.path).path
++        if path == "/health":
++            return self._respond({"status": "healthy"})
++        if path == "/1c/status":
++            return self._respond({"version": 1, "channel": "treechan"})
++        if path == "/api/get_metadata":
++            return self._respond({"success": True})
++        return self._respond({"error": "unknown"}, status=404)
++
++    def do_POST(self):
++        self.server.requests.append(self.path)
++        length = int(self.headers.get("Content-Length", "0"))
++        raw = self.rfile.read(length) if length else b""
++        path = urllib.parse.urlsplit(self.path).path
++        if path in ("/api/get_object_by_link", "/api/get_link_of_object"):
++            return self._respond({"error": "bad link"}, status=422)
++        if path == "/api/execute_query":
++            try:
++                payload = json.loads(raw.decode("utf-8"))
++            except (UnicodeDecodeError, json.JSONDecodeError):
++                payload = {}
++            query = payload.get("query", "")
++            if "ПроверкаAnon" in query:
++                data = "[PER-1]"
++            elif "Контрагенты" in query:
++                data = "[ORG-1]"
++            elif "6*7" in query:
++                data = "42"
++            else:
++                data = "[ORG-1]"
++            return self._respond({"success": True, "data": data})
++        return self._respond({"error": "unknown"}, status=404)
 +
 +
 +def refusal_ok(r, tree: Path) -> tuple[bool, str]:
@@ -360,10 +550,10 @@ index 0000000..4ccbe1b
 +            tmp, "wt-fact", worktree=True,
 +            desired="http://127.0.0.1:6100/mcp",
 +            fact="http://127.0.0.1:6101/mcp")
-+        got = run_driver(driver, wt_fact, pkg, starter_log, state, "origin")
++        got = run_driver(driver, wt_fact, pkg, starter_log, state)
 +        _lib.check("ворктри с действительным фактом — свой адрес",
 +                   got.get("ok") is True
-+                   and got.get("origin") == origin_of("http://127.0.0.1:6101/mcp"),
++                   and got.get("origin") == "http://127.0.0.1:6101",
 +                   str(got))
 +
 +        # ── свой факт сильнее db-share ──
@@ -374,11 +564,10 @@ index 0000000..4ccbe1b
 +            desired="http://127.0.0.1:6100/mcp",
 +            fact="http://127.0.0.1:6101/mcp",
 +            share=f"{owner_main.resolve()}\n")
-+        got = run_driver(driver, wt_fact_share, pkg, starter_log, state,
-+                         "origin")
++        got = run_driver(driver, wt_fact_share, pkg, starter_log, state)
 +        _lib.check("ворктри: свой факт сильнее db-share",
 +                   got.get("ok") is True
-+                   and got.get("origin") == origin_of("http://127.0.0.1:6101/mcp"),
++                   and got.get("origin") == "http://127.0.0.1:6101",
 +                   str(got))
 +
 +        # ── годный db-share — адрес владельца ──
@@ -386,10 +575,10 @@ index 0000000..4ccbe1b
 +            tmp, "wt-share", worktree=True,
 +            desired="http://127.0.0.1:6100/mcp",
 +            share=f"{owner_main.resolve()}\n")
-+        got = run_driver(driver, wt_share, pkg, starter_log, state, "origin")
++        got = run_driver(driver, wt_share, pkg, starter_log, state)
 +        _lib.check("ворктри с годным db-share — адрес владельца",
 +                   got.get("ok") is True
-+                   and got.get("origin") == origin_of("http://127.0.0.1:6200/mcp"),
++                   and got.get("origin") == "http://127.0.0.1:6200",
 +                   str(got))
 +
 +        owner_fact = make_tree(
@@ -400,20 +589,19 @@ index 0000000..4ccbe1b
 +            tmp, "wt-share-fact", worktree=True,
 +            desired="http://127.0.0.1:6100/mcp",
 +            share=f"{owner_fact.resolve()}\n")
-+        got = run_driver(driver, wt_share_fact, pkg, starter_log, state,
-+                         "origin")
++        got = run_driver(driver, wt_share_fact, pkg, starter_log, state)
 +        _lib.check("ворктри с db-share на владельца с фактом — его факт",
 +                   got.get("ok") is True
-+                   and got.get("origin") == origin_of("http://127.0.0.1:6301/mcp"),
++                   and got.get("origin") == "http://127.0.0.1:6301",
 +                   str(got))
 +
 +        # ── основное дерево без факта — желаемый адрес ──
 +        main_tree = make_tree(
 +            tmp, "main-desired", desired="http://127.0.0.1:6400/mcp")
-+        got = run_driver(driver, main_tree, pkg, starter_log, state, "origin")
++        got = run_driver(driver, main_tree, pkg, starter_log, state)
 +        _lib.check("основное дерево — желаемый адрес",
 +                   got.get("ok") is True
-+                   and got.get("origin") == origin_of("http://127.0.0.1:6400/mcp"),
++                   and got.get("origin") == "http://127.0.0.1:6400",
 +                   str(got))
 +
 +        # ── отсутствие DSH_1C_ROOT — явная ошибка, без сырого входа ──
@@ -430,22 +618,80 @@ index 0000000..4ccbe1b
 +                   starter_log.read_text(encoding="utf-8")
 +                   if starter_log.exists() else "")
 +
++        # ── канал дерева несётся во все REST-запросы шаблона ──
++        proxy = RecordingProxy()
++        server_thread = threading.Thread(target=proxy.serve_forever,
++                                         daemon=True)
++        server_thread.start()
++        try:
++            proxy_port = proxy.server_address[1]
++            proxy_url = f"http://127.0.0.1:{proxy_port}/mcp"
++            channel_tree = make_tree(
++                tmp, "channel-tree", worktree=True,
++                desired=proxy_url, fact=proxy_url, channel="treechan")
++            clear_log(starter_log)
++            r = run_pytest(channel_tree, pkg, starter_log, state,
++                           all_tests=True)
++            channels = [
++                (urllib.parse.parse_qs(
++                    urllib.parse.urlsplit(path).query).get("channel")
++                 or [""])[0]
++                for path in proxy.requests
++            ]
++            paths = {urllib.parse.urlsplit(path).path
++                     for path in proxy.requests}
++            expected_paths = {
++                "/health", "/1c/status", "/api/execute_query",
++                "/api/get_metadata", "/api/get_object_by_link",
++                "/api/get_link_of_object",
++            }
++            _lib.check("шаблон: канал дерева во всех REST-запросах",
++                       r.returncode == 0 and proxy.requests
++                       and all(channel == "treechan" for channel in channels)
++                       and expected_paths <= paths,
++                       f"rc={r.returncode} channels={channels} "
++                       f"paths={sorted(paths)} out={(r.stdout + r.stderr)[-300:]}")
++        finally:
++            proxy.shutdown()
++            proxy.server_close()
++            server_thread.join(timeout=5)
++
 +        # ── автоподъём при спящем прокси для разрешённого адреса ──
 +        sleeping_port = free_port()
 +        sleeping = make_tree(
 +            tmp, "sleeping",
 +            desired=f"http://127.0.0.1:{sleeping_port}/mcp")
-+        got = run_driver(driver, sleeping, pkg, starter_log, state,
-+                         "autoraise")
-+        starter_text = starter_log.read_text(encoding="utf-8") \
-+            if starter_log.exists() else ""
-+        _lib.check("спящий прокси разрешённого адреса — автоподъём сохранён",
-+                   got.get("ok") is True
-+                   and got.get("origin")
-+                   == origin_of(f"http://127.0.0.1:{sleeping_port}/mcp")
-+                   and str(sleeping.resolve()) in starter_text
-+                   and "--stop" in starter_text,
-+                   f"{got}; starter={starter_text!r}")
++        clear_log(starter_log)
++        r = run_pytest(sleeping, pkg, starter_log, state)
++        starter_text = read_log(starter_log)
++        _lib.check("спящий прокси разрешённого адреса — автоподъём по своему "
++                   "корню",
++                   str(sleeping.resolve()) in starter_text
++                   and "--stop" in starter_text
++                   and "адрес 1c-db не разрешён" not in (r.stdout + r.stderr),
++                   f"rc={r.returncode}; starter={starter_text!r}; "
++                   f"out={(r.stdout + r.stderr)[-300:]}")
++
++        # ── автоподъём адреса из db-share — стенд владельца, не ворктри ──
++        owner_sleep_port = free_port()
++        owner_sleep = make_tree(
++            tmp, "owner-sleep",
++            desired=f"http://127.0.0.1:{owner_sleep_port}/mcp")
++        wt_desired_port = free_port()
++        wt_owner_raise = make_tree(
++            tmp, "wt-owner-raise", worktree=True,
++            desired=f"http://127.0.0.1:{wt_desired_port}/mcp",
++            share=f"{owner_sleep.resolve()}\n")
++        clear_log(starter_log)
++        r = run_pytest(wt_owner_raise, pkg, starter_log, state)
++        starter_text = read_log(starter_log)
++        owner_real = str(owner_sleep.resolve())
++        wt_real = str(wt_owner_raise.resolve())
++        _lib.check("db-share: автоподъём называет корень владельца, а не "
++                   "ворктри",
++                   owner_real in starter_text and wt_real not in starter_text,
++                   f"rc={r.returncode}; starter={starter_text!r}; "
++                   f"out={(r.stdout + r.stderr)[-300:]}")
 +    finally:
 +        shutil.rmtree(tmp, ignore_errors=True)
 +    sys.exit(_lib.summary())
@@ -454,12 +700,19 @@ index 0000000..4ccbe1b
 +if __name__ == "__main__":
 +    main()
 diff --git a/tests/test_project_layout.py b/tests/test_project_layout.py
-index 06288da..2a39624 100644
+index 06288da..7d10048 100644
 --- a/tests/test_project_layout.py
 +++ b/tests/test_project_layout.py
-@@ -306,7 +306,16 @@ def main() -> None:
+@@ -305,8 +305,23 @@ def main() -> None:
+ 		           "from conftest" not in body and "import conftest" not in body)
  		# Канарейка расщеплена соседними литералами (python склеивает их
  		# в то же имя): гигиена-греп по имени проекта не ловит сам охранник.
++		# spec: docs/plans/worktree-db-url.md, Г6 — шаблон разрешает адрес
++		# правилом контура, отказ называет команду подъёма, без DSH_1C_ROOT
++		# явная ошибка; tickets/worktree-db-url/04-e2e-baseline-template.md,
++		# К4.2 — охраняющая проверка «без имён проектов и хардкода портов».
++		# invariant: шаблон не читает сырой вход контура и не несёт порт
++		# литералом.
  		_lib.check("набор: без имён проектов и хардкода портов",
 -		           "erp-" "demo" not in body and "6003" not in body)
 +		           "erp-" "demo" not in body and "6003" not in body
@@ -475,4 +728,73 @@ index 06288da..2a39624 100644
  		r = sh("e2e-baseline", "--dir", p11)
  		_lib.check("повтор: файл skip", r.stdout.count("skip") >= 1,
  		           r.stdout[:200])
+diff --git a/tickets/worktree-db-url/04-e2e-baseline-template.md b/tickets/worktree-db-url/04-e2e-baseline-template.md
+index 9a0822e..d58ef94 100644
+--- a/tickets/worktree-db-url/04-e2e-baseline-template.md
++++ b/tickets/worktree-db-url/04-e2e-baseline-template.md
+@@ -18,7 +18,7 @@
+ 
+ | ID | проверяет | артефакт | проверка | ожидание |
+ |---|---|---|---|---|
+-| К4.1 | Г6 | tickets/worktree-db-url/04-evidence/e2e-baseline.log | probe tickets/worktree-db-url/04-evidence/e2e-baseline.log | новый `tests/test_e2e_baseline.py` exit 0; матрица разрешения шаблона: ворктри без действительного факта и без годного `db-share` — ошибка pytest с корнем и исполнимой командой подъёма, стенд не поднимается; ворктри с действительным фактом — свой адрес; годный `db-share` — адрес владельца; основное дерево — желаемый; отсутствие `DSH_1C_ROOT` — явная ошибка без перехода на сырой `contour.json`; автоподъём при спящем прокси для разрешённого адреса сохранён; хардкода порта нет. На базовом коммите критерий красный |
++| К4.1 | Г6 | tickets/worktree-db-url/04-evidence/e2e-baseline.log | probe tickets/worktree-db-url/04-evidence/e2e-baseline.log | новый `tests/test_e2e_baseline.py` exit 0; матрица разрешения шаблона: ворктри без действительного факта и без годного `db-share` — ошибка pytest с корнем и исполнимой командой подъёма, стенд не поднимается; ворктри с действительным фактом — свой адрес; годный `db-share` — адрес владельца; основное дерево — желаемый; отсутствие `DSH_1C_ROOT` — явная ошибка без перехода на сырой `contour.json`; автоподъём при спящем прокси для разрешённого адреса сохранён; хардкода порта нет. На базовом коммите критерий красный (`04-evidence/red-on-base.log`) |
+ | К4.2 | Г6 | tickets/worktree-db-url/04-evidence/project-layout.log | probe tickets/worktree-db-url/04-evidence/project-layout.log | Охранник (источник: существующие самопроверки `tests/test_project_layout.py`; Г6 их не отменяет): `python3 tests/test_project_layout.py` exit 0; самопроверки скаффолда `e2e-baseline` зелёные: создание набора, повтор не перезаписывает, чужой `conftest.py` не тронут, `--force`, `--dry-run`, `--remove`, охраняющая проверка «без имён проектов и хардкода портов» |
+ 
+ ## Носители
+@@ -30,3 +30,55 @@
+ 
+ Канон и init (Т5), живая приёмка (Т6); проектные тесты вне контура не
+ правятся.
++
++## Панель
++
++Панель: reviewer-spec → minimax-high, high; reviewer-tests → minimax-high, high; reviewer-code → minimax-high, high; reviewer-kb — пропуск: KB-документы не менялись.
++
++Агрегат прогона 1 — в `04-evidence/panel.md`. Обязательные правки: шаблон
++теряет эффективный канал адреса; автоподъём при `db-share` поднимает
++стенд ворктри вместо владельца; нет разбора расхождений; новые охранники
++в `tests/test_project_layout.py` без трассировки к Г6/К4.2. Необязательные:
++ожидание origin пересчитано тем же `urlsplit`, краснота автоподъёма на
++базе по `AttributeError` нового хелпера, краснота не привязана к
++`red-on-base.log`, дубль импорта `urllib.parse`; все в срезе тикета 04.
++
++## Расхождения (разбор прогона)
++
++Панель прогона 1: все находки — дефекты среза, закрыты в этом проходе.
++
++- Шаблон терял эффективный канал адреса: `_origin` оставлял
++  `scheme://netloc` из `db_effective_url` и выбрасывал `?channel=`, REST-
++  запросы уходили в `default`. Дефект: канал разрешил правило, значит все
++  REST-запросы обязаны идти в него. `_address` несёт origin, эффективный
++  канал и корень подъёма; `_rest` добавляет `channel` к `/health`,
++  `/1c/status`, `/api/execute_query`, `/api/get_metadata` и валидаторам
++  ссылок. Тест `tests/test_e2e_baseline.py`: ворктри со своим фактом и
++  каналом `treechan`, фейковый прокси фиксирует канал во всех запросах.
++- Автоподъём при адресе из `db-share` поднимал стенд ворктри, хотя адрес
++  принадлежит владельцу. Дефект: `_raise_channel` берёт корень из решения
++  правила — `owner` для `share`, своё дерево для `own`/`desired`; если
++  владелец `db-share` не назван или не существует, шаблон отказывает и
++  стенд ворктри не поднимает. Тест: команда подъёма называет корень
++  владельца, а не ворктри.
++- Новые охранники `tests/test_project_layout.py` не имели трассировки к
++  Г6/К4.2. Дефект оформления: добавлены `# spec:` и `# invariant:` к
++  проверкам шаблона.
++- Ожидание origin в `tests/test_e2e_baseline.py` пересчитывалось тем же
++  `urlsplit`, что и код. Дефект самостоятельности оракула: ожидания —
++  независимые литералы адресов из фикстуры.
++- Краснота автоподъёма на базе шла по `AttributeError` нового хелпера, а
++  не по поведению. Дефект носителя доказательства: автоподъём сохранённого
++  поведения проверяется реальным запуском pytest с заглушкой стартера и
++  проходит на базе; новый случай с `db-share` на базе падает по корню
++  поднятого стенда (ворктри вместо владельца).
++- Краснота на базе не была привязана к артефакту. Команда: `git archive
++  d7afde7` + новые `tests/test_e2e_baseline.py` и
++  `tests/test_project_layout.py`; `python3 tests/test_e2e_baseline.py` —
++  exit 1 (красные охрана шаблона, отказ ворктри, матрица адресов, канал,
++  отсутствие `DSH_1C_ROOT`), `python3 tests/test_project_layout.py` —
++  exit 1 (красные новые охранники). Лог —
++  `04-evidence/red-on-base.log`.
++- Дубль импорта `urllib.parse` при `from urllib.parse import quote`.
++  Дефект стиля: один стиль импорта (`import urllib.parse`,
++  `urllib.parse.quote`).
 [exit 0]

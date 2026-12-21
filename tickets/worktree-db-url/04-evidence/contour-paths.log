@@ -1,5 +1,5 @@
 # Тикет 04 — общий слой раскладок и правило адреса 1c-db
-# Ветка: worktree-db-url-04, код-коммит: d4bfca5
+# Ветка: worktree-db-url-04, код-коммит: 67b9769
 # Команда: python3 tests/test_contour_paths.py
   OK  LAYOUT_DIRS: канон и промежуточная, legacy снят
   OK  state_root: DSH_1C_STATE_DIR задаёт корень
