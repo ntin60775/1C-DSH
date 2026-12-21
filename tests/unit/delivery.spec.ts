@@ -546,6 +546,36 @@ describe('resolveDb: own/share/desired/skip', () => {
     expect(delivery.mcp[1]?.config.url).toBe(ownerDesired)
   })
 
+  it('владелец-ворктри без действительного факта — пропуск `share-broken`', () => {
+    const ownerDesired = 'http://127.0.0.1:6200/mcp'
+    const owner = fixture({ worktree: true, contour: { '1c_db': { url: ownerDesired } } })
+    const share = fixture({ worktree: true, share: `${realpathSync(owner.root)}\n` })
+    const registry = state()
+    const delivery = plan(share.root, registry.path)
+    const db = skipView(delivery)
+    expect(db).toMatchObject({
+      kind: 'skip',
+      cause: 'share-broken',
+      owner: realpathSync(owner.root),
+    })
+    expect(db.reason).toContain('владелец-ворктри')
+    expect(delivery.mcp.map((row) => row.config.serverName)).toEqual(['1c-kd'])
+  })
+
+  it('share: владелец-ворктри с действительным фактом — его факт', () => {
+    const ownerDesired = 'http://127.0.0.1:6200/mcp'
+    const ownerFact = 'http://127.0.0.1:6201/mcp'
+    const owner = fixture({ worktree: true, contour: { '1c_db': { url: ownerDesired } } })
+    writeLocal(owner.root, {
+      '1c_db': { url: ownerFact, desired_url: ownerDesired, root: realpathSync(owner.root) },
+    })
+    const share = fixture({ worktree: true, share: `${realpathSync(owner.root)}\n` })
+    const registry = state()
+    const delivery = plan(share.root, registry.path)
+    expect(delivery.db).toMatchObject({ kind: 'share', url: ownerFact, owner: realpathSync(owner.root) })
+    expect(delivery.mcp[1]?.config.url).toBe(ownerFact)
+  })
+
   it('share: чужой local ворктри не мешает явному шарингу', () => {
     const ownerFact = 'http://127.0.0.1:6201/mcp'
     const owner = fixture({ contour: { '1c_db': { url: 'http://127.0.0.1:6200/mcp' } } })

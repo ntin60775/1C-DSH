@@ -491,7 +491,18 @@ function resolveShare(
   const ownerReading = readProject(dataDirOf(ownerProject), read)
   const fact = actualDbUrl(ownerReading.contour, ownerReading.local, shareRoot, stateDir)
   if (fact.kind === 'own') return { kind: 'share', url: fact.url, owner: shareRoot, desired: ownDesired }
-  if (fact.kind === 'no-fact') return { kind: 'share', url: fact.desired, owner: shareRoot, desired: ownDesired }
+  if (fact.kind === 'no-fact') {
+    if (treeIdentity(shareRoot).kind === 'worktree') {
+      return skipDecision(
+        'share-broken',
+        fact.desired,
+        `db-share: владелец-ворктри ${shareRoot} без действительного факта`,
+        shareRoot,
+        stateDir,
+      )
+    }
+    return { kind: 'share', url: fact.desired, owner: shareRoot, desired: ownDesired }
+  }
   if (fact.kind === 'foreign') {
     return skipDecision(
       'share-broken',
