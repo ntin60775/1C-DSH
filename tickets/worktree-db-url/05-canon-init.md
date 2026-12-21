@@ -1,0 +1,37 @@
+# Тикет 5 — Канон и напоминание init
+
+Срез: Г7 и Г8 спеки «Адрес 1c-db в ворктри» — скиллы и справка дают
+правило адреса, `init_worktree.sh` печатает условное напоминание,
+механика стартера не меняется.
+
+Блокеры: 1.
+
+## Демо-путь
+
+Четыре файла канона (`1c-db-data`, `1c-unica-worktree`,
+`1c-test-contour`, `contour-components`) называют правило: свой
+действительный факт или объявленный `db-share`, основное дерево — только
+самому основному дереву, явный адрес проверяется вместе с каналом, отказ
+называет исполнимую команду подъёма. `init_worktree.sh` печатает
+напоминание для обычного запуска и для `--share-base`, `contour.local.json`
+не копирует.
+
+## Критерии приёмки
+
+| ID | проверяет | артефакт | проверка | ожидание |
+|---|---|---|---|---|
+| К5.1 | Г7 | tickets/worktree-db-url/05-evidence/canon.log | probe tickets/worktree-db-url/05-evidence/canon.log | `python3 tests/test_worktree_canon.py` exit 0; в `skills/1c-db-data/SKILL.md` (REST-раздел), `skills/1c-unica-worktree/SKILL.md`, `skills/1c-test-contour/SKILL.md`, `docs/reference/contour-components.md` нет безусловного «читай `1c_db.url` из `contour.json`» и есть слова правила Г1 и исполнимая команда подъёма; `python3 scripts/lint_skill_frontmatter.py` exit 0; `python3 tests/test_unica_worktree_skill.py` exit 0; проверка имён по `.forbidden-names.txt` чиста; `python3 .agents/skills/kb-search/gitmark.py lint --strict` exit 0. На базовом коммите критерий красный |
+| К5.2 | Г7 | tickets/worktree-db-url/05-evidence/canon-acceptance.md | probe tickets/worktree-db-url/05-evidence/canon-acceptance.md | В файле записана приёмка формулировок канона оператором: дата, названные четыре файла, итог «принято» или перечень правок с их внесением |
+| К5.3 | Г8 | tickets/worktree-db-url/05-evidence/init.log | probe tickets/worktree-db-url/05-evidence/init.log | `python3 tests/test_init_worktree.py` exit 0: строка напоминания в выводе для обычного запуска (без своего стенда и без `db-share` адрес появится после подъёма своего стенда, исполнимая команда) и для `--share-base` (адрес даёт владелец), `contour.local.json` не скопирован; Охранник (источник: Г8 — механика стартера не меняется): `python3 tests/test_start_1c_db.py` exit 0, факт с `root`, реестр порта; `git diff --name-only` — правок в `scripts/start_1c_db.sh` нет. На базовом коммите критерий красный |
+
+## Носители
+
+`skills/1c-db-data/SKILL.md`, `skills/1c-unica-worktree/SKILL.md`,
+`skills/1c-test-contour/SKILL.md`, `docs/reference/contour-components.md`,
+`scripts/init_worktree.sh`, `tests/test_worktree_canon.py` (новый),
+`tests/test_init_worktree.py`, `tests/test_unica_worktree_skill.py`.
+
+## Не входит
+
+Механика `start_1c_db.sh` и `init_worktree.sh` (не меняется, кроме строки
+напоминания); живая приёмка (Т6).
