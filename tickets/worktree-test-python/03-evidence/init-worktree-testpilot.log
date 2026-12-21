@@ -1,5 +1,5 @@
 $ git rev-parse HEAD
-f4943c5891320dbac2204689773dc2f39c2e021a
+ae832e620083b17b0a22ce262340fa3761f0e4cb
 
 $ python3 tests/test_init_worktree.py
   OK  file: init exit 0
@@ -121,9 +121,19 @@ $ python3 tests/test_init_worktree.py
   OK  tpenv: неготовый интерпретатор — init exit 0
   OK  tpenv: WARN с путём, источником и причиной
   OK  tpenv: при WARN команда прогона напечатана
-  OK  tpenv: отсутствующий модуль — init exit 0
-  OK  tpenv: WARN называет путь, источник, причину и модуль
-  OK  tpenv: при WARN о модуле команда прогона напечатана
+  OK  tpenv: нет pytest — init exit 0
+  OK  tpenv: WARN о pytest называет путь, источник, причину и модуль
+  OK  tpenv: при WARN о pytest команда прогона напечатана
+  OK  tpenv: нет onec_db — init exit 0
+  OK  tpenv: WARN о onec_db называет путь, источник, причину и модуль
+  OK  tpenv: при WARN о onec_db команда прогона напечатана
+  OK  tpenv: нет testpilot — init exit 0
+  OK  tpenv: WARN о testpilot называет путь, источник, причину и модуль
+  OK  tpenv: при WARN о testpilot команда прогона напечатана
+  OK  tpenv: иная ошибка импорта — init exit 0
+  OK  tpenv: WARN отличает ошибку интерпретатора от отсутствия модуля
+  OK  tpenv: неготовый интерпретатор без источников — init exit 0
+  OK  tpenv: подсказка установки в WARN не дублируется
   OK  tpenv: невалидный ключ при живом venv — init exit 0
   OK  tpenv: невалидный ключ при живом venv — WARN без подмены
   OK  tpenv: при невалидном ключе команда прогона напечатана
@@ -254,17 +264,27 @@ $ (cd "$TMP" && python3 tests/test_init_worktree.py)
   OK  tpenv: неготовый интерпретатор — init exit 0
  FAIL tpenv: WARN с путём, источником и причиной
  FAIL tpenv: при WARN команда прогона напечатана
-  OK  tpenv: отсутствующий модуль — init exit 0
- FAIL tpenv: WARN называет путь, источник, причину и модуль
- FAIL tpenv: при WARN о модуле команда прогона напечатана
+  OK  tpenv: нет pytest — init exit 0
+ FAIL tpenv: WARN о pytest называет путь, источник, причину и модуль
+ FAIL tpenv: при WARN о pytest команда прогона напечатана
+  OK  tpenv: нет onec_db — init exit 0
+ FAIL tpenv: WARN о onec_db называет путь, источник, причину и модуль
+ FAIL tpenv: при WARN о onec_db команда прогона напечатана
+  OK  tpenv: нет testpilot — init exit 0
+ FAIL tpenv: WARN о testpilot называет путь, источник, причину и модуль
+ FAIL tpenv: при WARN о testpilot команда прогона напечатана
+  OK  tpenv: иная ошибка импорта — init exit 0
+ FAIL tpenv: WARN отличает ошибку интерпретатора от отсутствия модуля
+  OK  tpenv: неготовый интерпретатор без источников — init exit 0
+ FAIL tpenv: подсказка установки в WARN не дублируется
   OK  tpenv: невалидный ключ при живом venv — init exit 0
  FAIL tpenv: невалидный ключ при живом venv — WARN без подмены
  FAIL tpenv: при невалидном ключе команда прогона напечатана
 
-провалено проверок: 9
-  - tpenv: выбран ключ contour.json целевого дерева: .local.yaml: infobases.origin.connection: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → build/ib
+провалено проверок: 15
+  - tpenv: выбран ключ contour.json целевого дерева: .local.yaml: infobases.origin.connection: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → build/ib
 ✓ v8project.local.yaml
-• profiles.yaml: profiles.main.base: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → ../../../build/ib
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → ../../../build/ib
 ✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
 ✓ .dsh/1c/db-instances.yaml (машино-локальный)
 ✓ build/tools/ (дополнено отсутствующее: 1)
@@ -286,13 +306,13 @@ $ (cd "$TMP" && python3 tests/test_init_worktree.py)
 ✓ build/.ibsrv/ibases.json
 ✓ .dsh/1c/contour = test
 
-Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-g03ygtal/tpenv/wt-ready" }
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-hh44yfj3/tpenv/wt-ready" }
 Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
-проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-g03ygtal/tpenv/wt-ready"
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-hh44yfj3/tpenv/wt-ready"
 
-  - tpenv: названы модули pytest, onec_db, testpilot: .local.yaml: infobases.origin.connection: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → build/ib
+  - tpenv: названы модули pytest, onec_db, testpilot: .local.yaml: infobases.origin.connection: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → build/ib
 ✓ v8project.local.yaml
-• profiles.yaml: profiles.main.base: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → ../../../build/ib
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → ../../../build/ib
 ✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
 ✓ .dsh/1c/db-instances.yaml (машино-локальный)
 ✓ build/tools/ (дополнено отсутствующее: 1)
@@ -314,13 +334,13 @@ $ (cd "$TMP" && python3 tests/test_init_worktree.py)
 ✓ build/.ibsrv/ibases.json
 ✓ .dsh/1c/contour = test
 
-Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-g03ygtal/tpenv/wt-ready" }
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-hh44yfj3/tpenv/wt-ready" }
 Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
-проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-g03ygtal/tpenv/wt-ready"
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-hh44yfj3/tpenv/wt-ready"
 
-  - tpenv: команда прогона с корнем дерева и абсолютным путём пакета: .local.yaml: infobases.origin.connection: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → build/ib
+  - tpenv: команда прогона с корнем дерева и абсолютным путём пакета: .local.yaml: infobases.origin.connection: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → build/ib
 ✓ v8project.local.yaml
-• profiles.yaml: profiles.main.base: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → ../../../build/ib
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → ../../../build/ib
 ✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
 ✓ .dsh/1c/db-instances.yaml (машино-локальный)
 ✓ build/tools/ (дополнено отсутствующее: 1)
@@ -342,13 +362,13 @@ $ (cd "$TMP" && python3 tests/test_init_worktree.py)
 ✓ build/.ibsrv/ibases.json
 ✓ .dsh/1c/contour = test
 
-Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-g03ygtal/tpenv/wt-ready" }
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-hh44yfj3/tpenv/wt-ready" }
 Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
-проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-g03ygtal/tpenv/wt-ready"
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-hh44yfj3/tpenv/wt-ready"
 
-  - tpenv: WARN с путём, источником и причиной: ases.origin.connection: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → build/ib
+  - tpenv: WARN с путём, источником и причиной: ases.origin.connection: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → build/ib
 ✓ v8project.local.yaml
-• profiles.yaml: profiles.main.base: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → ../../../build/ib
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → ../../../build/ib
 ✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
 ✓ .dsh/1c/db-instances.yaml (машино-локальный)
 ✓ build/tools/ (дополнено отсутствующее: 1)
@@ -370,13 +390,13 @@ $ (cd "$TMP" && python3 tests/test_init_worktree.py)
 ✓ build/.ibsrv/ibases.json
 ✓ .dsh/1c/contour = test
 
-Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-g03ygtal/tpenv/wt-missing-python" }
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-hh44yfj3/tpenv/wt-missing-python" }
 Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
-проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-g03ygtal/tpenv/wt-missing-python"
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-hh44yfj3/tpenv/wt-missing-python"
 
-  - tpenv: при WARN команда прогона напечатана: ases.origin.connection: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → build/ib
+  - tpenv: при WARN команда прогона напечатана: ases.origin.connection: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → build/ib
 ✓ v8project.local.yaml
-• profiles.yaml: profiles.main.base: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → ../../../build/ib
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → ../../../build/ib
 ✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
 ✓ .dsh/1c/db-instances.yaml (машино-локальный)
 ✓ build/tools/ (дополнено отсутствующее: 1)
@@ -398,13 +418,13 @@ $ (cd "$TMP" && python3 tests/test_init_worktree.py)
 ✓ build/.ibsrv/ibases.json
 ✓ .dsh/1c/contour = test
 
-Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-g03ygtal/tpenv/wt-missing-python" }
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-hh44yfj3/tpenv/wt-missing-python" }
 Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
-проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-g03ygtal/tpenv/wt-missing-python"
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-hh44yfj3/tpenv/wt-missing-python"
 
-  - tpenv: WARN называет путь, источник, причину и модуль: ocal.yaml: infobases.origin.connection: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → build/ib
+  - tpenv: WARN о pytest называет путь, источник, причину и модуль: obases.origin.connection: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → build/ib
 ✓ v8project.local.yaml
-• profiles.yaml: profiles.main.base: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → ../../../build/ib
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → ../../../build/ib
 ✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
 ✓ .dsh/1c/db-instances.yaml (машино-локальный)
 ✓ build/tools/ (дополнено отсутствующее: 1)
@@ -426,13 +446,13 @@ $ (cd "$TMP" && python3 tests/test_init_worktree.py)
 ✓ build/.ibsrv/ibases.json
 ✓ .dsh/1c/contour = test
 
-Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-g03ygtal/tpenv/wt-module" }
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-hh44yfj3/tpenv/wt-module-pytest" }
 Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
-проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-g03ygtal/tpenv/wt-module"
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-hh44yfj3/tpenv/wt-module-pytest"
 
-  - tpenv: при WARN о модуле команда прогона напечатана: ocal.yaml: infobases.origin.connection: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → build/ib
+  - tpenv: при WARN о pytest команда прогона напечатана: obases.origin.connection: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → build/ib
 ✓ v8project.local.yaml
-• profiles.yaml: profiles.main.base: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → ../../../build/ib
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → ../../../build/ib
 ✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
 ✓ .dsh/1c/db-instances.yaml (машино-локальный)
 ✓ build/tools/ (дополнено отсутствующее: 1)
@@ -454,13 +474,13 @@ $ (cd "$TMP" && python3 tests/test_init_worktree.py)
 ✓ build/.ibsrv/ibases.json
 ✓ .dsh/1c/contour = test
 
-Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-g03ygtal/tpenv/wt-module" }
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-hh44yfj3/tpenv/wt-module-pytest" }
 Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
-проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-g03ygtal/tpenv/wt-module"
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-hh44yfj3/tpenv/wt-module-pytest"
 
-  - tpenv: невалидный ключ при живом venv — WARN без подмены: aml: infobases.origin.connection: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → build/ib
+  - tpenv: WARN о onec_db называет путь, источник, причину и модуль: ases.origin.connection: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → build/ib
 ✓ v8project.local.yaml
-• profiles.yaml: profiles.main.base: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → ../../../build/ib
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → ../../../build/ib
 ✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
 ✓ .dsh/1c/db-instances.yaml (машино-локальный)
 ✓ build/tools/ (дополнено отсутствующее: 1)
@@ -482,13 +502,13 @@ $ (cd "$TMP" && python3 tests/test_init_worktree.py)
 ✓ build/.ibsrv/ibases.json
 ✓ .dsh/1c/contour = test
 
-Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-g03ygtal/tpenv/wt-live-venv" }
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-hh44yfj3/tpenv/wt-module-onec_db" }
 Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
-проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-g03ygtal/tpenv/wt-live-venv"
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-hh44yfj3/tpenv/wt-module-onec_db"
 
-  - tpenv: при невалидном ключе команда прогона напечатана: aml: infobases.origin.connection: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → build/ib
+  - tpenv: при WARN о onec_db команда прогона напечатана: ases.origin.connection: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → build/ib
 ✓ v8project.local.yaml
-• profiles.yaml: profiles.main.base: /tmp/init-worktree-g03ygtal/tpenv/main/build/ib → ../../../build/ib
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → ../../../build/ib
 ✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
 ✓ .dsh/1c/db-instances.yaml (машино-локальный)
 ✓ build/tools/ (дополнено отсутствующее: 1)
@@ -510,9 +530,177 @@ $ (cd "$TMP" && python3 tests/test_init_worktree.py)
 ✓ build/.ibsrv/ibases.json
 ✓ .dsh/1c/contour = test
 
-Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-g03ygtal/tpenv/wt-live-venv" }
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-hh44yfj3/tpenv/wt-module-onec_db" }
 Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
-проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-g03ygtal/tpenv/wt-live-venv"
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-hh44yfj3/tpenv/wt-module-onec_db"
+
+  - tpenv: WARN о testpilot называет путь, источник, причину и модуль: .origin.connection: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → build/ib
+✓ v8project.local.yaml
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → ../../../build/ib
+✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
+✓ .dsh/1c/db-instances.yaml (машино-локальный)
+✓ build/tools/ (дополнено отсутствующее: 1)
+
+• контур: test (локальная файловая база внутри дерева)
+• копирую файловую базу из основного дерева: build/ib (4,0K)…
+✓ база скопирована
+✓ build/.ibsrv/ibases.json (конфиг публикации под базу ворктри)
+
+=== Проверка воркспейса ===
+✓ v8project.local.yaml
+✓ v8project.yaml
+✓ .dsh/1c/contour.json
+✓ .dsh/1c/testpilot/profiles.yaml
+• .agents/skills/ нет и в основном дереве — гейты пака в ворктри недоступны
+• .agents/packs/ нет и в основном дереве — не переносится
+✓ tools/
+✓ build/tools/
+✓ build/.ibsrv/ibases.json
+✓ .dsh/1c/contour = test
+
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-hh44yfj3/tpenv/wt-module-testpilot" }
+Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-hh44yfj3/tpenv/wt-module-testpilot"
+
+  - tpenv: при WARN о testpilot команда прогона напечатана: .origin.connection: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → build/ib
+✓ v8project.local.yaml
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → ../../../build/ib
+✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
+✓ .dsh/1c/db-instances.yaml (машино-локальный)
+✓ build/tools/ (дополнено отсутствующее: 1)
+
+• контур: test (локальная файловая база внутри дерева)
+• копирую файловую базу из основного дерева: build/ib (4,0K)…
+✓ база скопирована
+✓ build/.ibsrv/ibases.json (конфиг публикации под базу ворктри)
+
+=== Проверка воркспейса ===
+✓ v8project.local.yaml
+✓ v8project.yaml
+✓ .dsh/1c/contour.json
+✓ .dsh/1c/testpilot/profiles.yaml
+• .agents/skills/ нет и в основном дереве — гейты пака в ворктри недоступны
+• .agents/packs/ нет и в основном дереве — не переносится
+✓ tools/
+✓ build/tools/
+✓ build/.ibsrv/ibases.json
+✓ .dsh/1c/contour = test
+
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-hh44yfj3/tpenv/wt-module-testpilot" }
+Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-hh44yfj3/tpenv/wt-module-testpilot"
+
+  - tpenv: WARN отличает ошибку интерпретатора от отсутствия модуля: nfobases.origin.connection: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → build/ib
+✓ v8project.local.yaml
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → ../../../build/ib
+✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
+✓ .dsh/1c/db-instances.yaml (машино-локальный)
+✓ build/tools/ (дополнено отсутствующее: 1)
+
+• контур: test (локальная файловая база внутри дерева)
+• копирую файловую базу из основного дерева: build/ib (4,0K)…
+✓ база скопирована
+✓ build/.ibsrv/ibases.json (конфиг публикации под базу ворктри)
+
+=== Проверка воркспейса ===
+✓ v8project.local.yaml
+✓ v8project.yaml
+✓ .dsh/1c/contour.json
+✓ .dsh/1c/testpilot/profiles.yaml
+• .agents/skills/ нет и в основном дереве — гейты пака в ворктри недоступны
+• .agents/packs/ нет и в основном дереве — не переносится
+✓ tools/
+✓ build/tools/
+✓ build/.ibsrv/ibases.json
+✓ .dsh/1c/contour = test
+
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-hh44yfj3/tpenv/wt-import-error" }
+Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-hh44yfj3/tpenv/wt-import-error"
+
+  - tpenv: подсказка установки в WARN не дублируется: aml: infobases.origin.connection: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → build/ib
+✓ v8project.local.yaml
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → ../../../build/ib
+✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
+✓ .dsh/1c/db-instances.yaml (машино-локальный)
+✓ build/tools/ (дополнено отсутствующее: 1)
+
+• контур: test (локальная файловая база внутри дерева)
+• копирую файловую базу из основного дерева: build/ib (4,0K)…
+✓ база скопирована
+✓ build/.ibsrv/ibases.json (конфиг публикации под базу ворктри)
+
+=== Проверка воркспейса ===
+✓ v8project.local.yaml
+✓ v8project.yaml
+✓ .dsh/1c/contour.json
+✓ .dsh/1c/testpilot/profiles.yaml
+• .agents/skills/ нет и в основном дереве — гейты пака в ворктри недоступны
+• .agents/packs/ нет и в основном дереве — не переносится
+✓ tools/
+✓ build/tools/
+✓ build/.ibsrv/ibases.json
+✓ .dsh/1c/contour = test
+
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-hh44yfj3/tpenv/wt-no-source" }
+Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-hh44yfj3/tpenv/wt-no-source"
+
+  - tpenv: невалидный ключ при живом venv — WARN без подмены: aml: infobases.origin.connection: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → build/ib
+✓ v8project.local.yaml
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → ../../../build/ib
+✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
+✓ .dsh/1c/db-instances.yaml (машино-локальный)
+✓ build/tools/ (дополнено отсутствующее: 1)
+
+• контур: test (локальная файловая база внутри дерева)
+• копирую файловую базу из основного дерева: build/ib (4,0K)…
+✓ база скопирована
+✓ build/.ibsrv/ibases.json (конфиг публикации под базу ворктри)
+
+=== Проверка воркспейса ===
+✓ v8project.local.yaml
+✓ v8project.yaml
+✓ .dsh/1c/contour.json
+✓ .dsh/1c/testpilot/profiles.yaml
+• .agents/skills/ нет и в основном дереве — гейты пака в ворктри недоступны
+• .agents/packs/ нет и в основном дереве — не переносится
+✓ tools/
+✓ build/tools/
+✓ build/.ibsrv/ibases.json
+✓ .dsh/1c/contour = test
+
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-hh44yfj3/tpenv/wt-live-venv" }
+Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-hh44yfj3/tpenv/wt-live-venv"
+
+  - tpenv: при невалидном ключе команда прогона напечатана: aml: infobases.origin.connection: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → build/ib
+✓ v8project.local.yaml
+• profiles.yaml: profiles.main.base: /tmp/init-worktree-hh44yfj3/tpenv/main/build/ib → ../../../build/ib
+✓ .dsh/1c/testpilot/profiles.yaml (машино-локальный)
+✓ .dsh/1c/db-instances.yaml (машино-локальный)
+✓ build/tools/ (дополнено отсутствующее: 1)
+
+• контур: test (локальная файловая база внутри дерева)
+• копирую файловую базу из основного дерева: build/ib (4,0K)…
+✓ база скопирована
+✓ build/.ibsrv/ibases.json (конфиг публикации под базу ворктри)
+
+=== Проверка воркспейса ===
+✓ v8project.local.yaml
+✓ v8project.yaml
+✓ .dsh/1c/contour.json
+✓ .dsh/1c/testpilot/profiles.yaml
+• .agents/skills/ нет и в основном дереве — гейты пака в ворктри недоступны
+• .agents/packs/ нет и в основном дереве — не переносится
+✓ tools/
+✓ build/tools/
+✓ build/.ibsrv/ibases.json
+✓ .dsh/1c/contour = test
+
+Воркспейс готов. Проверь: unica.project.status { "cwd": "/tmp/init-worktree-hh44yfj3/tpenv/wt-live-venv" }
+Контур живёт в пакете DSH на машине; MCP-записи пресет строит из входов
+проекта. Проверь установку: python3 "$DSH_1C_ROOT/scripts/doctor.py" "/tmp/init-worktree-hh44yfj3/tpenv/wt-live-venv"
 
 1 = 1
 
