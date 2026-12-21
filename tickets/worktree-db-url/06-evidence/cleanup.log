@@ -100,3 +100,29 @@ diff до/после: суммы равны, git status равен. Файл 1Cv
   пробы /tmp/live06-dburl-r2 удалён после сборки артефактов.
 
 Итог повтора К6.3: совпало.
+
+================================================================================
+## Повтор К6.2 после доработки по панели (live06-dburl-r3): уборка 18:42
+
+- 18:42:21–18:42:22 bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" "$WT" --stop
+  exit 0:
+    • клиент 1С остановлен
+    • WM остановлен
+    • аренда дисплея снята
+    • прокси остановлен
+  Реестр proxies/6404.json снят; слушателей порта 6404 — 0; local-факт
+  остался (канон --stop). Порт 6003 и erp-mini не тронуты.
+- 18:42:22 git worktree remove --force /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl-r3
+  и git branch -D live06-dburl-r3:
+  ветка live06-dburl-r3 удалена (была 50ceefb); каталог ворктри отсутствует;
+  пустой .agents/worktrees снят; git worktree list — только основное дерево.
+- Сверка до/после (база и корень дилера):
+  до:    sha256 1Cv8.1CD = b29fcd2e49330654c3d1b837d99d90d16a5f55dbefce1e31385bc8c95127c3d2;
+         git status --short: M .gitignore
+  после: sha256 1Cv8.1CD = b29fcd2e49330654c3d1b837d99d90d16a5f55dbefce1e31385bc8c95127c3d2;
+         git status --short: M .gitignore
+  diff до/после: суммы и git status равны.
+- Ссылок live06-* в ~/.dsh не осталось (find = 0). Временный каталог
+  пробы /tmp/live06-dburl-r3 удалён после сборки артефактов.
+
+Итог повтора К6.3: совпало.

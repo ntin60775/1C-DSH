@@ -1,8 +1,8 @@
 diff --git a/skills/1c-project-layout/templates/e2e/test_contour_basics.py b/skills/1c-project-layout/templates/e2e/test_contour_basics.py
-index f294636..18da75d 100644
+index f294636..2bbd498 100644
 --- a/skills/1c-project-layout/templates/e2e/test_contour_basics.py
 +++ b/skills/1c-project-layout/templates/e2e/test_contour_basics.py
-@@ -17,11 +17,12 @@ UUID недоступен языку запросов, добыча его тя
+@@ -17,7 +17,7 @@ UUID недоступен языку запросов, добыча его тя
  API-набор остаётся сессионным. Пример `tests/e2e/test_gui_solo.py`:
  
      def test_gui_opens_list(testpilot, solo_base):
@@ -11,12 +11,7 @@ index f294636..18da75d 100644
          форма = testpilot.find_object(cls="ManagedForm", timeout=30)
          # «открылось» = наблюдаемая реакция, а не код возврата
          assert форма.get_context(result_mode="full"), "форма списка пуста на контекст"
- """
-+import csv
- import importlib.util
- import json
- import os
-@@ -152,6 +153,102 @@ def query(api_url: str, sql: str) -> str:
+@@ -152,6 +152,267 @@ def query(api_url: str, sql: str) -> str:
      return body.get("data") or ""
  
  
@@ -30,96 +25,261 @@ index f294636..18da75d 100644
 +    return body
 +
 +
-+def _toon_tables(text: str) -> dict:
-+    """Табличные секции TOON-ответа прокси: имя секции → строки-словари."""
-+    tables = {}
++_TOON_TABLE_RE = re.compile(
++    r'^(?:"((?:[^"\\]|\\.)*)"|([^"\[]*))\[(\d+)\]\{(.*)\}:\s*$')
++_TOON_ESCAPES = {"n": "\n", "t": "\t", "r": "\r", "\\": "\\", '"': '"'}
++MAX_CATALOGS = 50
++MAX_ATTRIBUTES = 200
++
++
++def _toon_unquote(token: str) -> str:
++    """Поле TOON: снять кавычки и обратные слэши; битое поле — ошибка."""
++    token = token.strip()
++    if not token:
++        return ""
++    if token[0] != '"':
++        if '"' in token:
++            raise ValueError(f"TOON: кавычка в поле без обёртки: {token[:80]}")
++        return token
++    if len(token) < 2 or token[-1] != '"':
++        raise ValueError(f"TOON: незакрытая строка: {token[:80]}")
++    body, out, i = token[1:-1], [], 0
++    while i < len(body):
++        char = body[i]
++        if char == "\\":
++            if i + 1 >= len(body):
++                raise ValueError(f"TOON: слэш в конце строки: {token[:80]}")
++            escape = body[i + 1]
++            if escape not in _TOON_ESCAPES:
++                raise ValueError(
++                    f"TOON: неизвестная экранированная последовательность \\{escape}: "
++                    f"{token[:80]}")
++            out.append(_TOON_ESCAPES[escape])
++            i += 2
++            continue
++        if char == '"':
++            raise ValueError(f"TOON: неэкранированная кавычка: {token[:80]}")
++        out.append(char)
++        i += 1
++    return "".join(out)
++
++
++def _toon_fields(text: str) -> list:
++    """Поля строки TOON через запятую с учётом кавычек и экранирования."""
++    fields, buf, quoted, i = [], [], False, 0
++    while i < len(text):
++        char = text[i]
++        if quoted:
++            buf.append(char)
++            if char == "\\":
++                if i + 1 >= len(text):
++                    raise ValueError(f"TOON: слэш в конце строки: {text[:80]}")
++                buf.append(text[i + 1])
++                i += 2
++                continue
++            if char == '"':
++                quoted = False
++            i += 1
++            continue
++        if char == '"':
++            quoted = True
++            buf.append(char)
++            i += 1
++            continue
++        if char == ",":
++            fields.append(_toon_unquote("".join(buf)))
++            buf = []
++            i += 1
++            continue
++        buf.append(char)
++        i += 1
++    if quoted:
++        raise ValueError(f"TOON: незакрытая кавычка: {text[:80]}")
++    fields.append(_toon_unquote("".join(buf)))
++    return fields
++
++
++def _parse_toon(text: str) -> dict:
++    """Табличные секции TOON: имя → строки-словари; строки не теряются."""
++    tables, counts = {}, {}
 +    header = None
 +    name = None
-+    for line in text.splitlines():
++    for number, raw in enumerate(text.splitlines(), 1):
++        line = raw.rstrip("\r")
 +        if line.startswith("  "):
-+            if header is None or name is None:
-+                continue
-+            row = next(csv.reader([line.strip()]))
-+            if len(row) == len(header):
-+                tables.setdefault(name, []).append(dict(zip(header, row)))
++            if header is None:
++                raise ValueError(
++                    f"TOON: строка {number} вне таблицы: {line.strip()[:80]}")
++            values = _toon_fields(line.strip())
++            if len(values) != len(header):
++                raise ValueError(
++                    f"TOON: строка {number}: полей {len(values)}, "
++                    f"ожидалось {len(header)}: {line.strip()[:80]}")
++            tables.setdefault(name, []).append(dict(zip(header, values)))
 +            continue
-+        match = re.match(r'^(?:"([^"]+)"|([^"\[]*))\[\d+\]\{(.*)\}:\s*$', line)
++        match = _TOON_TABLE_RE.match(line)
 +        if match:
-+            name = match.group(1) or match.group(2) or "list"
-+            header = [field.strip().strip('"')
-+                      for field in next(csv.reader([match.group(3)]))]
-+        else:
-+            header = None
-+            name = None
++            if match.group(1) is not None:
++                name = _toon_unquote(f'"{match.group(1)}"')
++            else:
++                name = match.group(2).strip() or "list"
++            header = _toon_fields(match.group(4))
++            counts[name] = int(match.group(3))
++            tables.setdefault(name, [])
++            continue
++        header = None
++        name = None
++    for section, expected in counts.items():
++        actual = len(tables.get(section, []))
++        if actual != expected:
++            raise ValueError(
++                f"TOON: секция {section}: строк {actual}, в заголовке [{expected}]")
 +    return tables
 +
 +
-+def _metadata_rows(data, section: str | None = None) -> list:
-+    """Строки таблицы метаданных: TOON-текст прокси или JSON-форма."""
-+    if isinstance(data, str):
-+        tables = _toon_tables(data)
-+        if section is not None:
-+            return tables.get(section, [])
-+        return tables.get("list", [])
-+    if isinstance(data, list):
-+        return [row for row in data if isinstance(row, dict)]
-+    if isinstance(data, dict):
-+        if section is not None:
-+            rows = data.get(section)
-+            return [row for row in rows if isinstance(row, dict)] if isinstance(rows, list) else []
-+        return [data]
-+    return []
++def _metadata_payload(data):
++    """Разобрать ответ метаданных: JSON или TOON различаются явно."""
++    if isinstance(data, (dict, list)):
++        return data, "json"
++    if not isinstance(data, str):
++        raise AssertionError(f"ответ метаданных не строка и не объект: {type(data).__name__}")
++    text = data.strip()
++    if not text:
++        raise AssertionError("пустой ответ метаданных")
++    first = text.splitlines()[0].strip()
++    if _TOON_TABLE_RE.match(first) or not text.startswith(("{", "[")):
++        try:
++            return _parse_toon(text), "toon"
++        except ValueError as error:
++            raise AssertionError(f"ответ метаданных не разобран как TOON: {error}") from error
++    try:
++        return json.loads(text), "json"
++    except json.JSONDecodeError as error:
++        raise AssertionError(
++            f"ответ метаданных не разобран как JSON: {error}: {text[:200]}") from error
++
++
++def _list_rows(data) -> list:
++    """Строки списка метаданных (TOON-секция list или JSON-массив)."""
++    parsed, fmt = _metadata_payload(data)
++    if fmt == "toon":
++        rows = parsed.get("list")
++    else:
++        rows = parsed
++    if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
++        raise AssertionError(f"список метаданных не массив объектов: {str(rows)[:200]}")
++    return rows
++
++
++def _section_rows(data, section: str) -> list:
++    """Строки секции объекта (TOON-таблица или JSON-массив в поле объекта)."""
++    parsed, fmt = _metadata_payload(data)
++    if fmt == "toon":
++        if section not in parsed:
++            raise AssertionError(f"в TOON-ответе нет секции {section}")
++        rows = parsed[section]
++    else:
++        if not isinstance(parsed, dict) or section not in parsed:
++            raise AssertionError(f"в JSON-ответе нет секции {section}")
++        rows = parsed[section]
++    if not isinstance(rows, list) or any(not isinstance(row, dict) for row in rows):
++        raise AssertionError(
++            f"секция {section} не массив объектов: {str(rows)[:200]}")
++    return rows
 +
 +
 +def _catalog_names(address: dict) -> list:
 +    """Имена справочников базы по метаданным, с постраничным обходом."""
-+    names = []
-+    offset = 0
++    names, offset, seen = [], 0, set()
 +    while True:
 +        body = _metadata(address, meta_type="Справочник", limit=1000, offset=offset)
-+        names.extend(row["ПолноеИмя"] for row in _metadata_rows(body.get("data"))
-+                     if row.get("ПолноеИмя"))
++        for row in _list_rows(body.get("data")):
++            name = row.get("ПолноеИмя")
++            if not isinstance(name, str) or not name:
++                raise AssertionError(
++                    f"в списке справочников нет ПолноеИмя: {str(row)[:200]}")
++            names.append(name)
 +        if not body.get("has_more"):
 +            break
 +        next_offset = body.get("next_offset")
-+        if not isinstance(next_offset, int) or next_offset <= offset:
-+            break
++        if isinstance(next_offset, bool) or not isinstance(next_offset, int) \
++                or next_offset <= offset:
++            raise AssertionError(
++                "пагинация get_metadata сломана: has_more=true, "
++                f"next_offset={next_offset!r}, offset={offset}")
++        if next_offset in seen:
++            raise AssertionError(
++                f"пагинация get_metadata зациклилась: next_offset={next_offset}")
++        seen.add(next_offset)
 +        offset = next_offset
 +    return names
 +
 +
 +def _string_attributes(data) -> list:
-+    """Строковые реквизиты объекта: стандартные первыми, порядок метаданных сохранён."""
-+    rows = _metadata_rows(data, "Реквизиты")
-+    ordered = sorted(rows, key=lambda row: str(row.get("Стандартный", "")).lower() != "true")
++    """Строковые реквизиты объекта: обычные первыми, порядок метаданных сохранён."""
++    rows = _section_rows(data, "Реквизиты")
++    ordered = sorted(rows, key=lambda row: str(row.get("Стандартный", "")).lower() == "true")
 +    return [row["Имя"] for row in ordered
 +            if row.get("Имя") and str(row.get("Тип", "")).startswith("Строка")]
 +
 +
++def _query_values(data) -> list:
++    """Значения запроса «ВЫБРАТЬ ... КАК Значение»: только непустые строки."""
++    rows = _list_rows(data)
++    values = []
++    for row in rows:
++        if "Значение" not in row:
++            raise AssertionError(f"в ответе запроса нет поля Значение: {str(row)[:200]}")
++        value = row["Значение"]
++        if not isinstance(value, str):
++            raise AssertionError(f"значение строкового реквизита не строка: {value!r}")
++        if value:
++            values.append(value)
++    return values
++
++
 +def _discover_metadata_object(address: dict) -> dict:
-+    """Найти справочник и строковый реквизит с токенизированными данными."""
++    """Найти справочник со строковым реквизитом и непустыми значениями."""
 +    api = _rest(address, "/api/execute_query")
-+    catalogs = _catalog_names(address)
++    try:
++        catalogs = _catalog_names(address)
++    except AssertionError as error:
++        pytest.fail(f"метаданные справочников не разобраны: {error}")
 +    if not catalogs:
 +        pytest.fail("в базе нет справочников — выбрать объект для проб метаданных нельзя")
-+    checked = 0
-+    for full_name in catalogs:
-+        body = _metadata(address, filter=full_name)
-+        for field in _string_attributes(body.get("data")):
-+            checked += 1
-+            data = query(api, f"ВЫБРАТЬ ПЕРВЫЕ 5 {field} КАК Значение ИЗ {full_name}")
-+            if re.search(r"\[[A-Z]+-\d+\]", data):
++    checked_catalogs = checked_fields = 0
++    for full_name in catalogs[:MAX_CATALOGS]:
++        checked_catalogs += 1
++        try:
++            fields = _string_attributes(_metadata(address, filter=full_name).get("data"))
++        except AssertionError as error:
++            pytest.fail(f"метаданные {full_name} не разобраны: {error}")
++        for field in fields:
++            if checked_fields >= MAX_ATTRIBUTES:
++                pytest.fail(
++                    f"перебор реквизитов остановлен после {checked_fields}: "
++                    f"справочников проверено {checked_catalogs} из {len(catalogs)}")
++            checked_fields += 1
++            data = query(
++                api,
++                f'ВЫБРАТЬ ПЕРВЫЕ 5 {field} КАК Значение ИЗ {full_name} '
++                f'ГДЕ {field} <> ""')
++            try:
++                values = _query_values(data)
++            except AssertionError as error:
++                pytest.fail(f"ответ запроса по {full_name}.{field} не разобран: {error}")
++            if values:
 +                return {"object": full_name, "field": field, "data": data}
 +    pytest.fail(
-+        "не найден справочник со строковым реквизитом, данные которого дают "
-+        f"токен анонимизации (справочников {len(catalogs)}, реквизитов проверено "
-+        f"{checked}) — проверь состав базы и профиль анонимизации")
++        "не найден справочник со строковым реквизитом и непустыми значениями "
++        f"(справочников проверено {checked_catalogs} из {len(catalogs)}, "
++        f"строковых реквизитов {checked_fields}, предел {MAX_CATALOGS}/{MAX_ATTRIBUTES})")
 +
 +
  def _alive(address: dict) -> bool:
      try:
          status, _ = http_json(_rest(address, "/health"), timeout=5)
-@@ -210,6 +307,12 @@ def db_api(db_address: dict) -> str:
+@@ -210,6 +471,12 @@ def db_api(db_address: dict) -> str:
      return _rest(db_address, "/api/execute_query")
  
  
@@ -132,7 +292,7 @@ index f294636..18da75d 100644
  def test_health(db_address: dict):
      status, body = http_json(_rest(db_address, "/health"), timeout=10)
      assert status == 200, f"HTTP {status}: {body}"
-@@ -223,13 +326,15 @@ def test_status_endpoint(db_address: dict):
+@@ -223,13 +490,17 @@ def test_status_endpoint(db_address: dict):
      assert "channel" in body, body
  
  
@@ -140,20 +300,23 @@ index f294636..18da75d 100644
 -    data = query(db_api, "ВЫБРАТЬ ПЕРВЫЕ 5 Наименование ИЗ Справочник.Контрагенты")
 -    assert data.strip(), "база без Контрагентов — прогрев словаря не проверить"
 +def test_warmup_tokens(metadata_object: dict):
-+    data = metadata_object["data"]
-+    assert data.strip(), "строка объекта пуста — прогрев словаря не проверить"
++    values = _query_values(metadata_object["data"])
++    assert values, "непустых значений нет — прогрев словаря не проверить"
      # Категория токена зависит от профиля базы (ORG/INN/STR/…); инвариант —
 -    # «токен, не сырое»: сырое наименование значит, что словарь не готов.
-+    # «токен, не сырое»: сырое значение значит, что словарь не готов.
-     assert re.search(r"\[[A-Z]+-\d+\]", data), \
+-    assert re.search(r"\[[A-Z]+-\d+\]", data), \
 -        f"представления Контрагентов пришли сырыми (анонимизация выключена?): {data[:200]}"
++    # «токен, не сырое»: сырое значение значит, что словарь не готов.
++    raw = [value for value in values
++           if not re.search(r"\[[A-Z]+-\d+\]", value)]
++    assert not raw, \
 +        (f"значения {metadata_object['field']} справочника "
 +         f"{metadata_object['object']} пришли сырыми (анонимизация выключена?): "
-+         f"{data[:200]}")
++         f"{raw[:3]}")
  
  
  def test_person_literal_tokenized(db_api: str):
-@@ -243,13 +348,12 @@ def test_number_not_tokenized(db_api: str):
+@@ -243,13 +514,12 @@ def test_number_not_tokenized(db_api: str):
      assert last == "42", f"число исказилось или токенизировалось: {data[:200]}"
  
  
@@ -174,13 +337,74 @@ index f294636..18da75d 100644
  
  def test_link_validator_rejects_garbage(db_address: dict):
 diff --git a/tests/test_e2e_baseline.py b/tests/test_e2e_baseline.py
-index c9d73ca..c6884e9 100644
+index c9d73ca..25b7739 100644
 --- a/tests/test_e2e_baseline.py
 +++ b/tests/test_e2e_baseline.py
-@@ -167,6 +167,22 @@ class RecordingProxy(ThreadingHTTPServer):
+@@ -59,6 +59,28 @@ except BaseException as error:
+ print(json.dumps(result, ensure_ascii=False))
+ """
+ 
++PARSER_DRIVER = r"""
++import importlib.util, json, sys
++spec = importlib.util.spec_from_file_location("e2e_template_parser", sys.argv[1])
++module = importlib.util.module_from_spec(spec)
++spec.loader.exec_module(module)
++out = {}
++toon = '[2]{"ПолноеИмя","Синоним"}:\n  Справочник.Тест,"с \\"кавычкой\\" и, запятой"\n  Справочник.А,"с \\\\слэшем"'
++out["rows"] = [row["Синоним"] for row in module._parse_toon(toon)["list"]]
++try:
++    module._parse_toon('[1]{"А","Б"}:\n  одно')
++    out["bad_row"] = "no-error"
++except Exception as error:
++    out["bad_row"] = str(error)
++try:
++    module._parse_toon('[2]{"А"}:\n  x')
++    out["bad_count"] = "no-error"
++except Exception as error:
++    out["bad_count"] = str(error)
++out["json_rows"] = module._list_rows(json.dumps([{"ПолноеИмя": "Справочник.X"}]))
++print(json.dumps(out, ensure_ascii=False))
++"""
++
+ 
+ def clean_env(**extra):
+     env = {key: value for key, value in os.environ.items()
+@@ -161,10 +183,77 @@ def clear_log(path: Path) -> None:
+         path.unlink()
+ 
+ 
++def run_with_proxy(tmp: Path, pkg: Path, starter_log: Path, state: Path,
++                   mode: str, name: str, *, all_tests: bool = True):
++    proxy = RecordingProxy(mode)
++    server_thread = threading.Thread(target=proxy.serve_forever, daemon=True)
++    server_thread.start()
++    try:
++        port = proxy.server_address[1]
++        url = f"http://127.0.0.1:{port}/mcp"
++        tree = make_tree(tmp, name, worktree=True, desired=url, fact=url)
++        r = run_pytest(tree, pkg, starter_log, state, all_tests=all_tests)
++        return r, list(proxy.requests)
++    finally:
++        proxy.shutdown()
++        proxy.server_close()
++        server_thread.join(timeout=5)
++
++
+ class RecordingProxy(ThreadingHTTPServer):
+-    def __init__(self):
++    def __init__(self, mode: str = "toon"):
+         super().__init__(("127.0.0.1", 0), RecordingHandler)
          self.requests = []
- 
- 
++        self.mode = mode
++
++
++# spec: docs/plans/worktree-db-url.md, Г6 — шаблон разрешает адрес правилом
++# дерева; решение оператора 21.12 — шаблон не хардкодит объект метаданных.
++# target: базовый шаблон 94da95e падает без Справочник.Контрагенты
++# (04-evidence/catalog-discovery-red-on-base.log); этот прокси такого
++# объекта не отдаёт — зелёный прогон доказывает исправление.
++# invariant: объект и строковый реквизит выбираются по метаданным; ответ
++# API принимает TOON и JSON; битые данные и пагинация — явная ошибка.
 +METADATA_OBJECT = "Справочник.ТестовыйОбъект"
 +METADATA_LIST = (
 +    '[1]{"ПолноеИмя","Синоним"}:\n'
@@ -190,27 +414,62 @@ index c9d73ca..c6884e9 100644
 +    '"ТипОбъектаМетаданных": Справочник\n'
 +    '"Имя": ТестовыйОбъект\n'
 +    '"ПолноеИмя": Справочник.ТестовыйОбъект\n'
-+    '"Реквизиты"[2]{"Имя","Синоним","Тип","Стандартный"}:\n'
++    '"Реквизиты"[3]{"Имя","Синоним","Тип","Стандартный"}:\n'
 +    '  ИмяПредопределенныхДанных,"","Строка(256, Переменная)",true\n'
 +    '  Наименование,"","Строка(25, Переменная)",true\n'
++    '  НаименованиеПоля,"","Строка(100, Переменная)",false\n'
 +    '"ТабличныеЧасти"[0]:'
 +)
-+
-+
- class RecordingHandler(BaseHTTPRequestHandler):
-     server: RecordingProxy
++METADATA_DETAIL_JSON = json.dumps({
++    "ТипОбъектаМетаданных": "Справочник",
++    "Имя": "ТестовыйОбъект",
++    "ПолноеИмя": METADATA_OBJECT,
++    "Реквизиты": [
++        {"Имя": "ИмяПредопределенныхДанных", "Синоним": "",
++         "Тип": "Строка(256, Переменная)", "Стандартный": True},
++        {"Имя": "Наименование", "Синоним": "",
++         "Тип": "Строка(25, Переменная)", "Стандартный": True},
++        {"Имя": "НаименованиеПоля", "Синоним": "",
++         "Тип": "Строка(100, Переменная)", "Стандартный": False},
++    ],
++    "ТабличныеЧасти": [],
++}, ensure_ascii=False)
++METADATA_LIST_JSON = json.dumps(
++    [{"ПолноеИмя": METADATA_OBJECT, "Синоним": "Тестовый объект"}],
++    ensure_ascii=False)
++METADATA_DETAIL_NO_STRING = (
++    '"ТипОбъектаМетаданных": Справочник\n'
++    '"Имя": ТестовыйОбъект\n'
++    '"ПолноеИмя": Справочник.ТестовыйОбъект\n'
++    '"Реквизиты"[1]{"Имя","Синоним","Тип","Стандартный"}:\n'
++    '  Количество,"","Число(10, 0)",false\n'
++    '"ТабличныеЧасти"[0]:'
++)
  
-@@ -181,15 +197,30 @@ class RecordingHandler(BaseHTTPRequestHandler):
+ 
+ class RecordingHandler(BaseHTTPRequestHandler):
+@@ -181,15 +270,41 @@ class RecordingHandler(BaseHTTPRequestHandler):
          self.end_headers()
          self.wfile.write(body)
  
 +    def _metadata(self, params: dict) -> dict:
++        mode = self.server.mode
 +        filter_name = params.get("filter")
++        if mode == "bad-pagination" and params.get("meta_type"):
++            return {"success": True, "has_more": True, "next_offset": 0,
++                    "data": METADATA_LIST}
 +        if filter_name is not None:
 +            if filter_name == METADATA_OBJECT:
++                if mode == "json":
++                    return {"success": True, "data": METADATA_DETAIL_JSON}
++                if mode == "no-string":
++                    return {"success": True, "data": METADATA_DETAIL_NO_STRING}
 +                return {"success": True, "data": METADATA_DETAIL}
 +            return {"success": False, "error": f"Объект не найден: {filter_name}"}
 +        if params.get("meta_type"):
++            if mode == "json":
++                return {"success": True, "has_more": False, "next_offset": 1,
++                        "data": METADATA_LIST_JSON}
 +            return {"success": True, "has_more": False, "next_offset": 1,
 +                    "data": METADATA_LIST}
 +        return {"success": True,
@@ -233,7 +492,7 @@ index c9d73ca..c6884e9 100644
          return self._respond({"error": "unknown"}, status=404)
  
      def do_POST(self):
-@@ -197,22 +228,31 @@ class RecordingHandler(BaseHTTPRequestHandler):
+@@ -197,22 +312,35 @@ class RecordingHandler(BaseHTTPRequestHandler):
          length = int(self.headers.get("Content-Length", "0"))
          raw = self.rfile.read(length) if length else b""
          path = urllib.parse.urlsplit(self.path).path
@@ -257,14 +516,18 @@ index c9d73ca..c6884e9 100644
 -                data = "[ORG-1]"
              elif "6*7" in query:
                  data = "42"
++            elif "НаименованиеПоля" in query:
++                data = '[1]{"Значение"}:\n  "[STR-1]"'
 +            elif "ИмяПредопределенныхДанных" in query:
 +                data = "Прод"
-+            elif "ТестовыйОбъект" in query:
-+                data = "[STR-1]"
 +            elif "Контрагенты" in query:
 +                return self._respond({"success": False,
 +                                      "error": "Таблица не найдена: "
 +                                               "Справочник.Контрагенты"})
++            elif "Наименование" in query:
++                data = '[1]{"Значение"}:\n  "[STR-2]"'
++            elif "ТестовыйОбъект" in query:
++                data = "[STR-1]"
              else:
 -                data = "[ORG-1]"
 +                return self._respond({"success": False,
@@ -272,10 +535,13 @@ index c9d73ca..c6884e9 100644
              return self._respond({"success": True, "data": data})
          return self._respond({"error": "unknown"}, status=404)
  
-@@ -240,6 +280,11 @@ def main() -> int:
+@@ -240,6 +368,14 @@ def main() -> int:
                 'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh"' in text)
      _lib.check("шаблон: без DSH_1C_ROOT — явная ошибка",
                 "DSH_1C_ROOT не задан" in text, text[:300])
++    # spec: docs/plans/worktree-db-url.md, Г6; решение оператора 21.12 —
++    # шаблон не хардкодит объект метаданных, а выбирает существующий.
++    # invariant: в шаблоне нет литерала объекта/каталога проекта.
 +    hardcoded = re.findall(
 +        r"(?:Справочник|Документ|Регистр\w*)\.[A-Za-zА-Яа-яЁё_]", text)
 +    _lib.check("шаблон: нет захардкоженного объекта метаданных",
@@ -284,17 +550,102 @@ index c9d73ca..c6884e9 100644
      port_literal = re.search(
          r"(?:localhost|(?:\d{1,3}\.){3}\d{1,3}):\d+", text)
      _lib.check("шаблон: хардкода порта нет",
+@@ -253,6 +389,35 @@ def main() -> int:
+         state.mkdir()
+         driver = tmp / "driver.py"
+         driver.write_text(DRIVER, encoding="utf-8")
++        parser_driver = tmp / "parser_driver.py"
++        parser_driver.write_text(PARSER_DRIVER, encoding="utf-8")
++
++        # ── разбор TOON: экранирование, битые строки, JSON-ответ ──
++        parser_tree = make_tree(tmp, "parser-tree")
++        template_copy = parser_tree / "tests" / "e2e" / "test_contour_basics.py"
++        template_copy.parent.mkdir(parents=True, exist_ok=True)
++        shutil.copy(TEMPLATE, template_copy)
++        r = subprocess.run(
++            [sys.executable, str(parser_driver), str(template_copy)],
++            capture_output=True, text=True, timeout=30)
++        try:
++            parsed = json.loads(r.stdout)
++        except json.JSONDecodeError:
++            parsed = {"error": r.stderr[-300:]}
++        _lib.check(
++            "шаблон: TOON читает кавычки/запятые/слэши без потери строк",
++            parsed.get("rows") == ['с "кавычкой" и, запятой', "с \\слэшем"],
++            str(parsed))
++        _lib.check(
++            "шаблон: битая строка TOON — явная ошибка, не молчаливый пропуск",
++            "полей" in parsed.get("bad_row", ""), str(parsed.get("bad_row")))
++        _lib.check(
++            "шаблон: счётчик TOON не совпал — явная ошибка",
++            "строк" in parsed.get("bad_count", ""), str(parsed.get("bad_count")))
++        _lib.check(
++            "шаблон: JSON-ответ метаданных разобран отдельно от TOON",
++            parsed.get("json_rows") == [{"ПолноеИмя": "Справочник.X"}],
++            str(parsed.get("json_rows")))
+ 
+         # ── матрица разрешения: ворктри без факта и без db-share — отказ ──
+         bare = make_tree(tmp, "wt-bare", worktree=True)
+@@ -372,11 +537,45 @@ def main() -> int:
+                        and expected_paths <= paths,
+                        f"rc={r.returncode} channels={channels} "
+                        f"paths={sorted(paths)} out={(r.stdout + r.stderr)[-300:]}")
++            # target: базовый шаблон 94da95e падает на отсутствии
++            # Справочник.Контрагенты (red-on-base лог в 04-evidence);
++            # новый шаблон на этом прокси проходит все пробы.
++            _lib.check(
++                "target: шаблон проходит на базе без Справочник.Контрагенты",
++                r.returncode == 0 and "7 passed" in (r.stdout + r.stderr),
++                (r.stdout + r.stderr)[-500:])
+         finally:
+             proxy.shutdown()
+             proxy.server_close()
+             server_thread.join(timeout=5)
+ 
++        # ── JSON-ответ метаданных: отчёт форматов явный, без TOON-парсера ──
++        r, _ = run_with_proxy(tmp, pkg, starter_log, state, "json",
++                              "json-metadata")
++        _lib.check(
++            "target: JSON-ответ метаданных проходит пробы шаблона",
++            r.returncode == 0 and "7 passed" in (r.stdout + r.stderr),
++            (r.stdout + r.stderr)[-500:])
++
++        # ── нет подходящего объекта: discovery отказывает с причиной ──
++        r, _ = run_with_proxy(tmp, pkg, starter_log, state, "no-string",
++                              "no-string")
++        _lib.check(
++            "target: discovery отказывает, когда нет подходящего объекта",
++            r.returncode != 0
++            and "не найден справочник со строковым реквизитом" in (r.stdout + r.stderr),
++            (r.stdout + r.stderr)[-500:])
++
++        # ── плохая пагинация: явная ошибка, список не обрывается молча ──
++        r, _ = run_with_proxy(tmp, pkg, starter_log, state, "bad-pagination",
++                              "bad-pagination")
++        output = r.stdout + r.stderr
++        _lib.check(
++            "target: плохой next_offset — явная ошибка разбора метаданных",
++            r.returncode != 0 and "пагинация get_metadata сломана" in output
++            and "не разобраны" in output,
++            output[-500:])
++
+         # ── автоподъём при спящем прокси для разрешённого адреса ──
+         sleeping_port = free_port()
+         sleeping = make_tree(
 diff --git a/tests/test_project_layout.py b/tests/test_project_layout.py
-index 7d10048..ad36ec7 100644
+index 7d10048..a9c53f9 100644
 --- a/tests/test_project_layout.py
 +++ b/tests/test_project_layout.py
-@@ -297,8 +297,13 @@ def main() -> None:
+@@ -297,8 +297,16 @@ def main() -> None:
  		body = (Path(p11) / "tests/e2e/test_contour_basics.py") \
  			.read_text(encoding="utf-8")
  		_lib.check("набор: пробы канона на месте",
 -		           "ПроверкаAnon" in body and "Справочник.Контрагенты" in body,
 +		           "ПроверкаAnon" in body and "get_metadata" in body,
  		           body[:120])
++		# spec: docs/plans/worktree-db-url.md, Г6; решение оператора 21.12 —
++		# шаблон не хардкодит объект метаданных, а выбирает существующий.
++		# invariant: в шаблоне набора нет литерала каталога проекта.
 +		hardcoded = re.findall(
 +			r"(?:Справочник|Документ|Регистр\w*)\.[A-Za-zА-Яа-яЁё_]", body)
 +		_lib.check("набор: нет захардкоженного каталога проекта",

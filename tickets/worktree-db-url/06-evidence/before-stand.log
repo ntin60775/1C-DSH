@@ -133,3 +133,71 @@ e2e_sweep.py exit 4; db_status.py exit 2; счётчик запросов фей
 явный адрес основного прокси и адрес с чужим каналом отвергнуты; новая
 сессия ворктри видит среди mcp__1c* только mcp__1c-kd__* и заметку.
 Основной прокси erp-mini на 6003 не адресат проб; изменений в erp-mini нет.
+
+## Краснота К6.1 на базовом коммите (до тикетов 02–03)
+
+Дата: 2026-12-21, 18:38–18:39, Europe/Kaliningrad.
+Скрипты базового коммита: `git archive 9779ca3 | tar -x` (коммит до
+тикета 02 `0a053f0` и тикета 03 `1a4ac8a`; run_e2e.sh, e2e_sweep.py,
+doctor.py из `9779ca3/scripts`). Временное дерево — настоящий git-ворктри
+`/tmp/live06-red-base/tree` (ветка `probe-wt`), маркер `test`, желаемый
+`1c_db.url = http://127.0.0.1:40011/mcp` (свободный порт выбран сокетом на
+127.0.0.1:0), `contour.local.json` нет, живого прокси на 40011 нет.
+Порт 6003 и `erp-mini` не адресат и не упомянуты в выводе: пробы шли в
+своё временное дерево, состояние изолировано
+`DSH_1C_STATE_DIR=/tmp/live06-red-base/state`.
+
+### 1. e2e_sweep.py базового коммита — 18:38:43, exit 2
+
+Команда: `python3 /tmp/live06-red-base/oldroot/scripts/e2e_sweep.py /tmp/live06-red-base/tree --json --timeout 5`
+Вывод:
+✗ прокси 1c-db недоступен (http://127.0.0.1:40011/mcp): <urlopen error [Errno 111] Connection refused>
+{"error": "proxy", "detail": "<urlopen error [Errno 111] Connection refused>", "url": "http://127.0.0.1:40011/mcp"}
+
+Старое поведение: свип взял желаемый адрес из `contour.json` и пошёл в
+него; exit 2 — «прокси недоступен», отказ адреса (exit 4) не выдавался.
+
+### 2. run_e2e.sh базового коммита — 18:38:44, exit 0
+
+Команда: `bash /tmp/live06-red-base/oldroot/scripts/run_e2e.sh main tests/e2e/test_probe.py`
+(в дереве минимальный `conftest.py` с опциями `--tc-profile/--tc-artifacts`
+и тест без 1С; `TESTPILOT_PYTHON=/usr/bin/python3`,
+`PYTEST_DISABLE_PLUGIN_AUTOLOAD=1`.)
+Вывод:
+E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:40011/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:40011/mcp?channel=default"}]
+→ сеанс общий: tests/e2e/test_probe.py
+============================= test session starts ==============================
+platform linux -- Python 3.13.5, pytest-9.1.1, pluggy-1.6.0 -- /usr/bin/python3
+cachedir: .pytest_cache
+rootdir: /tmp/live06-red-base/tree
+collecting ... collected 1 item
+
+tests/e2e/test_probe.py::test_probe PASSED                               [100%]
+
+--- generated xml file: /tmp/live06-red-base/tree/test-results/e2e-junit.xml ---
+============================== 1 passed in 0.01s ===============================
+E2E_SUMMARY_JSON {"collected": 1, "passed": 1, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": true, "sessions": 1}
+WARN: постпроверка остатков Е2Е-данных недоступна — прокси 1c-db не отвечает
+
+Старое поведение: run_e2e не отказал по адресу (нет exit 2 и текста
+«адрес 1c-db не разрешён»), дошёл до pytest и свипа в желаемый адрес;
+свип недоступного прокси дал WARN.
+
+### 3. doctor.py базового коммита — 18:38:44, exit 0
+
+Команда: `python3 /tmp/live06-red-base/oldroot/scripts/doctor.py /tmp/live06-red-base/tree --json --no-ping`
+Ключевые поля вывода (`jq -c '{exit,status,mcpStatus:.mcp.status,mcpCode:.mcp.code,mcpMessage:.mcp.message}'`):
+{"exit":0,"status":"warn","mcpStatus":"warn","mcpCode":"mcp.db-down","mcpMessage":"1c-db не отвечает (http://127.0.0.1:40011/mcp, URLError) — тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки доставки несут политику реконнекта ≈57 мин (120 попыток, потолок 30 с), после бюджета — рестарт хоста"}
+
+Старое поведение: doctor не FAIL по адресу (exit 0); он взял желаемый
+адрес 40011 и выдал WARN `mcp.db-down`, как для обычного недоступного
+прокси. Других FAIL в выводе нет (есть WARN про схему v8project.yaml).
+
+### Сопоставление с К6.1 текущей ветки
+
+Тот же сценарий «ворктри без своего стенда и без db-share, желаемый адрес
+свой, прокси нет» на текущей ветке (раздел выше): run_e2e.sh — exit 2,
+e2e_sweep.py — exit 4, doctor.py — FAIL с realpath корня и командой
+подъёма. На базовом коммите 9779ca3 этих отказов нет: run_e2e идёт в
+желаемый адрес, свип выдаёт exit 2 недоступности прокси, doctor — WARN.
+Краснота К6.1 показана без обращения к 6003 и erp-mini.

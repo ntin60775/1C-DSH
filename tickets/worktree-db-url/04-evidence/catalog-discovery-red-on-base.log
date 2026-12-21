@@ -1,0 +1,99 @@
+# Тикет 04 — краснота target-тестов на базовом шаблоне 94da95e
+
+Дата: 2026-12-21, Europe/Kaliningrad.
+Шаблон базового коммита: `git show 94da95e:skills/1c-project-layout/templates/e2e/test_contour_basics.py`
+(временный файл /tmp/live06-red-base/base-template-94da95e.py).
+Новые target-тесты: tests/test_e2e_baseline.py текущей ветки (через подмену
+TEMPLATE на базовый шаблон; фейковый прокси отдаёт метаданные объекта
+Справочник.ТестовыйОбъект и отклоняет Справочник.Контрагенты).
+Команда:
+  python3 - <<'PY'  # запуск test_e2e_baseline.main с module.TEMPLATE = базовый шаблон
+...
+PY
+Результат: exit 1, провалено 10 проверок. Ключевые провалы:
+- «шаблон: нет захардкоженного объекта метаданных» — найдены Справочник.К…;
+- «target: шаблон проходит на базе без Справочник.Контрагенты» — базовый
+  шаблон падает на test_warmup_tokens и test_metadata_structure
+  («Таблица не найдена: Справочник.Контрагенты», «Объект не найден:
+  Справочник.Контрагенты»);
+- TOON/JSON-проверки новых помощников на базовом шаблоне падают:
+  помощников разбора там нет.
+Текущий шаблон на тех же данных проходит (см. 06-evidence/panel-checks.log).
+
+Полный вывод:
+  OK  шаблон: адрес разрешает contour_paths.resolve_db
+  OK  шаблон: вход контура напрямую не читается
+  OK  шаблон: правило подъёма — $DSH_1C_ROOT/scripts/start_1c_db.sh
+  OK  шаблон: без DSH_1C_ROOT — явная ошибка
+ FAIL шаблон: нет захардкоженного объекта метаданных
+  OK  шаблон: хардкода порта нет
+ FAIL шаблон: TOON читает кавычки/запятые/слэши без потери строк
+ FAIL шаблон: битая строка TOON — явная ошибка, не молчаливый пропуск
+ FAIL шаблон: счётчик TOON не совпал — явная ошибка
+ FAIL шаблон: JSON-ответ метаданных разобран отдельно от TOON
+  OK  ворктри без факта и db-share: ошибка pytest с корнем и командой подъёма
+  OK  ворктри без факта и db-share: стенд не поднимается
+  OK  ворктри с действительным фактом — свой адрес
+  OK  ворктри: свой факт сильнее db-share
+  OK  ворктри с годным db-share — адрес владельца
+  OK  ворктри с db-share на владельца с фактом — его факт
+  OK  основное дерево — желаемый адрес
+  OK  без DSH_1C_ROOT — явная ошибка без сырого contour.json
+  OK  без DSH_1C_ROOT — стенд не поднимается
+ FAIL шаблон: канал дерева во всех REST-запросах
+ FAIL target: шаблон проходит на базе без Справочник.Контрагенты
+ FAIL target: JSON-ответ метаданных проходит пробы шаблона
+ FAIL target: discovery отказывает, когда нет подходящего объекта
+ FAIL target: плохой next_offset — явная ошибка разбора метаданных
+  OK  спящий прокси разрешённого адреса — автоподъём по своему корню
+  OK  db-share: автоподъём называет корень владельца, а не ворктри
+
+провалено проверок: 10
+  - шаблон: нет захардкоженного объекта метаданных: Справочник.К, Справочник.К, Справочник.К
+  - шаблон: TOON читает кавычки/запятые/слэши без потери строк: {'error': 'last):\n  File "/tmp/e2e-baseline-xh_s79tz/parser_driver.py", line 8, in <module>\n    out["rows"] = [row["Синоним"] for row in module._parse_toon(toon)["list"]]\n                                             ^^^^^^^^^^^^^^^^^^\nAttributeError: module \'e2e_template_parser\' has no attribute \'_parse_toon\'\n'}
+  - шаблон: битая строка TOON — явная ошибка, не молчаливый пропуск: None
+  - шаблон: счётчик TOON не совпал — явная ошибка: None
+  - шаблон: JSON-ответ метаданных разобран отдельно от TOON: None
+  - шаблон: канал дерева во всех REST-запросах: rc=1 channels=['treechan', 'treechan', 'treechan', 'treechan', 'treechan', 'treechan', 'treechan', 'treechan', 'treechan', 'treechan', 'treechan'] paths=['/1c/status', '/api/execute_query', '/api/get_link_of_object', '/api/get_metadata', '/api/get_object_by_link', '/health'] out=asics.py:252: AssertionError
+=========================== short test summary info ============================
+FAILED tests/e2e/test_contour_basics.py::test_warmup_tokens - AssertionError:...
+FAILED tests/e2e/test_contour_basics.py::test_metadata_structure - AssertionE...
+2 failed, 5 passed in 0.06s
+
+  - target: шаблон проходит на базе без Справочник.Контрагенты: b5c308180>('success')
+E        +    where <built-in method get of dict object at 0x7feb5c308180> = {'success': False, 'error': 'Объект не найден: Справочник.Контрагенты'}.get
+
+tests/e2e/test_contour_basics.py:252: AssertionError
+=========================== short test summary info ============================
+FAILED tests/e2e/test_contour_basics.py::test_warmup_tokens - AssertionError:...
+FAILED tests/e2e/test_contour_basics.py::test_metadata_structure - AssertionE...
+2 failed, 5 passed in 0.06s
+
+  - target: JSON-ответ метаданных проходит пробы шаблона: 193bb1540>('success')
+E        +    where <built-in method get of dict object at 0x7f7193bb1540> = {'success': False, 'error': 'Объект не найден: Справочник.Контрагенты'}.get
+
+tests/e2e/test_contour_basics.py:252: AssertionError
+=========================== short test summary info ============================
+FAILED tests/e2e/test_contour_basics.py::test_warmup_tokens - AssertionError:...
+FAILED tests/e2e/test_contour_basics.py::test_metadata_structure - AssertionE...
+2 failed, 5 passed in 0.05s
+
+  - target: discovery отказывает, когда нет подходящего объекта: 193708cc0>('success')
+E        +    where <built-in method get of dict object at 0x7f7193708cc0> = {'success': False, 'error': 'Объект не найден: Справочник.Контрагенты'}.get
+
+tests/e2e/test_contour_basics.py:252: AssertionError
+=========================== short test summary info ============================
+FAILED tests/e2e/test_contour_basics.py::test_warmup_tokens - AssertionError:...
+FAILED tests/e2e/test_contour_basics.py::test_metadata_structure - AssertionE...
+2 failed, 5 passed in 0.05s
+
+  - target: плохой next_offset — явная ошибка разбора метаданных: 24dbb5ac0>('success')
+E        +    where <built-in method get of dict object at 0x7f424dbb5ac0> = {'success': False, 'error': 'Объект не найден: Справочник.Контрагенты'}.get
+
+tests/e2e/test_contour_basics.py:252: AssertionError
+=========================== short test summary info ============================
+FAILED tests/e2e/test_contour_basics.py::test_warmup_tokens - AssertionError:...
+FAILED tests/e2e/test_contour_basics.py::test_metadata_structure - AssertionE...
+2 failed, 5 passed in 0.05s
+
+RED_RUN_EXIT 1

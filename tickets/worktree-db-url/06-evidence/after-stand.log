@@ -231,3 +231,62 @@ live06-after-r2-6404; tools mcp__1c-db=13, mcp__1c-testpilot=11, mcp__1c-kd=74;
 выполнен и чист (0 остатков), строки соединения и данные — в копии ворктри;
 новая сессия видит mcp__1c-db на своём адресе, строка соединения — копия
 ворктри. Проектные тесты дилера в выборку не входили.
+
+================================================================================
+## Повтор К6.2 после доработки шаблона по панели (live06-dburl-r3, 18:40–18:42)
+
+Причина повтора: шаблон Г6 доработан по панели тикета 06 — TOON-разбор
+без потери строк, явное различение JSON/TOON, ошибки пагинации и разбора
+не маскируются, discovery выбирает справочник со строковым реквизитом и
+непустыми значениями (проверка токена — отдельный тест), перебор ограничен.
+Шаблон поставлен из ветки 18:41:27:
+  python3 "$DSH_1C_ROOT/skills/1c-project-layout/scripts/scaffold.py" e2e-baseline --dir "$WT"
+sha256 tests/e2e/test_contour_basics.py =
+7af541ab844a0ed288a74613d9e4a17a5d3108f7d9d024ac58bcdb2126dd70d6 (совпал с шаблоном ветки).
+
+Ворктри: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl-r3
+(realpath совпадает), ветка live06-dburl-r3, копия базы build/ib, маркер test,
+желаемый и фактический порт 6404 (свободен; основной 6003 не занимался).
+Стенд 18:40:19–18:41:27, exit 0; прокси pid 1734553 на 6404, клиент pid 1739061,
+дисплей :91; contour.local.json.root = realpath ворктри.
+
+Прогон шаблона 18:41:33–18:42:12, exit 0:
+  bash "$DSH_1C_ROOT/scripts/run_e2e.sh" main tests/e2e/test_contour_basics.py
+Вывод:
+WARN: пароль для профиля main не найден (password в профиле нет, env TC1C_MAIN_PASSWORD пуста, v8project.local.yaml без password)
+E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6404/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6404/mcp?channel=default"}]
+→ сеанс общий: tests/e2e/test_contour_basics.py
+============================= test session starts ==============================
+platform linux -- Python 3.13.5, pytest-9.1.1, pluggy-1.6.0 -- /home/prog7/.local/venvs/1c-testpilot/bin/python
+cachedir: .pytest_cache
+rootdir: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl-r3
+plugins: 1c-testpilot-1.10.0, allure-pytest-2.16.2, anyio-4.15.1, 1c-onec-db-0.1.7
+collecting ... collected 7 items
+
+tests/e2e/test_contour_basics.py::test_health PASSED                     [ 14%]
+tests/e2e/test_contour_basics.py::test_status_endpoint PASSED            [ 28%]
+tests/e2e/test_contour_basics.py::test_warmup_tokens PASSED              [ 42%]
+tests/e2e/test_contour_basics.py::test_person_literal_tokenized PASSED   [ 57%]
+tests/e2e/test_contour_basics.py::test_number_not_tokenized PASSED       [ 71%]
+tests/e2e/test_contour_basics.py::test_metadata_structure PASSED         [ 85%]
+tests/e2e/test_contour_basics.py::test_link_validator_rejects_garbage PASSED [100%]
+
+- generated xml file: /home/prog7/home/dev/work/dealer-network-orders/.agents/worktrees/live06-dburl-r3/test-results/e2e-junit.xml -
+============================== 7 passed in 32.46s ==============================
+E2E_SUMMARY_JSON {"collected": 7, "passed": 7, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": true, "sessions": 1}
+Свип из run_e2e (test-results/e2e-sweep.json):
+{"found_before": 0, "deleted": 0, "found_after": 0, "failed": []}
+e2e-sweep.err пуст (0 байт). Адрес прогона — http://127.0.0.1:6404/mcp?channel=default.
+Зачистка шла только в копии ворктри; основная база не менялась.
+Новая сессия профиля web после подъёма проверена в предыдущем повторе
+(live06-after-r2-6404): mcp__1c-db — 13, строка соединения — копия ворктри;
+доставка при этом не менялась.
+
+## Дополнение к вердикту К6.2 по панели
+Шаблон Г6 доработан по замечаниям панели: обнаружение объекта выбирает
+первый непустой строковый реквизит (обычные раньше стандартных), а
+`test_warmup_tokens` проверяет токенизацию отдельно; TOON-экранирование
+разбирается, битые строки/счётчик/пагинация — явные ошибки; JSON-ответ
+метаданных различается явно; discovery отказывает с фактами, когда
+подходящего объекта нет. Живой прогон на дилере после правок — 7 passed,
+свип чист, exit 0. Основная база не адресат.
