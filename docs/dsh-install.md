@@ -3,7 +3,7 @@ node_type: guide
 title: Установка контура 1С на DSH
 service: _platform
 status: active
-updated: 2026-12-18
+updated: 2026-12-21
 links:
   relates_to: [dsh-gates.md, UNICA.md, README.md]
   implemented_by: [../package.json, ../cordis.patch.yml, ../scripts/doctor.py]
@@ -92,6 +92,21 @@ HTTP-строки MCP (`1c-db`, инстансы, `1c-kd`) несут полит
 (стековые и любые будущие) получают доставку тем же хостом: строки
 доставки в их декларациях не нужны.
 
+### Интерпретатор testpilot и прогон pytest
+
+Интерпретатор testpilot выбирается одним правилом для основного дерева и
+ворктри: `1c.testpilot.python` из `.dsh/1c/contour.json` (иначе `.dsh`),
+затем `TESTPILOT_PYTHON`, затем существующие стандартные пути venv и
+pipx; поиска по `PATH` нет. Пустое значение ключа или его отсутствие —
+авто; относительный путь считается от корня дерева, `~`/`~/`
+раскрывается. MCP-запись `1c-testpilot` и pytest (`run_e2e.sh`) используют
+один интерпретатор — выбранный правилом: доставка ставит его в поле
+команды MCP-строки, а скрипт testpilot передаёт аргументом, shebang
+интерпретатор не выбирает. Прямой запуск pytest мимо `run_e2e.sh` не
+поддерживается. Выбранный путь, источник, импорт `pytest`, `onec_db`,
+`testpilot` и готовую команду прогона печатает `doctor`; `init_worktree.sh`
+проверяет целевое дерево и печатает команду с его корнем.
+
 ### Тест-контур и HTML-поля testpilot
 
 `scripts/install_testpilot.sh` ставит `1c-testpilot` и команду
@@ -144,8 +159,8 @@ HTTP-строки MCP (`1c-db`, инстансы, `1c-kd`) несут полит
 переводятся на `.dsh/1c` и `$DSH_1C_ROOT/scripts`, проектный
 `registry.local.json` получает append-запись о переводе. Порядок — навык `1c-project-bootstrap`,
 раздел «Перевод с legacy-каналов»; проверка — doctor, пустой
-`git ls-files .zcode .omp` и collect-only набора. Удаление tracked-файлов
-уходит в коммит проекта, который делает владелец.
+`git ls-files .zcode .omp` и команда прогона из вывода doctor. Удаление
+tracked-файлов уходит в коммит проекта, который делает владелец.
 
 Реестр проектов парка —
 `${DSH_1C_STATE_DIR:-~/.dsh/state/1c}/projects.json` (путь, раскладка,
