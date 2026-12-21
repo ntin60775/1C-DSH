@@ -1,0 +1,15 @@
+$ git rev-parse HEAD
+b09cf09b4f782e800ad6293fbd549120fb6083c9
+
+$ python3 scripts/lint_skill_frontmatter.py
+ок: 19 скилл(ов)/команд без замечаний
+$? = 0
+
+$ python3 scripts/lint_skill_frontmatter.py .agents/skills
+ок: 12 скилл(ов)/команд без замечаний
+$? = 0
+
+$ python3 .agents/skills/kb-search/gitmark.py lint --strict
+
+[32m✓ чисто[0m  (332 файлов · —)
+$? = 0
