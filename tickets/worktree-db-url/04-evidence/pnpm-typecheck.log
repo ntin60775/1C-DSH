@@ -1,0 +1,4 @@
+# Тикет 04 — pnpm typecheck
+# Ветка: worktree-db-url-04, код-коммит: d4bfca5
+$ tsc -p tsconfig.json --noEmit
+[exit code: 0]

@@ -1,0 +1,128 @@
+# Тикет 04, К4.2 — самопроверки скаффолда e2e-baseline
+# Ветка: worktree-db-url-04, код-коммит: d4bfca5
+# Команда: python3 tests/test_project_layout.py
+  OK  structure exit 0
+  OK  каталог src/cf создан
+  OK  каталог src/cfe создан
+  OK  каталог src/epf создан
+  OK  каталог src/erf создан
+  OK  каталог tests/e2e создан
+  OK  каталог tools создан
+  OK  каталог vendor создан
+  OK  без компонента tools/mcp каталога нет
+  OK  без компонента docs каталога нет
+  OK  без компонента kd2-rules каталога нет
+  OK  AGENTS.md в src
+  OK  AGENTS.md в src/cf
+  OK  AGENTS.md в src/cfe
+  OK  AGENTS.md в src/epf
+  OK  AGENTS.md в src/erf
+  OK  AGENTS.md в tests/e2e
+  OK  AGENTS.md в tools
+  OK  AGENTS.md в vendor
+  OK  корневой AGENTS.md с именем проекта
+  OK  таблица: src/cf и build есть
+  OK  таблица: tools/ и vendor/ в обязательной части
+  OK  таблица: tools/mcp и docs отсутствуют
+  OK  packagedef создан в корне
+  OK  packagedef пуст (0 байт)
+  OK  повтор exit 0
+  OK  повтор: файлы не перезаписаны
+  OK  повтор: packagedef не перезаписан
+  OK  повтор: лог содержит skip
+  OK  kinds=cf: src/cf есть
+  OK  kinds=cf: src/cfe нет
+  OK  компоненты все: tools/mcp и docs с AGENTS.md
+  OK  компонент kd2-rules: каталог и AGENTS.md
+  OK  kd2_rules.md упоминает rules_dir и git
+  OK  устаревший компонент tests-e2e — громкий отказ
+  OK  таблица kinds=cf без src/cfe
+  OK  таблица p2: kd2-rules в компонентной части
+  OK  неизвестный kind: exit 2
+  OK  dry-run exit 0
+  OK  dry-run: файлов нет
+  OK  --force восстановил шаблон
+  OK  --force перезаписал packagedef пустым
+  OK  каркас: main + path + EXTENSION-комментарий
+  OK  каркас: инфобазы не в общем файле
+  OK  каркас: дефолт File= — абсолютный путь build/ib (гард onec_db)
+  OK  local-оверлей создан
+  OK  существующий v8project.yaml не перезаписан
+  OK  --ib-connection попадает в local-слой
+  OK  --ib-connection не утекает в общий файл
+  OK  git exit 0
+  OK  git init сработал
+  OK  gitignore: 1С-строки есть
+  OK  gitattributes создан
+  OK  remote origin задан
+  OK  append: своя строка цела
+  OK  append: build/ не задублирован
+  OK  append: недостающие строки добавлены
+  OK  чужой корневой AGENTS.md не перезаписан
+  OK  таблица отдана в stdout
+  OK  all exit 0
+  OK  all: структура + v8project + git вместе
+  OK  all: packagedef в корне
+  OK  registry: контракт schema=contour-consumers/1
+  OK  registry: required схемы покрыты каркасом
+  OK  registry: каркас ссылается на схему
+  OK  registry: gitignore-шаблон держит файл вне git
+  OK  инстансы Т4: gitignore-шаблон держит db-instances.yaml и contour.local.json вне git
+  OK  Т6: gitignore-шаблон держит tmp-файл local-записи вне git
+  OK  spec: docs/plans/tree-base-isolation.md, «Готово» п. 7 — gitignore-шаблон держит db-share вне git
+  OK  check: пустой каталог → exit 1
+  OK  check: miss-строки машиночитаемы
+  OK  check: итог зовёт полный ритуал, не дефолты
+  OK  check: без юнит-наследия подсказки про мигратор нет
+  OK  check: после all → exit 0 (все kinds, tests/e2e, tools, vendor)
+  OK  check: частичный — ругается только на недостающее
+  OK  check: юнит-наследие опознано подсказкой о переносе
+  OK  check: смешанное наследие (куча miss) — path	ritual
+  OK  check: чистое наследие — финал про перенос
+  OK  check: path-маркер переноса для чистого наследия
+  OK  check: наследие + ещё miss — полный ритуал возвращается
+  OK  check: path-маркер ritual в смешанном кейсе
+  OK  e2e-baseline exit 0
+  OK  файл test_contour_basics.py создан
+  OK  conftest.py набором не ставится
+  OK  набор: пробы канона на месте
+  OK  набор: пример соло-фикстуры на месте
+  OK  набор: самодостаточен — импорт conftest отсутствует
+  OK  набор: без имён проектов и хардкода портов
+  OK  набор: адрес разрешает правило контура, а не contour.json
+  OK  набор: отказ называет команду подъёма, без DSH_1C_ROOT — явная ошибка
+  OK  повтор: файл skip
+  OK  чужой conftest проекта не тронут
+  OK  --force перезаписал набор: подъём канала в on
+  OK  dry-run exit 0 и без файлов
+  OK  --remove exit 0
+  OK  --remove: файл набора снят
+  OK  --remove: повтор без файлов — skip, exit 0
+  OK  --remove: правленый файл набора остался
+  OK  --remove: WARN про правленый файл
+  OK  --remove: шаблонный тест снят при первом прогоне
+  OK  --remove: свой тест проекта не тронут
+  OK  --force --remove: правленый файл набора снят
+  OK  --force --remove: свой тест проекта не тронут
+  OK  Т2: скэфолд exit 0
+  OK  Т2: AGENTS каталогов развёрнуты
+  OK  Т2 epf: канон ChildItems с порядком секций
+  OK  Т2 epf: маршрут сборки/разбора через 1c-ibcmd-delivery
+  OK  Т2 epf: ссылка на reference epf-binary
+  OK  Т2 epf: маршрут каркаса и правки узлов
+  OK  Т2 epf: разные UUID и примитивные колонки
+  OK  Т2 epf: класс epf/erf назван
+  OK  Т2 epf: привязка к классу обработок
+  OK  Т2 epf: противоречащая строка про Unica удалена
+  OK  Т2 epf: финальный перевод строки
+  OK  Т2 erf: тот же канон разметки
+  OK  Т2 erf: маршрут сборки/разбора и reference
+  OK  Т2 erf: каркас erf-init и правка unica.apply
+  OK  Т2 erf: разные UUID и примитивные колонки
+  OK  Т2 erf: привязка к классу отчётов
+  OK  Т2 erf: противоречащая строка про Unica удалена
+  OK  Т2 erf: финальный перевод строки
+  OK  Т2: канон в обоих шаблонах совпадает (без рассинхрона)
+
+все проверки прошли
+[exit code: 0]
