@@ -566,11 +566,41 @@ if [[ -n "$SHARE_REAL" ]]; then
 	fi
 fi
 
+DB_REMINDER_KIND="stand"
+DB_REMINDER_VALUE=""
 if [[ -n "$SHARE_REAL" ]]; then
-	echo "Напоминание: адрес 1c-db в ворктри даёт владелец db-share: $SHARE_REAL"
+	DB_REMINDER_KIND="share"
+	DB_REMINDER_VALUE="$SHARE_REAL"
 else
-	echo "Напоминание: без своего стенда и без db-share адрес 1c-db в ворктри появится после подъёма своего стенда: bash \"\$DSH_1C_ROOT/scripts/start_1c_db.sh\" \"$WORKTREE\""
+	DB_REMINDER_RAW="$(python3 - "$SELF_DIR" "$WORKTREE" <<'PY'
+import sys
+sys.path.insert(0, sys.argv[1])
+import contour_paths
+
+decision = contour_paths.resolve_db(sys.argv[2])
+kind = decision.get("kind")
+if kind == "own":
+    print("own\t" + decision.get("url", ""))
+elif kind == "share":
+    print("share\t" + decision.get("owner", ""))
+PY
+)"
+	if [[ -n "$DB_REMINDER_RAW" ]]; then
+		IFS=$'\t' read -r DB_REMINDER_KIND DB_REMINDER_VALUE <<<"$DB_REMINDER_RAW"
+	fi
 fi
+
+case "$DB_REMINDER_KIND" in
+own)
+	echo "Напоминание: адрес 1c-db в ворктри даёт свой действительный факт: $DB_REMINDER_VALUE"
+	;;
+share)
+	echo "Напоминание: адрес 1c-db в ворктри даёт владелец db-share: $DB_REMINDER_VALUE"
+	;;
+*)
+	echo "Напоминание: без своего стенда и без db-share адрес 1c-db в ворктри появится после подъёма своего стенда: bash \"\$DSH_1C_ROOT/scripts/start_1c_db.sh\" \"$WORKTREE\""
+	;;
+esac
 
 echo ""
 echo "Воркспейс готов. Проверь: unica.project.status { \"cwd\": \"$WORKTREE\" }"

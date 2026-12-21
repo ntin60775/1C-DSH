@@ -1,6 +1,8 @@
 #!/usr/bin/env python3
 """Тесты скилла 1c-unica-worktree: поставка и полнота канона.
 
+spec: docs/plans/worktree-db-url.md, Г7 — маркеры правила адреса 1c-db в
+каноне скилла; tickets/worktree-db-url/05-canon-init.md, К5.1.
 Запуск: python3 tests/test_unica_worktree_skill.py
 """
 import subprocess

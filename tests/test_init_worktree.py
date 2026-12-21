@@ -20,6 +20,7 @@ invariant: docs/plans/tree-base-isolation.md, «Модель» — база во
 `git worktree`; ожидаемые пути берутся из раскладки фикстуры, не из кода
 скрипта. Запуск: python3 tests/test_init_worktree.py
 """
+import json
 import os
 import re
 import subprocess
@@ -338,7 +339,9 @@ def case_existing_marker(base: Path) -> None:
 
 
 def case_init_reminder(base: Path) -> None:
-	"""Напоминание init: обычный запуск и --share-base."""
+	"""Напоминание init: обычный запуск, --share-base, свой факт, db-share."""
+	# spec: docs/plans/worktree-db-url.md, Г8 — напоминание init по
+	# состоянию дерева; tickets/worktree-db-url/05-canon-init.md, К5.3.
 	main = make_main(base / "reminder")
 	seed_main(main, f"File={main}/build/ib")
 	worktree = add_worktree(main, base / "reminder" / "wt-reminder")
@@ -374,6 +377,35 @@ def case_init_reminder(base: Path) -> None:
 	      "владелец" in line and "db-share" in line, line)
 	check("reminder: --share-base contour.local.json не скопирован",
 	      not (shared / ".dsh" / "1c" / "contour.local.json").exists())
+
+	again = run_init(shared)
+	out_again = again.stdout + again.stderr
+	lines = [line for line in again.stdout.splitlines()
+	         if "1c-db" in line and "напомин" in line.lower()]
+	line = lines[0] if lines else ""
+	check("reminder: повторный init exit 0", again.returncode == 0,
+	      out_again[-800:])
+	check("reminder: существующий db-share называет владельца",
+	      "владелец" in line and "db-share" in line
+	      and "start_1c_db.sh" not in line, line)
+
+	own = add_worktree(main, base / "reminder" / "wt-reminder-own")
+	(own / ".dsh" / "1c").mkdir(parents=True, exist_ok=True)
+	desired = "http://127.0.0.1:6999/mcp"
+	(own / ".dsh" / "1c" / "contour.local.json").write_text(
+		json.dumps({"1c_db": {"url": desired, "desired_url": desired,
+		                      "root": str(own.resolve())}}),
+		encoding="utf-8")
+	result = run_init(own)
+	out = result.stdout + result.stderr
+	lines = [line for line in result.stdout.splitlines()
+	         if "1c-db" in line and "напомин" in line.lower()]
+	line = lines[0] if lines else ""
+	check("reminder: init со своим фактом exit 0", result.returncode == 0,
+	      out[-800:])
+	check("reminder: свой факт называет адрес факта",
+	      "действительный факт" in line and desired in line
+	      and "start_1c_db.sh" not in line, line)
 
 
 def case_empty_share(base: Path) -> None:
