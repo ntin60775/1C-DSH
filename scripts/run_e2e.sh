@@ -57,17 +57,146 @@ PROFILE="${ARGS[0]:-${E2E_PROFILE:-main}}"
 TESTS=("${ARGS[@]:1}")
 [ ${#TESTS[@]} -gt 0 ] || TESTS=(tests/e2e)
 
-# ── окружение testpilot ──
-PY="${TESTPILOT_PYTHON:-}"
-[ -n "$PY" ] || PY="$HOME/.local/venvs/1c-testpilot/bin/python"
-[ -x "$PY" ] || PY="$HOME/.local/pipx/venvs/1c-testpilot/bin/python"
-if [ ! -x "$PY" ]; then
-	echo "✗ окружение testpilot не найдено (~/.local/venvs/1c-testpilot)" >&2
-	echo "  поставь: scripts/install_testpilot.sh" >&2
-	exit 2
+# Поле instance профиля нужно правилу адреса (оно идёт раньше резолвера
+# интерпретатора): читаем его здесь и повторяем полный разбор пароля ниже.
+PROFILES="$ROOT/.dsh/1c/testpilot/profiles.yaml"
+if [ -f "$PROFILES" ]; then
+	eval "$(python3 - "$PROFILES" "$PROFILE" <<'PY'
+import pathlib, re, sys
+profiles_path, profile = sys.argv[1], sys.argv[2]
+lines = pathlib.Path(profiles_path).read_text(encoding="utf-8").splitlines()
+head = re.compile(rf"^\s{{2,6}}{re.escape(profile)}:\s*$")
+for i, line in enumerate(lines):
+    if head.match(line):
+        indent = len(line) - len(line.lstrip())
+        block = [line]
+        for ln in lines[i + 1:]:
+            if not ln.strip() or len(ln) - len(ln.lstrip()) > indent:
+                block.append(ln)
+            else:
+                break
+        inst = re.search(r"(?m)^\s+instance:\s*['\"]?([\w-]+)", "\n".join(block))
+        if inst:
+            print(f"E2E_PROFILE_INSTANCE={inst.group(1)}")
+        break
+PY
+)"
 fi
 
-"$PY" -c 'import pytest' 2>/dev/null || "$PY" -m pip install -q 'pytest>=8,<10'
+# ── инстанс мультистенда (#37): флаг > env > поле instance профиля.
+# Fail-loud: файла/инстанса нет, битый yaml — exit 2 (тихий фолбэк на main
+# запрещён: свип вычистил бы чужую базу). Адрес 1c-db идёт одним правилом
+# дерева (contour_paths.resolve_db): свой действительный факт, годный
+# db-share либо желаемый адрес основного дерева; ворктри без своего стенда
+# и без db-share отказывает до pytest и свипа.
+INSTANCE="${INSTANCE_FLAG:-${E2E_INSTANCE:-${E2E_PROFILE_INSTANCE:-}}}"
+INSTANCE2="${INSTANCE2_FLAG:-${E2E_INSTANCE2:-}}"
+eval "$(SELF="$SELF_DIR" ROOT="$ROOT" INSTANCE="$INSTANCE" INSTANCE2="$INSTANCE2" python3 - <<'PY'
+import json, os, shlex, sys, pathlib
+sys.path.insert(0, os.environ["SELF"])
+import contour_paths as cp
+root, first, second = (pathlib.Path(os.environ["ROOT"]), os.environ["INSTANCE"],
+                       os.environ["INSTANCE2"])
+
+def resolve(name):
+    if not name:
+        return None, "1c-db", None
+    hit = cp.find_input(root, "db-instances.yaml")
+    if hit is None:
+        return None, None, "нет db-instances.yaml в раскладке проекта — ленивый инит: " \
+            "создай .dsh/1c/db-instances.yaml по образцу $DSH_1C_ROOT/templates/db-instances.example.yaml" \
+            " (скилл 1c-db-data)"
+    try:
+        rec = {i["name"]: i for i in cp.parse_instances_at(hit[0])}.get(name)
+    except ValueError as e:
+        return None, None, f"db-instances.yaml: {e}"
+    if rec is None:
+        return None, None, f"инстанса {name} нет в db-instances.yaml — фолбэка на main нет"
+    return rec["channel"] or rec["name"], f"1c-db-{name}", None
+
+def address_refusal(decision):
+    root_real = str(root.resolve())
+    reason = decision.get("reason") or "адрес не разрешён"
+    return (f"адрес 1c-db не разрешён для {root_real}: {reason}\n"
+            f'  подними стенд своего дерева: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" {shlex.quote(root_real)}')
+
+decision = cp.resolve_db(root)
+if decision.get("kind") == "skip":
+    print("E2E_ADDRESS_FAIL=" + shlex.quote(address_refusal(decision)))
+    sys.exit(0)
+
+channels = []
+for idx, name in enumerate((first, second), 1):
+    channel, server, error = resolve(name)
+    if error is not None:
+        print(("E2E_INSTANCE_FAIL" if idx == 1 else "E2E_INSTANCE2_FAIL") + "=" + shlex.quote(error))
+        sys.exit(0)
+    if name:
+        use_channel = channel
+        url = cp.channel_url(decision["url"], channel)
+    else:
+        use_channel = cp.db_effective_channel(decision)
+        url = cp.db_effective_url(decision)
+    print(f"E2E_CHANNEL{'' if idx == 1 else '2'}=" + shlex.quote(use_channel))
+    print(f"E2E_DB_URL{'' if idx == 1 else '2'}=" + shlex.quote(url))
+    channels.append({"server": server, "url": url})
+print("E2E_CHANNELS_JSON=" + shlex.quote(json.dumps(channels, ensure_ascii=False)))
+PY
+)"
+if [ -n "${E2E_ADDRESS_FAIL:-}" ]; then
+	echo "✗ $E2E_ADDRESS_FAIL" >&2
+	exit 2
+fi
+if [ -n "${E2E_INSTANCE_FAIL:-}" ]; then
+	echo "✗ инстанс $INSTANCE: $E2E_INSTANCE_FAIL" >&2
+	exit 2
+fi
+if [ -n "${E2E_INSTANCE2_FAIL:-}" ]; then
+	echo "✗ инстанс $INSTANCE2: $E2E_INSTANCE2_FAIL" >&2
+	exit 2
+fi
+[ -z "$INSTANCE" ] || echo "→ инстанс $INSTANCE: канал $E2E_CHANNEL, свип уйдёт в $E2E_DB_URL" >&2
+[ -z "$INSTANCE2" ] || echo "→ инстанс $INSTANCE2: канал $E2E_CHANNEL2, свип уйдёт в $E2E_DB_URL2" >&2
+[ -z "${E2E_CHANNELS_JSON:-}" ] || echo "E2E_CHANNELS_JSON $E2E_CHANNELS_JSON"
+
+# ── окружение testpilot: один резолвер интерпретатора (спека
+# worktree-test-python, Г1/Г3). Путь и источник печатаются до прогона и
+# уходят в сводку полями python/python_source. Явно заданный негодный путь
+# и битый contour.json — exit 2 без подмены; пакеты прогон не ставит.
+RESOLVED="$(python3 - "$SELF_DIR" "$ROOT" <<'PY'
+import shlex, sys
+sys.path.insert(0, sys.argv[1])
+import contour_paths
+item = contour_paths.resolve_testpilot_python(sys.argv[2])
+print("E2E_PYTHON=" + shlex.quote(item["python"] or ""))
+print("E2E_PYTHON_SOURCE=" + shlex.quote(item["source"] or ""))
+print("E2E_PYTHON_REASON=" + shlex.quote(item["reason"] or ""))
+print("E2E_PYTHON_OK=" + ("1" if item["ok"] else "0"))
+print("E2E_MODULES=" + shlex.quote(" ".join(contour_paths.TESTPILOT_MODULES)))
+PY
+)" || { echo "✗ не удалось определить интерпретатор testpilot (contour_paths.py)" >&2; exit 2; }
+eval "$RESOLVED"
+if [ "${E2E_PYTHON_OK:-0}" != "1" ]; then
+	echo "✗ интерпретатор testpilot: ${E2E_PYTHON:-?} (${E2E_PYTHON_SOURCE:-?}) — ${E2E_PYTHON_REASON:-отказ}" >&2
+	exit 2
+fi
+PY="$E2E_PYTHON"
+echo "→ интерпретатор testpilot: $PY ($E2E_PYTHON_SOURCE)" >&2
+
+E2E_MODULE_LIST=()
+if [ -n "${E2E_MODULES:-}" ]; then
+	read -r -a E2E_MODULE_LIST <<< "$E2E_MODULES"
+fi
+for MODULE in "${E2E_MODULE_LIST[@]}"; do
+	IMPORT_ERR="$("$PY" -c "import $MODULE" 2>&1)" || {
+		echo "✗ интерпретатор testpilot: $PY — нет модуля $MODULE" >&2
+		if [ -n "$IMPORT_ERR" ]; then
+			echo "  причина: $IMPORT_ERR" >&2
+		fi
+		echo "  поставь окружение: scripts/install_testpilot.sh" >&2
+		exit 2
+	}
+done
 
 PROFILES="$ROOT/.dsh/1c/testpilot/profiles.yaml"
 [ -f "$PROFILES" ] || { echo "✗ нет $PROFILES — прогони bootstrap контура" >&2; exit 2; }
@@ -181,81 +310,6 @@ PY
 
 export TC1C_PROFILES_FILE="$PROFILES"
 
-# ── инстанс мультистенда (#37): флаг > env > поле instance профиля.
-# Fail-loud: файла/инстанса нет, битый yaml — exit 2 (тихий фолбэк на main
-# запрещён: свип вычистил бы чужую базу). Адрес 1c-db идёт одним правилом
-# дерева (contour_paths.resolve_db): свой действительный факт, годный
-# db-share либо желаемый адрес основного дерева; ворктри без своего стенда
-# и без db-share отказывает до pytest и свипа.
-INSTANCE="${INSTANCE_FLAG:-${E2E_INSTANCE:-${E2E_PROFILE_INSTANCE:-}}}"
-INSTANCE2="${INSTANCE2_FLAG:-${E2E_INSTANCE2:-}}"
-eval "$(SELF="$SELF_DIR" ROOT="$ROOT" INSTANCE="$INSTANCE" INSTANCE2="$INSTANCE2" python3 - <<'PY'
-import json, os, shlex, sys, pathlib
-sys.path.insert(0, os.environ["SELF"])
-import contour_paths as cp
-root, first, second = (pathlib.Path(os.environ["ROOT"]), os.environ["INSTANCE"],
-                       os.environ["INSTANCE2"])
-
-def resolve(name):
-    if not name:
-        return None, "1c-db", None
-    hit = cp.find_input(root, "db-instances.yaml")
-    if hit is None:
-        return None, None, "нет db-instances.yaml в раскладке проекта — ленивый инит: " \
-            "создай .dsh/1c/db-instances.yaml по образцу $DSH_1C_ROOT/templates/db-instances.example.yaml" \
-            " (скилл 1c-db-data)"
-    try:
-        rec = {i["name"]: i for i in cp.parse_instances_at(hit[0])}.get(name)
-    except ValueError as e:
-        return None, None, f"db-instances.yaml: {e}"
-    if rec is None:
-        return None, None, f"инстанса {name} нет в db-instances.yaml — фолбэка на main нет"
-    return rec["channel"] or rec["name"], f"1c-db-{name}", None
-
-def address_refusal(decision):
-    root_real = str(root.resolve())
-    reason = decision.get("reason") or "адрес не разрешён"
-    return (f"адрес 1c-db не разрешён для {root_real}: {reason}\n"
-            f'  подними стенд своего дерева: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" {shlex.quote(root_real)}')
-
-decision = cp.resolve_db(root)
-if decision.get("kind") == "skip":
-    print("E2E_ADDRESS_FAIL=" + shlex.quote(address_refusal(decision)))
-    sys.exit(0)
-
-channels = []
-for idx, name in enumerate((first, second), 1):
-    channel, server, error = resolve(name)
-    if error is not None:
-        print(("E2E_INSTANCE_FAIL" if idx == 1 else "E2E_INSTANCE2_FAIL") + "=" + shlex.quote(error))
-        sys.exit(0)
-    if name:
-        use_channel = channel
-        url = cp.channel_url(decision["url"], channel)
-    else:
-        use_channel = cp.db_effective_channel(decision)
-        url = cp.db_effective_url(decision)
-    print(f"E2E_CHANNEL{'' if idx == 1 else '2'}=" + shlex.quote(use_channel))
-    print(f"E2E_DB_URL{'' if idx == 1 else '2'}=" + shlex.quote(url))
-    channels.append({"server": server, "url": url})
-print("E2E_CHANNELS_JSON=" + shlex.quote(json.dumps(channels, ensure_ascii=False)))
-PY
-)"
-if [ -n "${E2E_ADDRESS_FAIL:-}" ]; then
-	echo "✗ $E2E_ADDRESS_FAIL" >&2
-	exit 2
-fi
-if [ -n "${E2E_INSTANCE_FAIL:-}" ]; then
-	echo "✗ инстанс $INSTANCE: $E2E_INSTANCE_FAIL" >&2
-	exit 2
-fi
-if [ -n "${E2E_INSTANCE2_FAIL:-}" ]; then
-	echo "✗ инстанс $INSTANCE2: $E2E_INSTANCE2_FAIL" >&2
-	exit 2
-fi
-[ -z "$INSTANCE" ] || echo "→ инстанс $INSTANCE: канал $E2E_CHANNEL, свип уйдёт в $E2E_DB_URL" >&2
-[ -z "$INSTANCE2" ] || echo "→ инстанс $INSTANCE2: канал $E2E_CHANNEL2, свип уйдёт в $E2E_DB_URL2" >&2
-[ -z "${E2E_CHANNELS_JSON:-}" ] || echo "E2E_CHANNELS_JSON $E2E_CHANNELS_JSON"
 # Прогоны идут на анонимизированном канале 1c-db — анонимизация не
 # отключается ни скриптом, ни окружением: это граница, а не параметр
 # стенда. Оракулы — токен-базированные: сырые справочные значения в
@@ -392,12 +446,15 @@ else
 	run_pytest single "${SELECTION[@]}"
 fi
 
+E2E_PYTHON="$PY" E2E_PYTHON_SOURCE="$E2E_PYTHON_SOURCE" \
 "$PY" - "${JUNIT_FILES[@]}" "$RC" <<'PY'
-import json, pathlib, sys
+import json, os, pathlib, sys
 import xml.etree.ElementTree as ET
 paths, rc = sys.argv[1:-1], sys.argv[-1]
 summary = {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0,
-           "exit_code": int(rc), "junit": False, "sessions": len(paths)}
+           "exit_code": int(rc), "junit": False, "sessions": len(paths),
+           "python": os.environ.get("E2E_PYTHON", ""),
+           "python_source": os.environ.get("E2E_PYTHON_SOURCE", "")}
 parsed = 0
 for raw in paths:
     junit = pathlib.Path(raw)

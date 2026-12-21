@@ -227,19 +227,21 @@ function writeTargets(segment: readonly string[], kind: 'last' | 'all' | 'dd'): 
  * Скрипт задан флагом `-e`/`-f`/`--expression`/`--file` — все свободные слова
  * цели; иначе первое свободное слово — скрипт, остальные — цели.
  * @param segment - слова одного сегмента, `segment[0]` — исполняемый файл.
- * @returns цели и слова с подстановкой.
+ * @returns цели, слова с подстановкой и признак правки на месте.
  */
-function sedOperands(segment: readonly string[]): { targets: string[]; unresolved: string[] } {
+function sedOperands(segment: readonly string[]): { targets: string[]; unresolved: string[]; inPlace: boolean } {
   const targets: string[] = []
   const unresolved: string[] = []
   let expressionSeen = false
   let scriptSeen = false
+  let inPlace = false
   let index = 1
   while (index < segment.length) {
     const token = segment[index] as string
     if (SHELL_SEPARATORS.has(token)) break
     if (token.startsWith('--')) {
       const base = token.includes('=') ? token.slice(0, token.indexOf('=')) : token
+      if (base === '--in-place') inPlace = true
       if (base === '--expression' || base === '--file') {
         expressionSeen = true
         index += token.includes('=') ? 1 : 2
@@ -250,6 +252,7 @@ function sedOperands(segment: readonly string[]): { targets: string[]; unresolve
     }
     if (token.startsWith('-') && token.length > 1) {
       const letters = token.slice(1)
+      if (letters.includes('i')) inPlace = true
       if (letters.includes('e') || letters.includes('f')) {
         expressionSeen = true
         index += token === '-e' || token === '-f' ? 2 : 1
@@ -270,7 +273,7 @@ function sedOperands(segment: readonly string[]): { targets: string[]; unresolve
     }
     index += 1
   }
-  return { targets, unresolved }
+  return { targets, unresolved, inPlace }
 }
 
 /**
@@ -457,6 +460,9 @@ function writeTargetHitsSource(token: string, cwd: string): boolean {
 /**
  * Цель записи в исходники через bash либо `null`.
  *
+ * `sed` пишет на месте только с `-i`/`--in-place`: без флага это чтение
+ * или вывод в stdout, цель-файл не меняется. Остальные флаги и скрипт
+ * разбираются, чтобы отличить `-i` от `-e`/`-f` и аргументов.
  * Неразбираемый вызов (незакрытая кавычка, цель-переменная) — fail-closed по
  * правилу «sed -i и упоминание пути исходников в строке».
  * @param command - командная строка.
@@ -481,7 +487,8 @@ export function bashWritesToSource(command: string, cwd: string): string | null 
   const prefixInCommand = SOURCE_PREFIXES.some((prefix) => shell.includes(prefix))
   for (const segment of segments(tokens)) {
     if (basename(segment[0] as string) !== 'sed') continue
-    const { targets, unresolved } = sedOperands(segment)
+    const { targets, unresolved, inPlace } = sedOperands(segment)
+    if (!inPlace) continue
     for (const token of unresolved) {
       if (prefixInCommand) return token
     }

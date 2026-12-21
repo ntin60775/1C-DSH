@@ -1,0 +1,240 @@
+$ git rev-parse HEAD
+91247f180f22f4304c844f06b3c77a2365b16855
+
+$ python3 tests/test_testpilot_canon.py
+  OK  1c-test-contour: run_e2e.sh — единственный прогон pytest
+  OK  1c-test-contour: MCP-запись и pytest на одном интерпретаторе
+  OK  1c-test-contour: отсылка к полному правилу
+  OK  1c-test-contour: PY получается из вывода doctor
+  OK  1c-unica-worktree: run_e2e.sh — единственный прогон pytest
+  OK  1c-unica-worktree: MCP-запись и pytest на одном интерпретаторе
+  OK  1c-unica-worktree: отсылка к полному правилу
+  OK  1c-project-bootstrap: ключ 1c.testpilot.python назван
+  OK  1c-project-bootstrap: ключ в JSON-форме
+  OK  1c-project-bootstrap: doctor и интерпретатор в одном пункте с ключом
+  OK  1c-project-bootstrap: отсылка к полному правилу
+  OK  1c-testpilot: прямая передача pytest снята
+  OK  1c-testpilot: прогон через run_e2e.sh назван
+  OK  1c-testpilot: MCP-запись и pytest на одном интерпретаторе
+  OK  1c-testpilot: область клиента без ложного обещания
+  OK  1c-testpilot: отсылка к полному правилу
+  OK  dsh-install.md: ключ 1c.testpilot.python назван
+  OK  dsh-install.md: TESTPILOT_PYTHON назван
+  OK  dsh-install.md: порядок источников — ключ, env, venv, pipx
+  OK  dsh-install.md: стандартные пути venv и pipx названы
+  OK  dsh-install.md: run_e2e.sh назван прогоном pytest
+  OK  dsh-install.md: MCP 1c-testpilot и pytest — один интерпретатор
+  OK  dsh-install.md: граница видимости переменных названа
+  OK  dsh-install.md: скрипт testpilot передаётся аргументом
+  OK  contour-components.md: ключ 1c.testpilot.python назван
+  OK  contour-components.md: TESTPILOT_PYTHON назван
+  OK  contour-components.md: порядок источников — ключ, env, venv, pipx
+  OK  contour-components.md: стандартные пути venv и pipx названы
+  OK  contour-components.md: run_e2e.sh назван прогоном pytest
+  OK  contour-components.md: MCP 1c-testpilot и pytest — один интерпретатор
+  OK  contour-components.md: граница видимости переменных названа
+  OK  templates/contour.json: ключ 1c.testpilot.python есть
+  OK  templates/contour.json: пустое значение — авто
+  OK  templates/agents-section.md: run_e2e.sh закреплён прогоном
+  OK  templates/agents-section.md: MCP и pytest на одном интерпретаторе
+  OK  templates/agents-section.md: отсылка к полному правилу
+  OK  1c-e2e-author.dwf.ts: жёсткого пути venv нет
+  OK  1c-e2e-author.dwf.ts: исполнимого прямого pytest нет
+  OK  1c-e2e-author.dwf.ts: run_e2e.sh назван прогоном
+  OK  1c-e2e-author.dwf.ts: MCP 1c-testpilot и pytest — один интерпретатор
+  OK  1c-e2e-author.dwf.ts: отсылка к полному правилу
+  OK  1c-e2e-run.dwf.ts: жёсткого пути venv нет
+  OK  1c-e2e-run.dwf.ts: исполнимого прямого pytest нет
+  OK  1c-e2e-run.dwf.ts: run_e2e.sh назван прогоном
+  OK  1c-e2e-run.dwf.ts: MCP 1c-testpilot и pytest — один интерпретатор
+  OK  1c-e2e-run.dwf.ts: отсылка к полному правилу
+  OK  skills/1c-test-contour/SKILL.md: нет исполнимой команды прямого pytest
+  OK  skills/1c-test-contour/SKILL.md: нет жёсткого пути venv как способа запуска
+  OK  skills/1c-unica-worktree/SKILL.md: нет исполнимой команды прямого pytest
+  OK  skills/1c-unica-worktree/SKILL.md: нет жёсткого пути venv как способа запуска
+  OK  skills/1c-project-bootstrap/SKILL.md: нет исполнимой команды прямого pytest
+  OK  skills/1c-project-bootstrap/SKILL.md: нет жёсткого пути venv как способа запуска
+  OK  skills/1c-testpilot/SKILL.md: нет исполнимой команды прямого pytest
+  OK  skills/1c-testpilot/SKILL.md: нет жёсткого пути venv как способа запуска
+  OK  workflows/1c-e2e-author.dwf.ts: нет исполнимой команды прямого pytest
+  OK  workflows/1c-e2e-author.dwf.ts: нет жёсткого пути venv как способа запуска
+  OK  workflows/1c-e2e-run.dwf.ts: нет исполнимой команды прямого pytest
+  OK  workflows/1c-e2e-run.dwf.ts: нет жёсткого пути venv как способа запуска
+  OK  templates/agents-section.md: нет исполнимой команды прямого pytest
+  OK  templates/agents-section.md: нет жёсткого пути venv как способа запуска
+  OK  templates/contour.json: нет исполнимой команды прямого pytest
+  OK  templates/contour.json: нет жёсткого пути venv как способа запуска
+  OK  docs/dsh-install.md: нет исполнимой команды прямого pytest
+  OK  docs/dsh-install.md: нет жёсткого пути venv как способа запуска
+  OK  docs/reference/contour-components.md: нет исполнимой команды прямого pytest
+  OK  docs/reference/contour-components.md: нет жёсткого пути venv как способа запуска
+  OK  skills/1c-test-contour/SKILL.md: полное правило не дублируется
+  OK  skills/1c-unica-worktree/SKILL.md: полное правило не дублируется
+  OK  skills/1c-project-bootstrap/SKILL.md: полное правило не дублируется
+  OK  skills/1c-testpilot/SKILL.md: полное правило не дублируется
+  OK  workflows/1c-e2e-author.dwf.ts: полное правило не дублируется
+  OK  workflows/1c-e2e-run.dwf.ts: полное правило не дублируется
+  OK  templates/agents-section.md: полное правило не дублируется
+
+все проверки прошли
+$? = 0
+
+# Проверка красноты на базовом коммите cbce4df (без изменения ветки)
+$ BASE=cbce4df; TMP=$(mktemp -d); git archive "$BASE" | tar -x -C "$TMP"
+$ cp tests/test_testpilot_canon.py "$TMP/tests/"
+$ (cd "$TMP" && python3 tests/test_testpilot_canon.py)
+ FAIL 1c-test-contour: run_e2e.sh — единственный прогон pytest
+ FAIL 1c-test-contour: MCP-запись и pytest на одном интерпретаторе
+ FAIL 1c-test-contour: отсылка к полному правилу
+ FAIL 1c-test-contour: PY получается из вывода doctor
+ FAIL 1c-unica-worktree: run_e2e.sh — единственный прогон pytest
+ FAIL 1c-unica-worktree: MCP-запись и pytest на одном интерпретаторе
+ FAIL 1c-unica-worktree: отсылка к полному правилу
+ FAIL 1c-project-bootstrap: ключ 1c.testpilot.python назван
+ FAIL 1c-project-bootstrap: ключ в JSON-форме
+ FAIL 1c-project-bootstrap: doctor и интерпретатор в одном пункте с ключом
+  OK  1c-project-bootstrap: отсылка к полному правилу
+ FAIL 1c-testpilot: прямая передача pytest снята
+  OK  1c-testpilot: прогон через run_e2e.sh назван
+ FAIL 1c-testpilot: MCP-запись и pytest на одном интерпретаторе
+ FAIL 1c-testpilot: область клиента без ложного обещания
+  OK  1c-testpilot: отсылка к полному правилу
+ FAIL dsh-install.md: ключ 1c.testpilot.python назван
+ FAIL dsh-install.md: TESTPILOT_PYTHON назван
+ FAIL dsh-install.md: порядок источников — ключ, env, venv, pipx
+ FAIL dsh-install.md: стандартные пути venv и pipx названы
+ FAIL dsh-install.md: run_e2e.sh назван прогоном pytest
+ FAIL dsh-install.md: MCP 1c-testpilot и pytest — один интерпретатор
+ FAIL dsh-install.md: граница видимости переменных названа
+ FAIL dsh-install.md: скрипт testpilot передаётся аргументом
+ FAIL contour-components.md: ключ 1c.testpilot.python назван
+ FAIL contour-components.md: TESTPILOT_PYTHON назван
+ FAIL contour-components.md: порядок источников — ключ, env, venv, pipx
+ FAIL contour-components.md: стандартные пути venv и pipx названы
+ FAIL contour-components.md: run_e2e.sh назван прогоном pytest
+ FAIL contour-components.md: MCP 1c-testpilot и pytest — один интерпретатор
+ FAIL contour-components.md: граница видимости переменных названа
+ FAIL templates/contour.json: ключ 1c.testpilot.python есть
+ FAIL templates/contour.json: пустое значение — авто
+ FAIL templates/agents-section.md: run_e2e.sh закреплён прогоном
+ FAIL templates/agents-section.md: MCP и pytest на одном интерпретаторе
+ FAIL templates/agents-section.md: отсылка к полному правилу
+ FAIL 1c-e2e-author.dwf.ts: жёсткого пути venv нет
+  OK  1c-e2e-author.dwf.ts: исполнимого прямого pytest нет
+  OK  1c-e2e-author.dwf.ts: run_e2e.sh назван прогоном
+ FAIL 1c-e2e-author.dwf.ts: MCP 1c-testpilot и pytest — один интерпретатор
+ FAIL 1c-e2e-author.dwf.ts: отсылка к полному правилу
+ FAIL 1c-e2e-run.dwf.ts: жёсткого пути venv нет
+  OK  1c-e2e-run.dwf.ts: исполнимого прямого pytest нет
+  OK  1c-e2e-run.dwf.ts: run_e2e.sh назван прогоном
+ FAIL 1c-e2e-run.dwf.ts: MCP 1c-testpilot и pytest — один интерпретатор
+ FAIL 1c-e2e-run.dwf.ts: отсылка к полному правилу
+  OK  skills/1c-test-contour/SKILL.md: нет исполнимой команды прямого pytest
+ FAIL skills/1c-test-contour/SKILL.md: нет жёсткого пути venv как способа запуска
+  OK  skills/1c-unica-worktree/SKILL.md: нет исполнимой команды прямого pytest
+  OK  skills/1c-unica-worktree/SKILL.md: нет жёсткого пути venv как способа запуска
+ FAIL skills/1c-project-bootstrap/SKILL.md: нет исполнимой команды прямого pytest
+  OK  skills/1c-project-bootstrap/SKILL.md: нет жёсткого пути venv как способа запуска
+  OK  skills/1c-testpilot/SKILL.md: нет исполнимой команды прямого pytest
+  OK  skills/1c-testpilot/SKILL.md: нет жёсткого пути venv как способа запуска
+  OK  workflows/1c-e2e-author.dwf.ts: нет исполнимой команды прямого pytest
+ FAIL workflows/1c-e2e-author.dwf.ts: нет жёсткого пути venv как способа запуска
+  OK  workflows/1c-e2e-run.dwf.ts: нет исполнимой команды прямого pytest
+ FAIL workflows/1c-e2e-run.dwf.ts: нет жёсткого пути venv как способа запуска
+  OK  templates/agents-section.md: нет исполнимой команды прямого pytest
+  OK  templates/agents-section.md: нет жёсткого пути venv как способа запуска
+  OK  templates/contour.json: нет исполнимой команды прямого pytest
+  OK  templates/contour.json: нет жёсткого пути venv как способа запуска
+  OK  docs/dsh-install.md: нет исполнимой команды прямого pytest
+  OK  docs/dsh-install.md: нет жёсткого пути venv как способа запуска
+  OK  docs/reference/contour-components.md: нет исполнимой команды прямого pytest
+  OK  docs/reference/contour-components.md: нет жёсткого пути venv как способа запуска
+  OK  skills/1c-test-contour/SKILL.md: полное правило не дублируется
+  OK  skills/1c-unica-worktree/SKILL.md: полное правило не дублируется
+  OK  skills/1c-project-bootstrap/SKILL.md: полное правило не дублируется
+  OK  skills/1c-testpilot/SKILL.md: полное правило не дублируется
+  OK  workflows/1c-e2e-author.dwf.ts: полное правило не дублируется
+  OK  workflows/1c-e2e-run.dwf.ts: полное правило не дублируется
+  OK  templates/agents-section.md: полное правило не дублируется
+
+провалено проверок: 43
+  - 1c-test-contour: run_e2e.sh — единственный прогон pytest: --- name: 1c-test-contour description: "E2E-тестирование 1С без человека: агент сам пишет e2e-тест (pytest: GUI через Python API 1c-testpilot, API через HTTP-публикацию), сам гонит его, сверяет журнал регистрации. Применяй при покрытии бизнес-сценариев и HTTP-сервисов тестами, приёмке после правок, 
+  - 1c-test-contour: MCP-запись и pytest на одном интерпретаторе: --- name: 1c-test-contour description: "E2E-тестирование 1С без человека: агент сам пишет e2e-тест (pytest: GUI через Python API 1c-testpilot, API через HTTP-публикацию), сам гонит его, сверяет журнал регистрации. Применяй при покрытии бизнес-сценариев и HTTP-сервисов тестами, приёмке после правок, 
+  - 1c-test-contour: отсылка к полному правилу: --- name: 1c-test-contour description: "E2E-тестирование 1С без человека: агент сам пишет e2e-тест (pytest: GUI через Python API 1c-testpilot, API через HTTP-публикацию), сам гонит его, сверяет журнал регистрации. Применяй при покрытии бизнес-сценариев и HTTP-сервисов тестами, приёмке после правок, 
+  - 1c-test-contour: PY получается из вывода doctor: --- name: 1c-test-contour description: "E2E-тестирование 1С без человека: агент сам пишет e2e-тест (pytest: GUI через Python API 1c-testpilot, API через HTTP-публикацию), сам гонит его, сверяет журнал регистрации. Применяй при покрытии бизнес-сценариев и HTTP-сервисов тестами, приёмке после правок, 
+  - 1c-unica-worktree: run_e2e.sh — единственный прогон pytest: --- name: 1c-unica-worktree description: "Привязка воркспейса Unica в DSH: upstream-плагин подаёт воркспейс на каждый вызов из cwd сессии агента, поэтому работа в git-ворктри — это сессия, открытая в каталоге ворктри (или переключение cwd). Диагноз «The host did not supply workspace context», провер
+  - 1c-unica-worktree: MCP-запись и pytest на одном интерпретаторе: --- name: 1c-unica-worktree description: "Привязка воркспейса Unica в DSH: upstream-плагин подаёт воркспейс на каждый вызов из cwd сессии агента, поэтому работа в git-ворктри — это сессия, открытая в каталоге ворктри (или переключение cwd). Диагноз «The host did not supply workspace context», провер
+  - 1c-unica-worktree: отсылка к полному правилу: --- name: 1c-unica-worktree description: "Привязка воркспейса Unica в DSH: upstream-плагин подаёт воркспейс на каждый вызов из cwd сессии агента, поэтому работа в git-ворктри — это сессия, открытая в каталоге ворктри (или переключение cwd). Диагноз «The host did not supply workspace context», провер
+  - 1c-project-bootstrap: ключ 1c.testpilot.python назван: --- name: 1c-project-bootstrap description: "Подключение проекта 1С к контуру DSH: секция AGENTS.md, contour.json, профили testpilot, gitignore, реестр потребителей, сценарии. Применяй при онбординге проекта на контур или после обновления раскладки .dsh/1c. MCP и гейты приходят с хост-плагином конту
+  - 1c-project-bootstrap: ключ в JSON-форме: 
+  - 1c-project-bootstrap: doctor и интерпретатор в одном пункте с ключом: 
+  - 1c-testpilot: прямая передача pytest снята: ---
+name: 1c-testpilot
+description: "Интерфейсная карта 1c-testpilot для агента: операции клиента тестирования, режимы подключения (launch/attach), навигационные ссылки e1cib, readback-критерии, боевые грабли. Применяй при написании и отладке GUI-тестов 1С, подключении к тест-клиенту, странном повед
+  - 1c-testpilot: MCP-запись и pytest на одном интерпретаторе: --- name: 1c-testpilot description: "Интерфейсная карта 1c-testpilot для агента: операции клиента тестирования, режимы подключения (launch/attach), навигационные ссылки e1cib, readback-критерии, боевые грабли. Применяй при написании и отладке GUI-тестов 1С, подключении к тест-клиенту, странном повед
+  - 1c-testpilot: область клиента без ложного обещания: 
+  - dsh-install.md: ключ 1c.testpilot.python назван: --- node_type: guide title: Установка контура 1С на DSH service: _platform status: active updated: 2026-12-18 links: relates_to: [dsh-gates.md, UNICA.md, README.md] implemented_by: [../package.json, ../cordis.patch.yml, ../scripts/doctor.py] --- # Установка контура 1С на DSH Процедура ставит контур 
+  - dsh-install.md: TESTPILOT_PYTHON назван: --- node_type: guide title: Установка контура 1С на DSH service: _platform status: active updated: 2026-12-18 links: relates_to: [dsh-gates.md, UNICA.md, README.md] implemented_by: [../package.json, ../cordis.patch.yml, ../scripts/doctor.py] --- # Установка контура 1С на DSH Процедура ставит контур 
+  - dsh-install.md: порядок источников — ключ, env, venv, pipx: --- node_type: guide title: Установка контура 1С на DSH service: _platform status: active updated: 2026-12-18 links: relates_to: [dsh-gates.md, UNICA.md, README.md] implemented_by: [../package.json, ../cordis.patch.yml, ../scripts/doctor.py] --- # Установка контура 1С на DSH Процедура ставит контур 
+  - dsh-install.md: стандартные пути venv и pipx названы: --- node_type: guide title: Установка контура 1С на DSH service: _platform status: active updated: 2026-12-18 links: relates_to: [dsh-gates.md, UNICA.md, README.md] implemented_by: [../package.json, ../cordis.patch.yml, ../scripts/doctor.py] --- # Установка контура 1С на DSH Процедура ставит контур 
+  - dsh-install.md: run_e2e.sh назван прогоном pytest: --- node_type: guide title: Установка контура 1С на DSH service: _platform status: active updated: 2026-12-18 links: relates_to: [dsh-gates.md, UNICA.md, README.md] implemented_by: [../package.json, ../cordis.patch.yml, ../scripts/doctor.py] --- # Установка контура 1С на DSH Процедура ставит контур 
+  - dsh-install.md: MCP 1c-testpilot и pytest — один интерпретатор: --- node_type: guide title: Установка контура 1С на DSH service: _platform status: active updated: 2026-12-18 links: relates_to: [dsh-gates.md, UNICA.md, README.md] implemented_by: [../package.json, ../cordis.patch.yml, ../scripts/doctor.py] --- # Установка контура 1С на DSH Процедура ставит контур 
+  - dsh-install.md: граница видимости переменных названа: 
+  - dsh-install.md: скрипт testpilot передаётся аргументом: --- node_type: guide title: Установка контура 1С на DSH service: _platform status: active updated: 2026-12-18 links: relates_to: [dsh-gates.md, UNICA.md, README.md] implemented_by: [../package.json, ../cordis.patch.yml, ../scripts/doctor.py] --- # Установка контура 1С на DSH Процедура ставит контур 
+  - contour-components.md: ключ 1c.testpilot.python назван: --- node_type: reference title: Инвентаризация компонентов контура 1С на DSH service: _platform status: active updated: 2026-12-17 tags: [inventory, components, dsh, preset, gates, skills, delivery] links: part_of: [README.md] documents: [../../src/index.ts, ../../src/contract.ts] relates_to: [../ds
+  - contour-components.md: TESTPILOT_PYTHON назван: --- node_type: reference title: Инвентаризация компонентов контура 1С на DSH service: _platform status: active updated: 2026-12-17 tags: [inventory, components, dsh, preset, gates, skills, delivery] links: part_of: [README.md] documents: [../../src/index.ts, ../../src/contract.ts] relates_to: [../ds
+  - contour-components.md: порядок источников — ключ, env, venv, pipx: --- node_type: reference title: Инвентаризация компонентов контура 1С на DSH service: _platform status: active updated: 2026-12-17 tags: [inventory, components, dsh, preset, gates, skills, delivery] links: part_of: [README.md] documents: [../../src/index.ts, ../../src/contract.ts] relates_to: [../ds
+  - contour-components.md: стандартные пути venv и pipx названы: --- node_type: reference title: Инвентаризация компонентов контура 1С на DSH service: _platform status: active updated: 2026-12-17 tags: [inventory, components, dsh, preset, gates, skills, delivery] links: part_of: [README.md] documents: [../../src/index.ts, ../../src/contract.ts] relates_to: [../ds
+  - contour-components.md: run_e2e.sh назван прогоном pytest: --- node_type: reference title: Инвентаризация компонентов контура 1С на DSH service: _platform status: active updated: 2026-12-17 tags: [inventory, components, dsh, preset, gates, skills, delivery] links: part_of: [README.md] documents: [../../src/index.ts, ../../src/contract.ts] relates_to: [../ds
+  - contour-components.md: MCP 1c-testpilot и pytest — один интерпретатор: --- node_type: reference title: Инвентаризация компонентов контура 1С на DSH service: _platform status: active updated: 2026-12-17 tags: [inventory, components, dsh, preset, gates, skills, delivery] links: part_of: [README.md] documents: [../../src/index.ts, ../../src/contract.ts] relates_to: [../ds
+  - contour-components.md: граница видимости переменных названа: 
+  - templates/contour.json: ключ 1c.testpilot.python есть: {}
+  - templates/contour.json: пустое значение — авто: None
+  - templates/agents-section.md: run_e2e.sh закреплён прогоном: <!-- BEGIN 1C CONTOUR (dsh-1c-contour) --> ## Контур 1С (dsh-1c-contour) Владелец секции — плагин `dsh-1c-contour`; правится контуром, не руками. Гейты и MCP-серверы приходят с хост-плагином контура в cwd проекта (любой пресет сессии). ### Поверхность Unica Чтение — `unica.search / view / diff / res
+  - templates/agents-section.md: MCP и pytest на одном интерпретаторе: <!-- BEGIN 1C CONTOUR (dsh-1c-contour) --> ## Контур 1С (dsh-1c-contour) Владелец секции — плагин `dsh-1c-contour`; правится контуром, не руками. Гейты и MCP-серверы приходят с хост-плагином контура в cwd проекта (любой пресет сессии). ### Поверхность Unica Чтение — `unica.search / view / diff / res
+  - templates/agents-section.md: отсылка к полному правилу: <!-- BEGIN 1C CONTOUR (dsh-1c-contour) --> ## Контур 1С (dsh-1c-contour) Владелец секции — плагин `dsh-1c-contour`; правится контуром, не руками. Гейты и MCP-серверы приходят с хост-плагином контура в cwd проекта (любой пресет сессии). ### Поверхность Unica Чтение — `unica.search / view / diff / res
+  - 1c-e2e-author.dwf.ts: жёсткого пути venv нет: /* zcode-workflow
+args:
+  goal:
+    type: string
+    description: "Бизнес-поток, который надо зафиксировать e2e-тестом: что открыть, что сделать, что проверить"
+  name:
+    type: string
+    description: "Имя теста (kebab-case) для tests/e2e/test_<name>.py; пусто — автор придумает из goal"
+  profile:
+  - 1c-e2e-author.dwf.ts: MCP 1c-testpilot и pytest — один интерпретатор: /* zcode-workflow args: goal: type: string description: "Бизнес-поток, который надо зафиксировать e2e-тестом: что открыть, что сделать, что проверить" name: type: string description: "Имя теста (kebab-case) для tests/e2e/test_<name>.py; пусто — автор придумает из goal" profile: type: string descript
+  - 1c-e2e-author.dwf.ts: отсылка к полному правилу: /* zcode-workflow args: goal: type: string description: "Бизнес-поток, который надо зафиксировать e2e-тестом: что открыть, что сделать, что проверить" name: type: string description: "Имя теста (kebab-case) для tests/e2e/test_<name>.py; пусто — автор придумает из goal" profile: type: string descript
+  - 1c-e2e-run.dwf.ts: жёсткого пути venv нет: /* zcode-workflow
+args:
+  tests:
+    type: string
+    description: "Пути и/или глобы e2e-тестов pytest относительно корня проекта через пробел; пусто — tests/e2e. Файлы с маркером e2e_solo идут отдельным pytest-сеансом"
+  profile:
+    type: string
+    description: "Имя профиля тестовой базы из .dsh/
+  - 1c-e2e-run.dwf.ts: MCP 1c-testpilot и pytest — один интерпретатор: /* zcode-workflow args: tests: type: string description: "Пути и/или глобы e2e-тестов pytest относительно корня проекта через пробел; пусто — tests/e2e. Файлы с маркером e2e_solo идут отдельным pytest-сеансом" profile: type: string description: "Имя профиля тестовой базы из .dsh/1c/testpilot/profile
+  - 1c-e2e-run.dwf.ts: отсылка к полному правилу: /* zcode-workflow args: tests: type: string description: "Пути и/или глобы e2e-тестов pytest относительно корня проекта через пробел; пусто — tests/e2e. Файлы с маркером e2e_solo идут отдельным pytest-сеансом" profile: type: string description: "Имя профиля тестовой базы из .dsh/1c/testpilot/profile
+  - skills/1c-test-contour/SKILL.md: нет жёсткого пути venv как способа запуска: ---
+name: 1c-test-contour
+description: "E2E-тестирование 1С без человека: агент сам пишет e2e-тест (pytest: GUI через Python API 1c-testpilot, API через HTTP-публикацию), сам гонит его, сверяет журнал регистрации. Применяй при покрытии бизнес-сценариев и HTTP-сервисов тестами, приёмке после правок, 
+  - skills/1c-project-bootstrap/SKILL.md: нет исполнимой команды прямого pytest: ---
+name: 1c-project-bootstrap
+description: "Подключение проекта 1С к контуру DSH: секция AGENTS.md, contour.json, профили testpilot, gitignore, реестр потребителей, сценарии. Применяй при онбординге проекта на контур или после обновления раскладки .dsh/1c. MCP и гейты приходят с хост-плагином конту
+  - workflows/1c-e2e-author.dwf.ts: нет жёсткого пути venv как способа запуска: /* zcode-workflow
+args:
+  goal:
+    type: string
+    description: "Бизнес-поток, который надо зафиксировать e2e-тестом: что открыть, что сделать, что проверить"
+  name:
+    type: string
+    description: "Имя теста (kebab-case) для tests/e2e/test_<name>.py; пусто — автор придумает из goal"
+  profile:
+  - workflows/1c-e2e-run.dwf.ts: нет жёсткого пути venv как способа запуска: /* zcode-workflow
+args:
+  tests:
+    type: string
+    description: "Пути и/или глобы e2e-тестов pytest относительно корня проекта через пробел; пусто — tests/e2e. Файлы с маркером e2e_solo идут отдельным pytest-сеансом"
+  profile:
+    type: string
+    description: "Имя профиля тестовой базы из .dsh/
+$? = 1

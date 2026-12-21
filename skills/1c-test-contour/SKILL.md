@@ -53,8 +53,9 @@ Xvfb на каждый запуск) и сам гасится после про�
 
 - **Python API (основной, автономный)**: `from testpilot import Client` —
   тот же клиент тестирования, но без MCP и без модели. Носитель теста и
-  способ разведки. Прогон — `"$DSH_1C_ROOT/scripts/run_e2e.sh"` (pytest,
-  равный CI).
+  способ разведки. Прогон — только
+  `bash "$DSH_1C_ROOT/scripts/run_e2e.sh"` (pytest, равный CI);
+  интерпретатор testpilot — по правилу выбора (шаг 1 ниже).
 - **MCP `tc_*` (интерактивный)**: когда модель водит клиент в реальном
   времени — разовая диагностика живой формы, uilog-smoke. Базовый набор:
   `tc_session, tc_find, tc_window, tc_field, tc_table`; прочие группы —
@@ -64,10 +65,16 @@ Xvfb на каждый запуск) и сам гасится после про�
 
 ## Написание e2e-теста (канон автора)
 
-1. **Разведка — живьём, не по памяти**:
+1. **Разведка — живьём, не по памяти**: интерпретатор testpilot — выбранный
+   правилом выбора (полное правило — `docs/dsh-install.md`, раздел
+   «Интерпретатор testpilot и прогон pytest»); тем же интерпретатором
+   запускаются MCP-запись `1c-testpilot` и pytest через `run_e2e.sh`. `PY` —
+   интерпретатор из вывода `doctor`:
    ```bash
+   PY="$(python3 "$DSH_1C_ROOT/scripts/doctor.py" . --json --no-ping |
+     python3 -c 'import json, sys; data = json.load(sys.stdin); print(next(s["python"] for s in data["mcp"]["servers"] if s["name"] == "1c-testpilot"))')"
    TC1C_PROFILES_FILE=.dsh/1c/testpilot/profiles.yaml \
-     ~/.local/venvs/1c-testpilot/bin/python -c '
+     "$PY" -c '
    from testpilot import Client
    c = Client(profile="main")            # сам поднимет тест-клиент
    c.execute_command(command="e1cib/list/Справочник.X")  # список, не data!
@@ -110,7 +117,9 @@ Xvfb на каждый запуск) и сам гасится после про�
    маркеру, удаляет их (`e2e_sweep`) и красит прогон (exit 3), если вычистить
    не удалось. Регистры sweep не покрывает — чистить финализатором.
 4. **Прогон**: `bash "$DSH_1C_ROOT/scripts/run_e2e.sh" [профиль] [TESTS…]` —
-   pytest без модели, junit в `test-results/` (контракт скрипта
+   единственная команда прогона pytest (интерпретатор — по правилу выбора,
+   путь и источник печатаются до pytest); pytest без модели, junit в
+   `test-results/` (контракт скрипта
    `workflows/1c-e2e-run.dwf.ts`, не переносится); хвост
    `E2E_SUMMARY_JSON {...}` парсит он же. TESTS — пути и/или глобы
    (`tests/unit tests/e2e/test_gui_solo.py`, `"tests/e2e/*.py"`), по умолчанию
@@ -416,8 +425,8 @@ def test_проверка_суммы(onec_db, json):
   конфигурационной информации» (0% CPU), пока базу держит первый клиент;
   оживает сразу после его гибели. Отсюда правило **GUI-тесты соло**:
   GUI-модуль идёт соло, логика/API-тесты с поднятым 1c-db совмещаются
-  свободно. Механику даёт плагин `1c_onec_db` (wheel в venv testpilot
-  `~/.local/venvs/1c-testpilot`, ставит `install_testpilot.sh`): фикстура
+  свободно. Механику даёт плагин `1c_onec_db`; ставит его
+  `scripts/install_testpilot.sh` в стандартный venv testpilot. Фикстура
   `solo_base` гасит клиентов своей базы перед первым GUI-тестом модуля и
   поднимает обратно после модуля — в `finally`, включая падение по
   ассерту; прокси не трогает. Свой conftest не нужен:
@@ -455,8 +464,9 @@ def test_проверка_суммы(onec_db, json):
 - Результат прерванного действия может быть неизвестен
   (`outcome_unknown`); `cleanup_pending=true` — обработчик ещё не отдал
   соединение, дождись `busy=false` перед переподключением.
-- Окружение: `~/.local/venvs/1c-testpilot` (ставит
-  `"$DSH_1C_ROOT/scripts/install_testpilot.sh"`).
+- Окружение testpilot ставит `"$DSH_1C_ROOT/scripts/install_testpilot.sh"`;
+  интерпретатор выбирается правилом выбора (шаг 1 «Написание
+  e2e-теста»), путь и источник печатает `doctor`.
 
 ## Обмен двумя базами (T5)
 

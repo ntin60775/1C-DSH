@@ -3,7 +3,7 @@
 - Статус: open
 - Метки: bug
 - Источник: сессия
-- Проекция: —
+- Проекция: https://github.com/IngvarConsulting/unica/issues/3763
 
 ## Что не так
 
@@ -36,3 +36,10 @@ not_found / logical module owner descriptor is absent
 3. Регрессия: новая команда обработки в расширении + запись обработчика
    через `unica.apply`, затем проверка, что `ibcmd config import` проходит и
    команда открывает форму.
+
+## Сделано (контурная часть)
+
+- Ограничение и рецепт разового обхода — `skills/1c-contour/SKILL.md`,
+  раздел «Ограничения поверхности Unica»; якорный тест
+  `tests/test_unica_surface_limits.py`. Сам фикс — у поставщика Unica,
+  ишью `IngvarConsulting/unica#3763` открыто.

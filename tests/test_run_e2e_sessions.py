@@ -20,6 +20,8 @@
         18 провалов из 26 (лог прогона — в тикете).
 
 Стенды не поднимаются: тесты — обычные pytest-файлы временного проекта.
+Интерпретатор testpilot — фейковая обёртка: импорты pytest/onec_db/
+testpilot отвечают 0, прогон pytest и heredoc'ы идут настоящим python3.
 Маркер e2e_solo в них не литерал: его вешает conftest-заглушка хуком
 сбора по флагу SOLO — как плагин onec_db по фикстуре solo_base (контракт
 Т2). Поэтому реализация «статический греп по файлам вместо сбора» этот
@@ -36,6 +38,7 @@ PYTEST_ADDOPTS (`tests/_lib.script_env`); состояние контура из
 """
 import importlib.util
 import json
+import shlex
 import shutil
 import socket
 import subprocess
@@ -165,14 +168,22 @@ def make_proj(root: Path, *, solo: bool = True) -> int:
 	shutil.copy(RUN, sdir / "run_e2e.sh")
 	shutil.copy(REPO / "scripts" / "contour_paths.py", sdir / "contour_paths.py")
 	(sdir / "e2e_sweep.py").write_text(SWEEP_STUB, encoding="utf-8")
+	# фейковый интерпретатор: импорты testpilot отвечают 0, остальное — python3
+	py = root / "fakepy"
+	py.write_text(
+		"#!/bin/sh\n"
+		'if [ "$1" = "-c" ]; then exit 0; fi\n'
+		f'exec {shlex.quote(sys.executable)} "$@"\n', encoding="utf-8")
+	py.chmod(py.stat().st_mode | 0o755)
 	return port
 
 
 def run(root: Path, *args: str):
+	# Своё состояние контура: живой чужой 1c-db не влияет на выборку.
 	return subprocess.run(
 		["bash", str(root / ".pkg" / "scripts" / "run_e2e.sh"), *args],
 		capture_output=True, text=True, cwd=str(root), timeout=180,
-		env=script_env(TESTPILOT_PYTHON=sys.executable,
+		env=script_env(TESTPILOT_PYTHON=str(root / "fakepy"),
 		               PYTEST_DISABLE_PLUGIN_AUTOLOAD="1",
 		               PYTHONDONTWRITEBYTECODE="1",
 		               DSH_1C_STATE_DIR=str(root / ".state")))

@@ -3,7 +3,7 @@
 - Статус: open
 - Метки: bug
 - Источник: сессия
-- Проекция: —
+- Проекция: https://github.com/IngvarConsulting/unica/issues/3763
 
 ## Что не так
 
@@ -24,3 +24,10 @@ XML обработки не поправили файлом на `NavigationPane
 3. Регрессия: команда обработки в расширении + подсистема, после `apply`
    раздел виден в командном интерфейсе (testpilot), группа —
    `NavigationPanelOrdinary`.
+
+## Сделано (контурная часть)
+
+- Ограничение и рецепт разового обхода — `skills/1c-contour/SKILL.md`,
+  раздел «Ограничения поверхности Unica»; якорный тест
+  `tests/test_unica_surface_limits.py`. Сам фикс — у поставщика Unica,
+  ишью `IngvarConsulting/unica#3763` открыто.

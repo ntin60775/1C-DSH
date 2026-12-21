@@ -139,6 +139,20 @@ Python — stdlib без зависимостей; bash — стартеры и 
 инстансов допустимы. Доставка (`src/delivery/config.ts` → `resolveDb`)
 зеркалит правило.
 
+### Тест-контур: один интерпретатор и один прогон
+
+Интерпретатор testpilot выбирается одним правилом: `1c.testpilot.python`
+из `.dsh/1c/contour.json` (иначе `.dsh`), затем `TESTPILOT_PYTHON`, затем
+существующие стандартные пути venv и pipx; поиска по `PATH` нет.
+Резолвер — `scripts/contour_paths.py`, зеркало — `src/delivery/config.ts`.
+MCP-запись `1c-testpilot` и pytest (`scripts/run_e2e.sh` [профиль]
+[TESTS…]) используют один интерпретатор — выбранный правилом. Один и
+тот же интерпретатор в дереве гарантирует ключ `1c.testpilot.python`;
+`TESTPILOT_PYTHON` и `DSH_1C_TESTPILOT` видны только получившему их
+процессу. Shebang скрипта его не выбирает. Выбранный путь, источник и
+команду прогона печатает `doctor`, он же проверяет импорт `pytest`,
+`onec_db`, `testpilot`; `init_worktree.sh` проверяет целевое дерево.
+
 ### Шаблоны и workflow
 
 - `templates/`: `agents-section.md` (секция AGENTS.md проекта между маркерами
@@ -162,7 +176,7 @@ Python — stdlib без зависимостей; bash — стартеры и 
 | `1c-bsl-code-style` (пак стиля) | вендор в `.dsh/1c/skills/1c-bsl-code-style` | подъём доставкой контура; чекер гейта `bsl-style-gate` резолвится из `contour.json → style.pack`; приоритет пака над стандартами и стат-анализом; doctor `project.style-missing` |
 | `1c-ssl-skills` (архивный скилл bsp, зеркало, MIT) | выведен из контура: снимок `v0.18.1`, путь `~/home/dev/personal/1c-ssl-skills` | не вендорится и не доставляется; API БСП — индекс Unica и скилл `1c-bsp-api` |
 | Unica (внешний плагин) | бандл `@ingvarconsulting/unica` в профиле DSH: инструменты, 50 скиллов, рантайм | пин — `unica.yaml`; doctor и `unica_ping.py` сверяют манифест бандла; [UNICA.md](../UNICA.md) |
-| `1c-testpilot` (AGPL, тексты не заимствуются) | команда глобально на машину, venv | MCP-запись `1c-testpilot` доставки: абсолютный путь установки, подмена `DSH_1C_TESTPILOT`; `install_testpilot.sh`; профили — `.dsh/1c/testpilot/profiles.yaml` |
+| `1c-testpilot` (AGPL, тексты не заимствуются) | команда глобально на машину, venv | MCP-запись `1c-testpilot`: выбранный правилом интерпретатор + скрипт `DSH_1C_TESTPILOT` (умолчание — глобальная установка), тот же интерпретатор у `run_e2e.sh`; `install_testpilot.sh`; профили — `.dsh/1c/testpilot/profiles.yaml` |
 | `1c-mcp-toolkit` (GPL, тексты не заимствуются) | станция: venv прокси на машину | MCP-запись `1c-db` (+ инстансы из `db-instances.yaml`); на Linux сервер живёт в python-прокси, клиент 1С ходит long-poll'ом; `install_1c_mcp_proxy.sh`, `start_1c_db.sh` |
 | `kd-rules-mcp` (MIT) | станция на машину из `vendor/` | MCP-запись `1c-kd`; [KD-RULES.md](../KD-RULES.md) |
 | `ontoship-team-1c` (стековый бандл) | профиль DSH | потребитель доставки: объявляет свои пресеты; плагин доставки не копирует |
@@ -195,7 +209,8 @@ Python — stdlib без зависимостей; bash — стартеры и 
 |---|---|---|
 | `DSH_1C_ROOT` | корень пакета контура для скриптов и скиллов; доставка публикует как переменную промпта | `src/delivery/index.ts` |
 | `DSH_1C_STATE_DIR` | корень состояния, умолчание `~/.dsh/state/1c` | `src/state.ts`, скрипты |
-| `DSH_1C_TESTPILOT` | подмена команды 1c-testpilot; умолчание — абсолютный путь глобальной установки | `src/delivery/config.ts`, `scripts/doctor.py` |
+| `DSH_1C_TESTPILOT` | путь к скрипту 1c-testpilot (исполняется выбранным интерпретатором); умолчание — абсолютный путь глобальной установки | `src/delivery/config.ts`, `scripts/doctor.py` |
+| `TESTPILOT_PYTHON` | явный интерпретатор testpilot, когда ключ `1c.testpilot.python` не задан; уступает ключу | `scripts/contour_paths.py`, `src/delivery/config.ts`, `scripts/run_e2e.sh` |
 | `1C_STYLE_ENGINE` | подмена движка стиля; порядок резолва — переменная → `bsl-style-engine` в PATH → скрипт пака | `src/style-checker.ts` |
 | `KD_RULES_STATION` | путь станции КД; умолчание — `~/.local/share/1c-dsh/kd-rules-mcp` | `src/gates/kd-session-start.ts`, `scripts/install_kd_rules.sh` |
 | `KD_START_SCRIPT` | подмена скрипта старта станции КД (тестовый шов и нестандартная поставка) | `src/gates/kd-session-start.ts` |

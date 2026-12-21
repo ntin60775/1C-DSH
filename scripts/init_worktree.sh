@@ -34,6 +34,12 @@
 #   7. --share-base: пишет .dsh/1c/db-share строкой realpath(корень) и
 #      предупреждает, если файл не покрыт git-ignore
 #   8. Проверяет результат и при ошибке печатает точный список недостающего
+#   9. Проверяет тестовое окружение testpilot резолвером целевого дерева
+#      (contour.json дерева, TESTPILOT_PYTHON, стандартные venv/pipx) и
+#      импорт модулей testpilot (перечень contour_paths.TESTPILOT_MODULES);
+#      неготовность — WARN без отказа
+#      инициализации. Печатает готовую команду run_e2e.sh с корнем дерева
+#      и абсолютным путём пакета.
 #
 # НЕ делает (в отличие от канона omp): не ставит плагины — контур живёт в
 # пакете DSH на машине ($DSH_1C_ROOT), проектные данные попадают в ворктри
@@ -601,6 +607,73 @@ share)
 	echo "Напоминание: без своего стенда и без db-share адрес 1c-db в ворктри появится после подъёма своего стенда: bash \"\$DSH_1C_ROOT/scripts/start_1c_db.sh\" \"$WORKTREE\""
 	;;
 esac
+
+# 9. Тестовое окружение testpilot: интерпретатор выбирается резолвером по
+# contour.json целевого дерева (не основного), затем TESTPILOT_PYTHON и
+# стандартные venv/pipx; выбор и проверка — contour_paths, второй копии
+# правила нет. Неготовность — WARN, инициализация не падает. Команда
+# прогона печатается всегда: корень дерева и абсолютный путь пакета.
+echo ""
+echo "=== Тестовое окружение testpilot ==="
+TP_ENV="$(python3 - "$SELF_DIR" "$WORKTREE" <<'PY'
+import shlex, sys
+sys.path.insert(0, sys.argv[1])
+import contour_paths
+item = contour_paths.resolve_testpilot_python(sys.argv[2])
+print("TP_PY=" + shlex.quote(item["python"] or ""))
+print("TP_SOURCE=" + shlex.quote(item["source"] or ""))
+print("TP_REASON=" + shlex.quote(item["reason"] or ""))
+print("TP_OK=" + ("1" if item["ok"] else "0"))
+print("TP_MODULES=" + shlex.quote(" ".join(contour_paths.TESTPILOT_MODULES)))
+PY
+)" || TP_ENV="TP_PY='' TP_SOURCE='не задано' TP_REASON='резолвер contour_paths.py не выполнен' TP_OK=0 TP_MODULES=''"
+eval "$TP_ENV"
+TP_MODULE_LIST=()
+if [[ -n "${TP_MODULES:-}" ]]; then
+	read -r -a TP_MODULE_LIST <<< "$TP_MODULES"
+fi
+TP_MODULES_TEXT=""
+for MODULE in "${TP_MODULE_LIST[@]}"; do
+	TP_MODULES_TEXT="${TP_MODULES_TEXT:+$TP_MODULES_TEXT, }$MODULE"
+done
+TP_READY=0
+TP_MISSING=""
+TP_IMPORT_ERRORS=""
+if [[ "${TP_OK:-0}" == "1" ]]; then
+	TP_READY=1
+	for MODULE in "${TP_MODULE_LIST[@]}"; do
+		if IMPORT_ERR="$("$TP_PY" -c "import $MODULE" 2>&1)"; then
+			continue
+		fi
+		TP_READY=0
+		IMPORT_LAST="$(printf '%s\n' "$IMPORT_ERR" | tail -n 1)"
+		if [[ "$IMPORT_ERR" == *"No module named"* ]]; then
+			TP_MISSING="${TP_MISSING:+$TP_MISSING, }$MODULE"
+		else
+			TP_IMPORT_ERRORS="${TP_IMPORT_ERRORS:+$TP_IMPORT_ERRORS; }$MODULE: ${IMPORT_LAST:-импорт завершился с ошибкой}"
+		fi
+	done
+fi
+if [[ $TP_READY -eq 1 ]]; then
+	echo "✓ интерпретатор testpilot: $TP_PY ($TP_SOURCE); модули $TP_MODULES_TEXT — есть"
+elif [[ "${TP_OK:-0}" != "1" ]]; then
+	TP_REASON_TEXT="${TP_REASON:-отказ резолвера}"
+	TP_HINT=""
+	if [[ "$TP_REASON_TEXT" != *"scripts/install_testpilot.sh"* ]]; then
+		TP_HINT="; поставь окружение: scripts/install_testpilot.sh"
+	fi
+	echo "⚠ WARN: интерпретатор testpilot: $TP_PY ($TP_SOURCE) — $TP_REASON_TEXT; модули не проверены${TP_MODULES_TEXT:+ ($TP_MODULES_TEXT)}$TP_HINT" >&2
+else
+	TP_DETAIL=""
+	if [[ -n "$TP_MISSING" ]]; then
+		TP_DETAIL="нет модулей: $TP_MISSING"
+	fi
+	if [[ -n "$TP_IMPORT_ERRORS" ]]; then
+		TP_DETAIL="${TP_DETAIL:+$TP_DETAIL; }ошибка импорта: $TP_IMPORT_ERRORS"
+	fi
+	echo "⚠ WARN: интерпретатор testpilot: $TP_PY ($TP_SOURCE) — $TP_DETAIL; поставь окружение: scripts/install_testpilot.sh" >&2
+fi
+echo "Команда прогона: cd \"$WORKTREE\" && bash \"$SELF_DIR/run_e2e.sh\" [профиль] [TESTS…]"
 
 echo ""
 echo "Воркспейс готов. Проверь: unica.project.status { \"cwd\": \"$WORKTREE\" }"

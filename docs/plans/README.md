@@ -16,10 +16,6 @@ updated: 2026-12-21
 
 ## Открытые
 
-- [worktree-test-python.md](worktree-test-python.md) — один интерпретатор
-  testpilot для pytest и MCP: резолвер `1c.testpilot.python`, единая
-  команда `run_e2e.sh`, проверки `doctor` и `init_worktree.sh`; контракт
-  роли механика — отдельно. План-гейт 21.12.
 - [worktree-db-url.md](worktree-db-url.md) — адрес 1c-db из ворктри:
   свой стенд, `db-share` или отказ во всех инструментах и шаблоне теста;
   явный адрес проходит то же правило, `doctor` — FAIL.
@@ -36,6 +32,14 @@ updated: 2026-12-21
 
 ## Завершённые
 
+- [unica-surface-limits.md](unica-surface-limits.md) — ограничения
+  поверхности Unica в контурных скиллах и docs: точное ограничение и
+  рецепт разового обхода на каждое, проекции ишью в Unica.
+  План-гейт 21.12, Т1 принят, юнит закрыт 21.12.
+- [worktree-test-python.md](worktree-test-python.md) — один интерпретатор
+  testpilot для pytest и MCP: резолвер `1c.testpilot.python`, единая
+  команда `run_e2e.sh`, проверки `doctor` и `init_worktree.sh`; контракт
+  роли механика — отдельно. План-гейт 21.12, закрыт 21.12.
 - [unica-018-dsh-030.md](unica-018-dsh-030.md) — контур на DSH `0.3.0-rc.2`:
   Unica 0.18.0, testpilot 1.10.0, канон 12 инструментов, смоук на
   `erp-demo`, запись поставщику Unica (ишью #3742). План-гейт 17.12,

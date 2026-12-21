@@ -16,7 +16,7 @@
  */
 
 import { createHash } from 'node:crypto'
-import { mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -110,6 +110,20 @@ function writeLocal(root: string, layer: Readonly<Record<string, unknown>>): voi
   const dir = join(root, '.dsh', '1c')
   mkdirSync(dir, { recursive: true })
   writeFileSync(join(dir, 'contour.local.json'), JSON.stringify(layer))
+}
+
+/** `contour.json` проекта: ключ интерпретатора и прочие входы. */
+function writeContour(root: string, contour: Readonly<Record<string, unknown>>): void {
+  const dir = join(root, '.dsh', '1c')
+  mkdirSync(dir, { recursive: true })
+  writeFileSync(join(dir, 'contour.json'), JSON.stringify(contour))
+}
+
+/** Фейковый исполняемый интерпретатор: файл с битом исполнения. */
+function writePython(path: string): void {
+  mkdirSync(join(path, '..'), { recursive: true })
+  writeFileSync(path, '#!/bin/sh\nexit 0\n')
+  chmodSync(path, 0o755)
 }
 
 /** Запись реестра портов: pid — живой процесс теста, treeKey считает тест. */
@@ -411,6 +425,49 @@ describe('доставка контура', () => {
     } finally {
       tree.cleanup()
       owner.cleanup()
+    }
+  })
+
+  it('1c-testpilot: command — выбранный Python из ключа, args — скрипт testpilot', async () => {
+    // spec: docs/plans/worktree-test-python.md, Г2 — MCP-запись монтируется
+    // как «Python + скрипт»: интерпретатор выбирает ключ contour.json, shebang
+    // скрипта его не выбирает.
+    const tree = projectTree()
+    const previous = process.env['DSH_1C_TESTPILOT']
+    try {
+      const python = join(tree.root, 'tools', 'python')
+      writePython(python)
+      writeContour(tree.root, { '1c': { testpilot: { python } } })
+      const script = '/opt/testpilot/bin/1c-testpilot'
+      process.env['DSH_1C_TESTPILOT'] = script
+      const stand = harness({ cwd: tree.root })
+      await stand.emit('agent/created', { agent: stand.agent('s1', 'standard') })
+      await settle(() => stand.mounts.length === 4)
+      const mount = stand.mounts.find((item) => item.config['serverName'] === '1c-testpilot')
+      expect(mount?.config['command']).toBe(python)
+      expect(mount?.config['command']).not.toBe(script)
+      expect(mount?.config['args']).toEqual([script])
+    } finally {
+      if (previous === undefined) delete process.env['DSH_1C_TESTPILOT']
+      else process.env['DSH_1C_TESTPILOT'] = previous
+      tree.cleanup()
+    }
+  })
+
+  it('skip: ключ интерпретатора не добавляет 1c-testpilot в пропущенном ворктри', async () => {
+    // spec: docs/plans/worktree-test-python.md, Г2 — при stand-skip строка
+    // 1c-testpilot не монтируется целиком даже при заданном ключе.
+    const tree = worktreeTree()
+    try {
+      const python = join(tree.root, 'tools', 'python')
+      writePython(python)
+      writeContour(tree.root, { '1c': { testpilot: { python } } })
+      const stand = harness({ cwd: tree.root })
+      await stand.emit('agent/created', { agent: stand.agent('s1', 'standard') })
+      expect(mountNames(stand)).toEqual(['1c-kd'])
+      expect(stand.mounts.some((item) => item.config['command'] !== undefined)).toBe(false)
+    } finally {
+      tree.cleanup()
     }
   })
 })

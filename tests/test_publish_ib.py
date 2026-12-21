@@ -17,6 +17,7 @@ infobase.id из DoNotCopy.txt вместо случайного, предсоз
 import os
 import re
 import shutil
+import socket
 import subprocess
 import sys
 import tempfile
@@ -34,11 +35,19 @@ UUID_RE = re.compile(
 TEST_PORT = 8499
 
 
-def sh(script: Path, cwd: Path, *args: str):
+def free_port() -> int:
+	with socket.socket() as sock:
+		sock.bind(("127.0.0.1", 0))
+		return sock.getsockname()[1]
+
+
+def sh(script: Path, cwd: Path, *args: str, env_extra=None):
+	env = dict(os.environ, PUBLISH_IBSRV="/bin/true")
+	env.update(env_extra or {})
 	return subprocess.run(
 		["bash", str(script), *args],
 		capture_output=True, text=True, cwd=str(cwd),
-		env=dict(os.environ, PUBLISH_IBSRV="/bin/true"),
+		env=env,
 	)
 
 
@@ -60,8 +69,15 @@ def main():
 		proj = tmp / "proj"
 		(proj / ".dsh" / "1c").mkdir(parents=True)
 		(proj / "v8project.yaml").write_text(MARKER_YAML, encoding="utf-8")
+		# Правило адреса 1c-db (юнит worktree-db-url): желаемый адрес —
+		# свой свободный порт, состояние изолировано; 6003 не занимается.
+		port = free_port()
 		(proj / ".dsh" / "1c" / "contour.json").write_text(
-			'{"1c": {"publish": {"port": %d}}}' % TEST_PORT, encoding="utf-8")
+			'{"1c": {"publish": {"port": %d}}, '
+			'"1c_db": {"url": "http://127.0.0.1:%d/mcp"}}'
+			% (TEST_PORT, port), encoding="utf-8")
+		state = tmp / "state"
+		state.mkdir()
 		pub = fake_package(proj)
 		run = proj / ".pkg" / "scripts" / "run_e2e.sh"
 
@@ -106,7 +122,8 @@ def main():
 		# 4. валидация не даёт ложного срабатывания на настоящем проекте:
 		#    из КОРНЯ проекта run_e2e проходит ROOT-проверку и падает дальше
 		#    на своей следующей (нет profiles.yaml → bootstrap-канон)
-		r = sh(run, proj, "main")
+		r = sh(run, proj, "main",
+		       env_extra={"DSH_1C_STATE_DIR": str(state)})
 		_lib.check(
 			"run_e2e в контурном проекте из его корня проходит ROOT-валидацию (падает дальше на profiles)",
 			r.returncode == 2 and "profiles.yaml" in r.stderr and "не похож" not in r.stderr,

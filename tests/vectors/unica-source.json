@@ -302,6 +302,19 @@
     }
   },
   {
+    "id": "bash-sed-read-src",
+    "describe": "sed без -i читает исходник и не блокируется",
+    "call": {
+      "tool": "bash",
+      "args": {
+        "command": "sed -n '1,140p' src/cfe/Расширение/Forms/Форма/Ext/Form/Module.bsl"
+      }
+    },
+    "expect": {
+      "decision": "allow"
+    }
+  },
+  {
     "id": "bash-sed-flag-cluster",
     "describe": "кластер флагов -ie по исходнику блокируется",
     "call": {

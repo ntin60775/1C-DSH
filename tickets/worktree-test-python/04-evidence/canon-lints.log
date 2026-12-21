@@ -1,0 +1,28 @@
+$ git rev-parse HEAD
+91247f180f22f4304c844f06b3c77a2365b16855
+
+$ python3 scripts/lint_skill_frontmatter.py
+ок: 19 скилл(ов)/команд без замечаний
+$? = 0
+
+$ python3 scripts/lint_skill_frontmatter.py .agents/skills
+ок: 12 скилл(ов)/команд без замечаний
+$? = 0
+
+$ python3 .agents/skills/kb-search/gitmark.py lint --strict
+
+[32m✓ чисто[0m  (332 файлов · —)
+$? = 0
+
+# Базовый прогон линтов на cbce4df (К4.2: охранник на базе зелёный; без изменения ветки)
+$ BASE=cbce4df; TMP=$(mktemp -d); git archive "$BASE" | tar -x -C "$TMP"
+$ (cd "$TMP" && python3 scripts/lint_skill_frontmatter.py)
+ок: 19 скилл(ов)/команд без замечаний
+$? = 0
+$ (cd "$TMP" && python3 scripts/lint_skill_frontmatter.py .agents/skills)
+ок: 12 скилл(ов)/команд без замечаний
+$? = 0
+$ (cd "$TMP" && python3 .agents/skills/kb-search/gitmark.py lint --strict)
+
+[32m✓ чисто[0m  (332 файлов · —)
+$? = 0

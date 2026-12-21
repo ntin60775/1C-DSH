@@ -3,7 +3,7 @@ node_type: reference
 title: Unica: установка, версии, скиллы и MCP
 service: _platform
 status: active
-updated: 2026-12-18
+updated: 2026-12-21
 links:
   relates_to: [dsh-install.md, dsh-gates.md]
   implemented_by: [../unica.yaml, ../scripts/unica_bundle.py, ../scripts/unica_ping.py, ../src/unica-daemon.ts]
@@ -403,6 +403,33 @@ Unica; контур его обходит, не правя ни плагин, н
   останавливает `ibcmd` отказом `infobase_busy` до запуска; отказ не
   зависит от исполнителя и не снимается чужим пользователем или
   невидимым списком процессов.
+
+### Ограничения поверхности Unica, ждущие фикса
+
+Фикс — у поставщика Unica; контур срок не обещает.
+Список актуален для установленной версии Unica. Рецепты обхода — в
+разделе «Ограничения поверхности Unica» скилла `1c-contour`.
+
+- **Модуль команды объекта метаданных.** Запись модуля через
+  `unica.apply` отказывает `not_found / logical module owner descriptor is
+  absent` — [ишью 07](../issues/07-unica-commandmodule-bsl.md),
+  [Unica #3763](https://github.com/IngvarConsulting/unica/issues/3763).
+- **Поле-индикатор.** `item.add` не создаёт `ProgressBarField`
+  (`ПолеИндикатора`) — [ишью 10](../issues/10-unica-progressbar-field.md),
+  [Unica #3764](https://github.com/IngvarConsulting/unica/issues/3764).
+- **Группа команд.** Команды обработки в подсистеме получают
+  `FormNavigationPanelGoTo` вместо нужной `NavigationPanelOrdinary`;
+  `command.set` не задаёт `Group` —
+  [ишью 08](../issues/08-unica-command-group.md),
+  [Unica #3763](https://github.com/IngvarConsulting/unica/issues/3763).
+- **Видимость подсистемы.** Раздел не появляется в командном интерфейсе
+  без `SubsystemsVisibility` в корневом файле командного интерфейса —
+  [ишью 09](../issues/09-unica-subsystem-visibility.md),
+  [Unica #3763](https://github.com/IngvarConsulting/unica/issues/3763).
+- **Общая команда.** `CommonCommand` не задаёт `Group` и синоним и не
+  удаляется поверхностью —
+  [ишью 11](../issues/11-unica-commoncommand.md),
+  [Unica #3765](https://github.com/IngvarConsulting/unica/issues/3765).
 
 ## Траблшутинг
 

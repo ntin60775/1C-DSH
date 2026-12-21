@@ -1,0 +1,109 @@
+$ python3 tests/test_unica_surface_limits.py
+  OK  якоря spec есть в спеке
+
+все проверки прошли
+exit=0
+
+$ python3 tests/test_unica_versions.py
+  OK  битый yaml — ошибка
+
+все проверки прошли
+exit=0
+
+$ python3 scripts/lint_skill_frontmatter.py
+ок: 19 скилл(ов)/команд без замечаний
+exit=0
+
+$ python3 scripts/lint_skill_frontmatter.py .agents/skills
+ок: 12 скилл(ов)/команд без замечаний
+exit=0
+
+$ python3 .agents/skills/kb-search/gitmark.py lint --strict
+
+[32m✓ чисто[0m  (351 файлов · —)
+exit=0
+
+$ pnpm test
+
+ Test Files  26 passed (26)
+      Tests  624 passed (624)
+   Start at  17:33:12
+   Duration  4.03s (transform 1.58s, setup 0ms, collect 4.46s, tests 5.52s, environment 6ms, prepare 2.79s)
+
+exit=0
+
+$ pnpm typecheck
+$ tsc -p tsconfig.json --noEmit
+exit=0
+
+$ python3 tests/test_no_designer.py
+  OK  скрипты epf не создают ИБ
+
+no-designer: всё зелёное
+exit=0
+
+$ python3 tests/test_ops_truth.py
+  OK  3: закрытые юниты не в «Открытых»
+
+все проверки прошли
+exit=0
+
+$ python3 tests/test_unica_worktree_skill.py
+  OK  docs/UNICA.md ссылается на скилл
+
+все проверки прошли
+exit=0
+
+$ python3 tests/test_unica_artifacts_skill.py
+  OK  doctor ссылается на скилл
+
+все проверки прошли
+exit=0
+
+$ grep .forbidden-names.txt по поставляемому слою (чеклист AGENTS.md)
+совпадений нет
+exit=1
+
+$ git diff --name-only main...HEAD
+docs/UNICA.md
+skills/1c-contour/SKILL.md
+templates/agents-section.md
+tests/test_unica_surface_limits.py
+tickets/unica-surface-limits/01-evidence/checks.log
+tickets/unica-surface-limits/01-evidence/issues-index.log
+tickets/unica-surface-limits/01-evidence/surface-limits-texts.log
+tickets/unica-surface-limits/01-surface-limits-texts.md
+exit=0
+
+$ git diff --unified=0 main...HEAD -- issues/README.md docs/plans/README.md
+exit=0
+
+--- Полный python-набор: цикл tests/test_*.py
+провалено файлов: 0
+
+--- Мутационная проба Г4: временный коммит с правкой в src/ и чужой строкой в docs/plans/README.md
+$ git diff --name-only main...HEAD
+docs/UNICA.md
+docs/plans/README.md
+skills/1c-contour/SKILL.md
+src/paths.ts
+templates/agents-section.md
+tests/test_unica_surface_limits.py
+tickets/unica-surface-limits/01-evidence/checks.log
+tickets/unica-surface-limits/01-evidence/issues-index.log
+tickets/unica-surface-limits/01-evidence/surface-limits-texts.log
+tickets/unica-surface-limits/01-surface-limits-texts.md
+
+$ git diff --unified=0 main...HEAD -- docs/plans/README.md
+diff --git a/docs/plans/README.md b/docs/plans/README.md
+index d723408..ee69dd5 100644
+--- a/docs/plans/README.md
++++ b/docs/plans/README.md
+@@ -88,0 +89,2 @@ updated: 2026-12-21
++
++- Мутационная проба границ: чужая строка.
+
+$ git reset --hard <база пробы>; git status --short
+ M tickets/unica-surface-limits/01-evidence/checks.log
+HEAD: fa1287e docs(unit): логи доказательств T1 с базовой краснотой и пробами
+

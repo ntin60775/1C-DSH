@@ -3,6 +3,9 @@
 		"profile": "main"
 	},
 	"1c": {
+		"testpilot": {
+			"python": ""
+		},
 		"publish": {
 			"port": 8414,
 			"ibsrv": "distrobox:auto",

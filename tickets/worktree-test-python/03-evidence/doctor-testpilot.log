@@ -1,0 +1,590 @@
+$ git rev-parse HEAD
+ae832e620083b17b0a22ce262340fa3761f0e4cb
+
+$ python3 tests/test_doctor.py
+  OK  здоровая установка — exit 0
+  OK  --json валиден и без человеческих строк
+  OK  --json содержит поле bundle
+  OK  --json содержит поле delivery
+  OK  --json содержит поле skills
+  OK  --json содержит поле mcp
+  OK  --json содержит поле layout
+  OK  --json содержит поле project
+  OK  --json: bundle ok с профилем и одной хост-строкой
+  OK  --json: доставка хостом, умолчание standard не требуется
+  OK  --json: скиллов 16 из 16
+  OK  --json: бандл Unica — манифест по yaml и 50 скиллов
+  OK  --no-ping не запускает bootstrap бандла
+  OK  mcp.db-down называет бюджет реконнекта, ложного обещания нет
+  OK  --json: раскладка .dsh/1c
+  OK  здоровая установка — ни одного FAIL
+  OK  реестр: запись совпадает с фактом — project ok
+  OK  реестр: doctor дописал свой вердикт
+  OK  здоровая установка — человеческий вывод без FAIL
+  OK  Т3: готовое окружение — OK с путём, источником, импортами и командой
+  OK  Т3: --json у 1c-testpilot поля python/pythonSource
+  OK  Т3: человеческий вывод называет интерпретатор и команду
+  OK  Т3: отсутствующий интерпретатор — FAIL с путём и источником
+  OK  Т3: неисполняемый путь ключа — FAIL с путём и источником
+  OK  Т3: явно невалидный путь при живом venv не подменён
+  OK  Т3: нет модуля pytest — FAIL с модулем и подсказкой
+  OK  Т3: нет модуля pytest — JSON несёт кандидата
+  OK  Т3: нет модуля onec_db — FAIL с модулем и подсказкой
+  OK  Т3: нет модуля onec_db — JSON несёт кандидата
+  OK  Т3: нет модуля testpilot — FAIL с модулем и подсказкой
+  OK  Т3: нет модуля testpilot — JSON несёт кандидата
+  OK  Т3: скрипт testpilot отсутствует — FAIL с путём и источником
+  OK  Т3: скрипт testpilot не читается — FAIL с путём и источником
+  OK  Т3: пробный --help с ненулевым кодом — FAIL
+  OK  Т3: FAIL пробного скрипта — state сервера не ok
+  OK  Т3: пробный --help с таймаутом — FAIL по таймауту
+  OK  Т3: битый contour.json — FAIL с именем файла
+  OK  testpilot только в PATH — резолвится, без FAIL mcp
+  OK  профиль testpilot — битый относительный: FAIL mcp.testpilot-base
+  OK  профиль testpilot — битый относительный: поля профиля согласованы
+  OK  профиль testpilot — битый относительный: имя и сырой base в тексте
+  OK  профиль testpilot — битый с inline-комментарием: FAIL mcp.testpilot-base
+  OK  профиль testpilot — битый с inline-комментарием: поля профиля согласованы
+  OK  профиль testpilot — битый с inline-комментарием: имя и сырой base в тексте
+  OK  профиль testpilot — два битых профиля: FAIL mcp.testpilot-base
+  OK  профиль testpilot — два битых профиля: поля профиля согласованы
+  OK  профиль testpilot — два битых профиля: имя и сырой base в тексте
+  OK  профиль testpilot — правильный относительный: rc 0 и не FAIL
+  OK  профиль testpilot — правильный абсолютный: rc 0 и не FAIL
+  OK  профиль testpilot — server: true: rc 0 и не FAIL
+  OK  профиль testpilot — серверная строка: rc 0 и не FAIL
+  OK  профиль testpilot — без base: rc 0 и не FAIL
+  OK  T2 desktop — нет ключа: FAIL mcp.testpilot-desktop
+  OK  T2 desktop — desktop: default: FAIL mcp.testpilot-desktop
+  OK  T2 desktop — desktop: isolated: не FAIL
+  OK  T2 desktop — server без ключа: не FAIL
+  OK  T2 display — мёртвый адрес: FAIL mcp.display-visible с адресом
+  OK  T2 display — ключа нет: WARN, не FAIL
+  OK  T2 display — ключ в contour.json: WARN о переносе и FAIL мёртвого
+  OK  T2 display — нечитаемый local: fail-closed mcp.records, не трейсбек
+  OK  T2 display — адрес не :N: FAIL mcp.display-visible
+  OK  профиль testpilot — нечитаемый файл: WARN, не трейсбек
+  OK  doctor не импортирует deploy_recon (критерий приёмки)
+  OK  doctor не знает project.bsp-missing (пак выведен)
+  OK  пресет-копия — exit 1
+  OK  пресет-копия — код delivery.preset-copy
+  OK  пресет-копия — FAIL только в разделе delivery
+  OK  пресет-копия — bundle.rows не считает вложенные id конфига
+  OK  пресет-копия — причина в человеческом выводе
+  OK  MCP не поднялся — exit 1
+  OK  MCP не поднялся — код mcp.testpilot-missing
+  OK  MCP не поднялся — FAIL только в разделе mcp
+  OK  MCP не поднялся — причина в человеческом выводе
+  OK  MCP не поднялся — message раздела соответствует коду
+  OK  скиллов ноль — exit 1
+  OK  скиллов ноль — код skills.none
+  OK  скиллов ноль — FAIL только в разделе skills
+  OK  скиллов ноль — причина в человеческом выводе
+  OK  три фикстуры — три разных кода причин
+  OK  умолчание 1c — exit 0 (WARN, не FAIL)
+  OK  умолчание 1c — код delivery.stale-default
+  OK  home-слой перекрывает профиль: selectedDefault 1c
+  OK  профильный слой не перебивает home: ok, default standard
+  OK  --profile с пробелом применяется, exit 0
+  OK  неизвестный флаг — exit 2 и причина в stderr
+  OK  входы контура не найдены — WARN layout.missing, exit 0
+  OK  T4: локальная база без маркера — контур test (locality), не prod
+  OK  T4 P1: doctor маскирует Usr/Pwd в контуре
+  OK  T4 P2.4: не-UTF8 маркер — prod/marker, exit 0
+  OK  T4 P3.8: цикл ссылок в File= — prod/locality, doctor жив
+  OK  T4/T5: цикл ссылок в db-share — FAIL share, свой контур, doctor жив
+  OK  неизвестный профиль — bundle.no-profile
+  OK  bundle в зависимостях, но не в bundles — bundle.not-enabled
+  OK  v8project 0.15: builder отвергнут — project.schema
+  OK  нет пинов ibcmd — WARN project.providers-pins
+  OK  чужой исполнитель — FAIL project.providers-policy
+  OK  полные пины ibcmd — project ok
+  OK  неполная топология — FAIL с ритуалом 1c-project-layout
+  OK  корень состояния взят из DSH_1C_STATE_DIR
+  OK  инстансы: дубль канала и дисплея — FAIL mcp.instances
+  OK  канал без клиента — WARN mcp.db-no-client
+  OK  канал без клиента — названы канал из contour.json и ожидание
+  OK  канал без клиента — --json несёт канал и last_seen_at
+  OK  свежий last_seen_at — WARN mcp.db-no-client нет
+  OK  свежий last_seen_at — --json несёт значение канала
+  OK  эндпоинт 404 — liveness жив, WARN канала и mcp.db-down нет
+  OK  канал инстанса без клиента — WARN с именем канала
+  OK  реестра нет — WARN project.registry-missing, exit 0
+  OK  реестра нет — запись не создана
+  OK  реестр разошёлся: раскладка — WARN project.registry-diverged
+  OK  битый реестр — WARN project.registry-unreadable, exit 0
+  OK  контур не развёрнут: запись none подтверждена (registry ok)
+  OK  бандла Unica нет — exit 1 и FAIL mcp.unica-plugin-missing
+  OK  бандла Unica нет — FAIL только в разделе mcp
+  OK  битый манифест бандла — FAIL mcp.unica-plugin-missing
+  OK  битый манифест бандла — FAIL только в разделе mcp
+  OK  манифест расходится с yaml — FAIL mcp.unica-version
+  OK  манифест расходится с yaml — названы ключ и оба значения
+  OK  тег манифеста расходится с yaml — release.tag и оба значения
+  OK  скиллов бандла не 50 — WARN mcp.unica-skills, exit 0
+  OK  скиллов бандла не 50 — счёт назван
+  OK  кэша рантаймов нет — WARN mcp.unica-runtimes-missing, exit 0
+  OK  кэша рантаймов нет — назван первый вызов
+  OK  бандл на прежней версии — FAIL mcp.unica-version
+  OK  бандл на прежней версии — причина называет yaml и обе версии
+  OK  живой ping запускает bootstrap бандла
+  OK  живая версия ядра совпадает с yaml — mcp не fail
+  OK  живой ping отвечает ok
+  OK  живой ping без dependencies.install — FAIL mcp.unica-ping
+  OK  отбор: DESIGNER с путём проекта отобран
+  OK  отбор: чужой путь не отобран
+  OK  отбор: ENTERPRISE не отобран
+  OK  отбор: относительный File= не утверждается
+  OK  отбор: не-1cv8 не отобран
+  OK  отбор: база origin вне build отобрана
+  OK  --fix дописывает недостающие пины ibcmd
+  OK  --fix действие fix.providers названо
+  OK  --fix rc 0 (недостающие пины были WARN)
+  OK  --fix повтор идемпотентен (actions пусты)
+  OK  --fix повтор не меняет файл
+  OK  --fix чужой провайдер не перетирается
+  OK  --fix конфликт назван (код и conflicts)
+  OK  --fix конфликт даёт rc 1
+  OK  без --fix файлы не меняются
+  OK  без --fix поля fix нет
+  OK  --fix просроченный замок убран
+  OK  --fix живой замок остался
+  OK  --fix действие fix.ib-locks названо
+  OK  --help показывает --fix
+  OK  пин платформы — install-root: project ok
+  OK  пин платформы — bin-dir: project ok
+  OK  пин платформы — shim-dir: fail project.platform-pin-shape
+  OK  пин платформы — version-mismatch: fail project.platform-pin-version
+  OK  пин платформы — no-strict: warn project.platform-pin-strict
+  OK  пин платформы — путь на файл: FAIL project.platform-pin-shape
+  OK  T5 local — чужой root в ворктри: FAIL contour.foreign-local
+  OK  T5 local — чужой root: оба пути и рецепт в тексте
+  OK  T5 local — --json: чужой root и verified false
+  OK  T5 local — ворктри без root: FAIL contour.local-no-root
+  OK  T5 local — ворктри без root: «унаследованная копия» и рецепт
+  OK  T5 local — основное дерево без root: WARN contour.local-no-root, rc 0
+  OK  T5 local — основное без root: перезапуск стенда и желаемый url
+  OK  T5 local — основное без root: --json local root null, verified false
+  OK  T5 миграция — строка «ждут перезапуска стенда (local без root): 1»
+  OK  T5 local — свой root: verified true и root дерева в --json
+  OK  T5 local — свой root: ok-строка, FAIL local нет
+  OK  T5 --json: локальная без маркера — контур test/locality
+  OK  T5 --fix — унаследованный local ворктри удалён
+  OK  T5 --fix — строка отчёта на файл с абсолютным путём
+  OK  T5 --fix — первый прогон диагностирует FAIL (rc 1)
+  OK  T5 --fix — второй прогон: FAIL исчез, действий нет
+  OK  T5 --fix — чужой root в ворктри тоже унаследован и удалён
+  OK  T5 --fix — local основного дерева автоматически не удалён
+  OK  T5 --fix — в отчёте нет удаления local основного дерева
+  OK  T5 --fix — причина бездействия в основном дереве названа
+  OK  T5 share — валидный: rc 0, FAIL contour.db-share* нет
+  OK  T5 share — --json: владелец realpath, файл в git-ignore
+  OK  T5 share — владелец не проект 1С: FAIL contour.db-share-owner
+  OK  T5 share — путь через симлинк валиден по realpath
+  OK  T5 share — не в git-ignore: WARN contour.db-share-not-ignored
+  OK  T5 share — WARN несёт готовую строку .dsh/1c/db-share
+  OK  T5 share — файл уже в git: FAIL contour.db-share-tracked
+  OK  T5 share — битый (многострочный): FAIL contour.db-share-broken
+  OK  T5 share — битый (относительный): FAIL contour.db-share-broken
+  OK  T5 share — битый (не-UTF8): FAIL contour.db-share-broken
+  OK  T5 share — битый (каталог вместо файла): FAIL contour.db-share-broken
+  OK  T5 P1 --fix — local за симлинком раскладки не удалён
+  OK  T5 P1 --fix — отказ назван: файл вне дерева и корень
+  OK  T5 P2 share — не-UTF8 yaml владельца: FAIL contour.db-share-broken, JSON без traceback
+  OK  T5 P3.3 — NUL в local.root: FAIL contour.foreign-local, verified false, без traceback
+  OK  T5 миграция — ветка «ждущих нет»: строка с «нет»
+  OK  T5 миграция — N>1 ждут и нечитаемый local посчитаны раздельно
+  OK  T5 share — владелец резолвит свой факт (own): не FAIL
+  OK  T5 share — local владельца чужой: FAIL contour.db-share-owner
+  OK  T5 share — пустой файл: FAIL contour.db-share-broken
+  OK  T5 share — цикл ссылок: FAIL contour.db-share-broken
+  OK  T5 share — владельца нет: FAIL contour.db-share-owner
+
+все проверки прошли
+0 = 0
+
+$ python3 tests/test_testpilot_python.py
+  OK  резолвер интерпретатора testpilot есть в contour_paths
+  OK  ключ 1c.testpilot.python (JSON-форма) выбран и важнее env
+  OK  env без contour.json выбирается, источник TESTPILOT_PYTHON
+  OK  пустой ключ уступает TESTPILOT_PYTHON
+  OK  пустой ключ и пустая переменная — «не задано»
+  OK  исчерпание источников: подсказка install_testpilot и стандартный venv
+  OK  стандартный venv раньше pipx; пустой env не мешает
+  OK  pipx подхватывается, когда стандартного venv нет
+  OK  стандартный venv выбран без ключа и env
+  OK  неисполняемый стандартный venv не даёт ok=1 — выбран pipx
+  OK  неисполняемый единственный стандартный venv — отказ, кандидат venv
+  OK  относительный путь ключа считается от корня дерева
+  OK  ~ в ключе раскрывается в домашний каталог
+  OK  ~/ в TESTPILOT_PYTHON раскрывается
+  OK  ~user не раскрывается — литерал от корня дерева
+  OK  по PATH интерпретатор не ищется
+  OK  раскладка .dsh читается, когда .dsh/1c нет
+  OK  .dsh/1c важнее .dsh при обеих раскладках
+  OK  существующий нечитаемый .dsh/1c/contour.json не уступает .dsh
+  OK  несуществующий путь ключа — отказ с источником и путём, без env/venv
+  OK  несуществующий TESTPILOT_PYTHON — отказ с путём, без подмены venv
+  OK  неисполняемый путь ключа — отказ с источником и путём
+  OK  неисполняемый TESTPILOT_PYTHON — отказ с источником
+  OK  битый contour.json — отказ с именем файла, кандидат из env
+  OK  битый contour.json без env — кандидат из стандартного venv
+  OK  битый contour.json без остальных источников — кандидат venv и подсказка
+  OK  не-UTF8 contour.json — отказ с именем файла
+  OK  нестроковый ключ — отказ с файлом и ключом, кандидат из env
+
+все проверки прошли
+0 = 0
+
+$ python3 tests/test_contour_paths.py
+  OK  LAYOUT_DIRS: канон и промежуточная, legacy снят
+  OK  state_root: DSH_1C_STATE_DIR задаёт корень
+  OK  state_root: ~user — литерал, не раскрывается
+  OK  state_root: ~/ раскрывается в домашний каталог
+  OK  state_root: без переменной — ~/.dsh/state/1c
+  OK  find_input: промежуточная .dsh читается
+  OK  find_input: канон .dsh/1c перекрывает .dsh
+  OK  find_input: отсутствующий вход — None
+  OK  разбор: одна запись base2 из шаблона
+  OK  разбор: поля шаблона прочитаны
+  OK  разбор: _seen несёт присутствующие ключи
+  OK  разбор: канал не задан — в записи пусто (фолбэк на потребителе)
+  OK  разбор: password отсутствует в _seen (пустой валиден, отсутствие — нет)
+  OK  скаляр: кавычки сняты, inline-комментарий вне кавычек срезан
+  OK  fail-loud: табуляция
+  OK  fail-loud: имя инстанса
+  OK  fail-loud: канал
+  OK  fail-loud: не разобрал строку
+  OK  channel_url: ? к url без query
+  OK  channel_url: & к url с query
+  OK  tree_key: sha1(realpath корня), первые 8
+  OK  actual_db_url: own — свой root, фактический url
+  OK  actual_db_url: foreign — чужой root недействителен
+  OK  actual_db_url: no-fact — local нет
+  OK  actual_db_url: no-fact — local без root
+  OK  actual_db_url: смена желаемого снимает факт (no-fact)
+  OK  actual_db_url: port-foreign — порт факта держит живое чужое дерево
+  OK  actual_db_url: port-foreign — желаемый порт занят чужим деревом
+  OK  actual_db_url: неявный порт url — эффективный 80
+  OK  actual_db_url: запись с мёртвым pid владельцем не считается
+  OK  контур marker-test: test/marker
+  OK  контур marker-prod: prod/marker
+  OK  контур marker-empty: prod/marker
+  OK  контур marker-unknown: prod/marker
+  OK  контур marker-unreadable: prod/marker
+  OK  контур local-relative: test/locality
+  OK  контур local-absolute: test/locality
+  OK  контур server: prod/locality
+  OK  контур file-outside: prod/locality
+  OK  контур no-base: prod/locality
+  OK  контур legacy-test: test/legacy
+  OK  контур legacy-prod-over-locality: prod/legacy
+  OK  контур marker-prod-over-legacy: prod/marker
+  OK  контур marker-test-on-server: test/marker
+  OK  контур marker-unknown-legacy: prod/marker
+  OK  контур tilde-user: prod/locality
+  OK  контур local-dotdot-name: test/locality
+  OK  контур symlink-loop: prod/locality
+  OK  контур marker-non-utf8: prod/marker
+  OK  контур local-relative: эффективное подключение File=build/ib
+  OK  контур no-base: подключение не объявлено (None)
+  OK  контур share-test-test: test/share
+  OK  контур share-test-prod: prod/share
+  OK  контур share-prod-test: prod/share
+  OK  контур share-broken: test/locality
+  OK  контур share-self: test/locality
+  OK  контур share-multiline: test/locality
+  OK  контур share-relative: test/locality
+  OK  контур share-test-prod: источник называет владельца
+  OK  контур share-test-prod: root — корень владельца (для текста)
+  OK  контур share-unreadable: test/locality
+  OK  контур share-loop: test/locality (битый share не валит)
+  OK  реестр: запись создана
+  OK  реестр: версия и запись на месте
+  OK  реестр: mutate False — файл не переписан
+  OK  реестр: битый файл не чинится молча
+  OK  реестр: lock-файл не подменяется
+  OK  правило own: свой факт сильнее db-share
+  OK  правило share: владелец с фактом — его фактический адрес
+  OK  правило share: основное дерево без факта — его желаемый адрес
+  OK  правило share: владелец-ворктри без факта — отказ
+  OK  правило share: владелец-ворктри с действительным фактом годен
+  OK  правило db-share rule-share-multiline-main: отказ независимо от дерева
+  OK  правило db-share rule-share-relative-main: отказ независимо от дерева
+  OK  правило db-share rule-share-empty-worktree: отказ независимо от дерева
+  OK  правило db-share rule-share-unreadable-main: отказ независимо от дерева
+  OK  правило db-share rule-share-unreadable-worktree: отказ независимо от дерева
+  OK  правило: ворктри без факта и без db-share — отказ
+  OK  правило: основное дерево без факта — желаемый адрес
+  OK  правило: отдельный проект без факта — свой желаемый адрес
+  OK  правило: чужой root в основном дереве — желаемый адрес
+  OK  правило: чужой root в ворктри с годным db-share — адрес владельца
+  OK  правило: желаемый порт занят живым чужим деревом — отказ
+  OK  правило: порт своего факта занят чужим деревом — отказ
+  OK  правило: основное дерево не монтирует желаемый url чужого порта
+  OK  правило: годный share раньше port-foreign своего желания
+  OK  правило share: чужой local владельца — отказ
+  OK  правило share: порт фактического адреса владельца занят третьим — отказ с фактическим адресом и портом
+  OK  правило share: нечитаемый local владельца-ворктри — отказ с файлом и ошибкой в причине
+  OK  правило share: владельца нет — отказ
+  OK  правило share: владелец не проект 1С — отказ
+  OK  правило share: db-share на само дерево — отказ
+  OK  правило share: чужой local ворктри не мешает шарингу
+  OK  правило: чужой local ворктри без share — отказ
+  OK  правило: нечитаемый contour.json ворктри — отказ
+  OK  правило: нечитаемый contour.json основного дерева — отказ без молчаливого адреса по умолчанию
+  OK  правило: нечитаемый contour.local.json ворктри — отказ
+  OK  правило: нечитаемый local основного дерева не даёт чужого факта — желаемый адрес
+  OK  правило explicit: совпал по схеме, хосту, порту, пути и каналу из contour.json
+  OK  правило explicit: query channel совпал с contour.json
+  OK  правило explicit: другой эффективный канал — отказ
+  OK  правило explicit: отсутствующий канал считается default
+  OK  правило explicit: отдельного отсутствующего канала нет
+  OK  правило explicit: другой схема — отказ
+  OK  правило explicit: другой хост — отказ
+  OK  правило explicit: другой порт — отказ
+  OK  правило explicit: другой путь — отказ
+  OK  правило explicit: не расширяет набор разрешённых адресов
+
+все проверки прошли
+0 = 0
+
+# Проверка красноты на базовом коммите 5b75fa1 (без изменения ветки)
+$ BASE=5b75fa1; TMP=$(mktemp -d); git archive "$BASE" | tar -x -C "$TMP"
+$ cp tests/test_doctor.py "$TMP/tests/"
+$ (cd "$TMP" && python3 tests/test_doctor.py)
+  OK  здоровая установка — exit 0
+  OK  --json валиден и без человеческих строк
+  OK  --json содержит поле bundle
+  OK  --json содержит поле delivery
+  OK  --json содержит поле skills
+  OK  --json содержит поле mcp
+  OK  --json содержит поле layout
+  OK  --json содержит поле project
+  OK  --json: bundle ok с профилем и одной хост-строкой
+  OK  --json: доставка хостом, умолчание standard не требуется
+  OK  --json: скиллов 16 из 16
+  OK  --json: бандл Unica — манифест по yaml и 50 скиллов
+  OK  --no-ping не запускает bootstrap бандла
+  OK  mcp.db-down называет бюджет реконнекта, ложного обещания нет
+  OK  --json: раскладка .dsh/1c
+  OK  здоровая установка — ни одного FAIL
+  OK  реестр: запись совпадает с фактом — project ok
+  OK  реестр: doctor дописал свой вердикт
+  OK  здоровая установка — человеческий вывод без FAIL
+ FAIL Т3: готовое окружение — OK с путём, источником, импортами и командой
+ FAIL Т3: --json у 1c-testpilot поля python/pythonSource
+ FAIL Т3: человеческий вывод называет интерпретатор и команду
+ FAIL Т3: отсутствующий интерпретатор — FAIL с путём и источником
+ FAIL Т3: неисполняемый путь ключа — FAIL с путём и источником
+ FAIL Т3: явно невалидный путь при живом venv не подменён
+ FAIL Т3: нет модуля pytest — FAIL с модулем и подсказкой
+ FAIL Т3: нет модуля pytest — JSON несёт кандидата
+ FAIL Т3: нет модуля onec_db — FAIL с модулем и подсказкой
+ FAIL Т3: нет модуля onec_db — JSON несёт кандидата
+ FAIL Т3: нет модуля testpilot — FAIL с модулем и подсказкой
+ FAIL Т3: нет модуля testpilot — JSON несёт кандидата
+ FAIL Т3: скрипт testpilot отсутствует — FAIL с путём и источником
+ FAIL Т3: скрипт testpilot не читается — FAIL с путём и источником
+ FAIL Т3: пробный --help с ненулевым кодом — FAIL
+ FAIL Т3: FAIL пробного скрипта — state сервера не ok
+ FAIL Т3: пробный --help с таймаутом — FAIL по таймауту
+ FAIL Т3: битый contour.json — FAIL с именем файла
+  OK  testpilot только в PATH — резолвится, без FAIL mcp
+  OK  профиль testpilot — битый относительный: FAIL mcp.testpilot-base
+  OK  профиль testpilot — битый относительный: поля профиля согласованы
+  OK  профиль testpilot — битый относительный: имя и сырой base в тексте
+  OK  профиль testpilot — битый с inline-комментарием: FAIL mcp.testpilot-base
+  OK  профиль testpilot — битый с inline-комментарием: поля профиля согласованы
+  OK  профиль testpilot — битый с inline-комментарием: имя и сырой base в тексте
+  OK  профиль testpilot — два битых профиля: FAIL mcp.testpilot-base
+  OK  профиль testpilot — два битых профиля: поля профиля согласованы
+  OK  профиль testpilot — два битых профиля: имя и сырой base в тексте
+  OK  профиль testpilot — правильный относительный: rc 0 и не FAIL
+  OK  профиль testpilot — правильный абсолютный: rc 0 и не FAIL
+  OK  профиль testpilot — server: true: rc 0 и не FAIL
+  OK  профиль testpilot — серверная строка: rc 0 и не FAIL
+  OK  профиль testpilot — без base: rc 0 и не FAIL
+  OK  T2 desktop — нет ключа: FAIL mcp.testpilot-desktop
+  OK  T2 desktop — desktop: default: FAIL mcp.testpilot-desktop
+  OK  T2 desktop — desktop: isolated: не FAIL
+  OK  T2 desktop — server без ключа: не FAIL
+  OK  T2 display — мёртвый адрес: FAIL mcp.display-visible с адресом
+  OK  T2 display — ключа нет: WARN, не FAIL
+  OK  T2 display — ключ в contour.json: WARN о переносе и FAIL мёртвого
+  OK  T2 display — нечитаемый local: fail-closed mcp.records, не трейсбек
+  OK  T2 display — адрес не :N: FAIL mcp.display-visible
+  OK  профиль testpilot — нечитаемый файл: WARN, не трейсбек
+  OK  doctor не импортирует deploy_recon (критерий приёмки)
+  OK  doctor не знает project.bsp-missing (пак выведен)
+  OK  пресет-копия — exit 1
+  OK  пресет-копия — код delivery.preset-copy
+  OK  пресет-копия — FAIL только в разделе delivery
+  OK  пресет-копия — bundle.rows не считает вложенные id конфига
+  OK  пресет-копия — причина в человеческом выводе
+  OK  MCP не поднялся — exit 1
+  OK  MCP не поднялся — код mcp.testpilot-missing
+  OK  MCP не поднялся — FAIL только в разделе mcp
+  OK  MCP не поднялся — причина в человеческом выводе
+  OK  MCP не поднялся — message раздела соответствует коду
+  OK  скиллов ноль — exit 1
+  OK  скиллов ноль — код skills.none
+  OK  скиллов ноль — FAIL только в разделе skills
+  OK  скиллов ноль — причина в человеческом выводе
+  OK  три фикстуры — три разных кода причин
+  OK  умолчание 1c — exit 0 (WARN, не FAIL)
+  OK  умолчание 1c — код delivery.stale-default
+  OK  home-слой перекрывает профиль: selectedDefault 1c
+  OK  профильный слой не перебивает home: ok, default standard
+  OK  --profile с пробелом применяется, exit 0
+  OK  неизвестный флаг — exit 2 и причина в stderr
+  OK  входы контура не найдены — WARN layout.missing, exit 0
+  OK  T4: локальная база без маркера — контур test (locality), не prod
+  OK  T4 P1: doctor маскирует Usr/Pwd в контуре
+  OK  T4 P2.4: не-UTF8 маркер — prod/marker, exit 0
+  OK  T4 P3.8: цикл ссылок в File= — prod/locality, doctor жив
+  OK  T4/T5: цикл ссылок в db-share — FAIL share, свой контур, doctor жив
+  OK  неизвестный профиль — bundle.no-profile
+  OK  bundle в зависимостях, но не в bundles — bundle.not-enabled
+  OK  v8project 0.15: builder отвергнут — project.schema
+  OK  нет пинов ibcmd — WARN project.providers-pins
+  OK  чужой исполнитель — FAIL project.providers-policy
+  OK  полные пины ibcmd — project ok
+  OK  неполная топология — FAIL с ритуалом 1c-project-layout
+  OK  корень состояния взят из DSH_1C_STATE_DIR
+  OK  инстансы: дубль канала и дисплея — FAIL mcp.instances
+  OK  канал без клиента — WARN mcp.db-no-client
+  OK  канал без клиента — названы канал из contour.json и ожидание
+  OK  канал без клиента — --json несёт канал и last_seen_at
+  OK  свежий last_seen_at — WARN mcp.db-no-client нет
+  OK  свежий last_seen_at — --json несёт значение канала
+  OK  эндпоинт 404 — liveness жив, WARN канала и mcp.db-down нет
+  OK  канал инстанса без клиента — WARN с именем канала
+  OK  реестра нет — WARN project.registry-missing, exit 0
+  OK  реестра нет — запись не создана
+  OK  реестр разошёлся: раскладка — WARN project.registry-diverged
+  OK  битый реестр — WARN project.registry-unreadable, exit 0
+  OK  контур не развёрнут: запись none подтверждена (registry ok)
+  OK  бандла Unica нет — exit 1 и FAIL mcp.unica-plugin-missing
+  OK  бандла Unica нет — FAIL только в разделе mcp
+  OK  битый манифест бандла — FAIL mcp.unica-plugin-missing
+  OK  битый манифест бандла — FAIL только в разделе mcp
+  OK  манифест расходится с yaml — FAIL mcp.unica-version
+  OK  манифест расходится с yaml — названы ключ и оба значения
+  OK  тег манифеста расходится с yaml — release.tag и оба значения
+  OK  скиллов бандла не 50 — WARN mcp.unica-skills, exit 0
+  OK  скиллов бандла не 50 — счёт назван
+  OK  кэша рантаймов нет — WARN mcp.unica-runtimes-missing, exit 0
+  OK  кэша рантаймов нет — назван первый вызов
+  OK  бандл на прежней версии — FAIL mcp.unica-version
+  OK  бандл на прежней версии — причина называет yaml и обе версии
+  OK  живой ping запускает bootstrap бандла
+  OK  живая версия ядра совпадает с yaml — mcp не fail
+  OK  живой ping отвечает ok
+  OK  живой ping без dependencies.install — FAIL mcp.unica-ping
+  OK  отбор: DESIGNER с путём проекта отобран
+  OK  отбор: чужой путь не отобран
+  OK  отбор: ENTERPRISE не отобран
+  OK  отбор: относительный File= не утверждается
+  OK  отбор: не-1cv8 не отобран
+  OK  отбор: база origin вне build отобрана
+  OK  --fix дописывает недостающие пины ibcmd
+  OK  --fix действие fix.providers названо
+  OK  --fix rc 0 (недостающие пины были WARN)
+  OK  --fix повтор идемпотентен (actions пусты)
+  OK  --fix повтор не меняет файл
+  OK  --fix чужой провайдер не перетирается
+  OK  --fix конфликт назван (код и conflicts)
+  OK  --fix конфликт даёт rc 1
+  OK  без --fix файлы не меняются
+  OK  без --fix поля fix нет
+  OK  --fix просроченный замок убран
+  OK  --fix живой замок остался
+  OK  --fix действие fix.ib-locks названо
+  OK  --help показывает --fix
+  OK  пин платформы — install-root: project ok
+  OK  пин платформы — bin-dir: project ok
+  OK  пин платформы — shim-dir: fail project.platform-pin-shape
+  OK  пин платформы — version-mismatch: fail project.platform-pin-version
+  OK  пин платформы — no-strict: warn project.platform-pin-strict
+  OK  пин платформы — путь на файл: FAIL project.platform-pin-shape
+  OK  T5 local — чужой root в ворктри: FAIL contour.foreign-local
+  OK  T5 local — чужой root: оба пути и рецепт в тексте
+  OK  T5 local — --json: чужой root и verified false
+  OK  T5 local — ворктри без root: FAIL contour.local-no-root
+  OK  T5 local — ворктри без root: «унаследованная копия» и рецепт
+  OK  T5 local — основное дерево без root: WARN contour.local-no-root, rc 0
+  OK  T5 local — основное без root: перезапуск стенда и желаемый url
+  OK  T5 local — основное без root: --json local root null, verified false
+  OK  T5 миграция — строка «ждут перезапуска стенда (local без root): 1»
+  OK  T5 local — свой root: verified true и root дерева в --json
+  OK  T5 local — свой root: ok-строка, FAIL local нет
+  OK  T5 --json: локальная без маркера — контур test/locality
+  OK  T5 --fix — унаследованный local ворктри удалён
+  OK  T5 --fix — строка отчёта на файл с абсолютным путём
+  OK  T5 --fix — первый прогон диагностирует FAIL (rc 1)
+  OK  T5 --fix — второй прогон: FAIL исчез, действий нет
+  OK  T5 --fix — чужой root в ворктри тоже унаследован и удалён
+  OK  T5 --fix — local основного дерева автоматически не удалён
+  OK  T5 --fix — в отчёте нет удаления local основного дерева
+  OK  T5 --fix — причина бездействия в основном дереве названа
+  OK  T5 share — валидный: rc 0, FAIL contour.db-share* нет
+  OK  T5 share — --json: владелец realpath, файл в git-ignore
+  OK  T5 share — владелец не проект 1С: FAIL contour.db-share-owner
+  OK  T5 share — путь через симлинк валиден по realpath
+  OK  T5 share — не в git-ignore: WARN contour.db-share-not-ignored
+  OK  T5 share — WARN несёт готовую строку .dsh/1c/db-share
+  OK  T5 share — файл уже в git: FAIL contour.db-share-tracked
+  OK  T5 share — битый (многострочный): FAIL contour.db-share-broken
+  OK  T5 share — битый (относительный): FAIL contour.db-share-broken
+  OK  T5 share — битый (не-UTF8): FAIL contour.db-share-broken
+  OK  T5 share — битый (каталог вместо файла): FAIL contour.db-share-broken
+  OK  T5 P1 --fix — local за симлинком раскладки не удалён
+  OK  T5 P1 --fix — отказ назван: файл вне дерева и корень
+  OK  T5 P2 share — не-UTF8 yaml владельца: FAIL contour.db-share-broken, JSON без traceback
+  OK  T5 P3.3 — NUL в local.root: FAIL contour.foreign-local, verified false, без traceback
+  OK  T5 миграция — ветка «ждущих нет»: строка с «нет»
+  OK  T5 миграция — N>1 ждут и нечитаемый local посчитаны раздельно
+  OK  T5 share — владелец резолвит свой факт (own): не FAIL
+  OK  T5 share — local владельца чужой: FAIL contour.db-share-owner
+  OK  T5 share — пустой файл: FAIL contour.db-share-broken
+  OK  T5 share — цикл ссылок: FAIL contour.db-share-broken
+  OK  T5 share — владельца нет: FAIL contour.db-share-owner
+
+провалено проверок: 18
+  - Т3: готовое окружение — OK с путём, источником, импортами и командой: []
+  - Т3: --json у 1c-testpilot поля python/pythonSource: {"name": "1c-testpilot", "transport": "stdio", "state": "ok", "detail": "/tmp/tmpd01anppt/healthy/home/.local/bin/1c-testpilot"}
+  - Т3: человеческий вывод называет интерпретатор и команду: WARN mcp: 1c.display.visible не задан — ритуал первой базы потребует адрес явно (contour.local.json)
+OK   layout: раскладка .dsh/1c: 4 входов из 11 (contour, contour.json, skills/1c-bsl-code-style/scripts/bsl_style_check.py, testpilot/profiles.yaml)
+OK   project: v8project.yaml на месте
+OK   project: контур: test (источник marker); база: File=build/ib
+OK   project: привязка базы в local-слое (канон 0.15)
+OK   project: run-операции запинены на ibcmd (канон контура)
+OK   project: платформа на месте (contour.json): /tmp/tmpd01anppt/healthy/project/tools/1cv8
+OK   project: минимум топологии выполнен (1c-project-layout)
+OK   project: движок стиля: вендоренный пак (.dsh/1c/skills/1c-bsl-code-style/scripts/bsl_style_check.py)
+OK   project: реестр: запись совпадает с фактом (раскладка dsh, версия контура на момент перевода 9.9.9, 2026-11-12)
+OK   project: миграция: ждут перезапуска стенда (local без root): 0 — нет; local не читается: 0
+OK   state: замков инфобаз и стендов нет (состояние: /tmp/tmpd01anppt/healthy/home/.dsh/state/1c, умолчание)
+OK   state: журнал гейтов пуст — решения ещё не писались (/tmp/tmpd01anppt/healthy/home/.dsh/state/1c/logs/rule-audit.jsonl)
+
+итог: зелёный (1 WARN)
+
+  - Т3: отсутствующий интерпретатор — FAIL с путём и источником: {"status": "warn", "code": "mcp.db-down", "message": "1c-db не отвечает (http://127.0.0.1:1/mcp, URLError) — тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки доставки несут политику реконнекта ≈57 мин (120 попыток, потолок 30 с), после бюджета — рестарт хоста", "messages": ["скиллы Unica в бандле: 50", "кэш рантаймов Unica: /tmp/tmpd01anppt/t3-no-python/dsh/unica/runtimes", "unica: плагин /tmp/tmpd01anppt/t3-no-python/dsh/profiles/web/node_modules/@ingvarconsulting/unica (ping пропущен: --no-ping)", "1c-testpilot: /tmp/tmpd01anppt/t3-no-python/home/.local/bin/1c-testpilot, профили .dsh/1c/testpilot/profiles.yaml", "1c-db: инстансов нет — моно-режим (штатно)", "1c-db не отвечает (http://127.0.0.1:1/mcp, URLError) — тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки доставки несут политику реконнекта ≈57 мин (120 попыток, потолок 30 с), после бюджета — рестарт хос
+  - Т3: неисполняемый путь ключа — FAIL с путём и источником: {"status": "warn", "code": "mcp.db-down", "message": "1c-db не отвечает (http://127.0.0.1:1/mcp, URLError) — тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки доставки несут политику реконнекта ≈57 мин (120 попыток, потолок 30 с), после бюджета — рестарт хоста", "messages": ["скиллы Unica в бандле: 50", "кэш рантаймов Unica: /tmp/tmpd01anppt/t3-bad-python/dsh/unica/runtimes", "unica: плагин /tmp/tmpd01anppt/t3-bad-python/dsh/profiles/web/node_modules/@ingvarconsulting/unica (ping пропущен: --no-ping)", "1c-testpilot: /tmp/tmpd01anppt/t3-bad-python/home/.local/bin/1c-testpilot, профили .dsh/1c/testpilot/profiles.yaml", "1c-db: инстансов нет — моно-режим (штатно)", "1c-db не отвечает (http://127.0.0.1:1/mcp, URLError) — тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки доставки несут политику реконнекта ≈57 мин (120 попыток, потолок 30 с), после бюджета — рестарт 
+  - Т3: явно невалидный путь при живом venv не подменён: {"name": "1c-testpilot", "transport": "stdio", "state": "ok", "detail": "/tmp/tmpd01anppt/t3-bad-python/home/.local/bin/1c-testpilot"}
+  - Т3: нет модуля pytest — FAIL с модулем и подсказкой: {"status": "warn", "code": "mcp.db-down", "message": "1c-db не отвечает (http://127.0.0.1:1/mcp, URLError) — тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки доставки несут политику реконнекта ≈57 мин (120 попыток, потолок 30 с), после бюджета — рестарт хоста", "messages": ["скиллы Unica в бандле: 50", "кэш рантаймов Unica: /tmp/tmpd01anppt/t3-no-pytest/dsh/unica/runtimes", "unica: плагин /tmp/tmpd01anppt/t3-no-pytest/dsh/profiles/web/node_modules/@ingvarconsulting/unica (ping пропущен: --no-ping)", "1c-testpilot: /tmp/tmpd01anppt/t3-no-pytest/home/.local/bin/1c-testpilot, профили .dsh/1c/testpilot/profiles.yaml", "1c-db: инстансов нет — моно-режим (штатно)", "1c-db не отвечает (http://127.0.0.1:1/mcp, URLError) — тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки доставки несут политику реконнекта ≈57 мин (120 попыток, потолок 30 с), после бюджета — рестарт хос
+  - Т3: нет модуля pytest — JSON несёт кандидата: {"name": "1c-testpilot", "transport": "stdio", "state": "ok", "detail": "/tmp/tmpd01anppt/t3-no-pytest/home/.local/bin/1c-testpilot"}
+  - Т3: нет модуля onec_db — FAIL с модулем и подсказкой: {"status": "warn", "code": "mcp.db-down", "message": "1c-db не отвечает (http://127.0.0.1:1/mcp, URLError) — тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки доставки несут политику реконнекта ≈57 мин (120 попыток, потолок 30 с), после бюджета — рестарт хоста", "messages": ["скиллы Unica в бандле: 50", "кэш рантаймов Unica: /tmp/tmpd01anppt/t3-no-onec_db/dsh/unica/runtimes", "unica: плагин /tmp/tmpd01anppt/t3-no-onec_db/dsh/profiles/web/node_modules/@ingvarconsulting/unica (ping пропущен: --no-ping)", "1c-testpilot: /tmp/tmpd01anppt/t3-no-onec_db/home/.local/bin/1c-testpilot, профили .dsh/1c/testpilot/profiles.yaml", "1c-db: инстансов нет — моно-режим (штатно)", "1c-db не отвечает (http://127.0.0.1:1/mcp, URLError) — тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки доставки несут политику реконнекта ≈57 мин (120 попыток, потолок 30 с), после бюджета — рестарт 
+  - Т3: нет модуля onec_db — JSON несёт кандидата: {"name": "1c-testpilot", "transport": "stdio", "state": "ok", "detail": "/tmp/tmpd01anppt/t3-no-onec_db/home/.local/bin/1c-testpilot"}
+  - Т3: нет модуля testpilot — FAIL с модулем и подсказкой: {"status": "warn", "code": "mcp.db-down", "message": "1c-db не отвечает (http://127.0.0.1:1/mcp, URLError) — тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки доставки несут политику реконнекта ≈57 мин (120 попыток, потолок 30 с), после бюджета — рестарт хоста", "messages": ["скиллы Unica в бандле: 50", "кэш рантаймов Unica: /tmp/tmpd01anppt/t3-no-testpilot/dsh/unica/runtimes", "unica: плагин /tmp/tmpd01anppt/t3-no-testpilot/dsh/profiles/web/node_modules/@ingvarconsulting/unica (ping пропущен: --no-ping)", "1c-testpilot: /tmp/tmpd01anppt/t3-no-testpilot/home/.local/bin/1c-testpilot, профили .dsh/1c/testpilot/profiles.yaml", "1c-db: инстансов нет — моно-режим (штатно)", "1c-db не отвечает (http://127.0.0.1:1/mcp, URLError) — тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки доставки несут политику реконнекта ≈57 мин (120 попыток, потолок 30 с), после бюджета — ре
+  - Т3: нет модуля testpilot — JSON несёт кандидата: {"name": "1c-testpilot", "transport": "stdio", "state": "ok", "detail": "/tmp/tmpd01anppt/t3-no-testpilot/home/.local/bin/1c-testpilot"}
+  - Т3: скрипт testpilot отсутствует — FAIL с путём и источником: {"status": "fail", "code": "mcp.testpilot-missing", "message": "MCP 1c-testpilot не поднимется: команда не найдена (/tmp/tmpd01anppt/t3-no-script/home/.local/bin/1c-testpilot); ставит scripts/install_testpilot.sh", "messages": ["скиллы Unica в бандле: 50", "кэш рантаймов Unica: /tmp/tmpd01anppt/t3-no-script/dsh/unica/runtimes", "unica: плагин /tmp/tmpd01anppt/t3-no-script/dsh/profiles/web/node_modules/@ingvarconsulting/unica (ping пропущен: --no-ping)", "MCP 1c-testpilot не поднимется: команда не найдена (/tmp/tmpd01anppt/t3-no-script/home/.local/bin/1c-testpilot); ставит scripts/install_testpilot.sh", "1c-db: инстансов нет — моно-режим (штатно)", "1c-db не отвечает (http://127.0.0.1:1/mcp, URLError) — тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки доставки несут политику реконнекта ≈57 мин (120 попыток, потолок 30 с), после бюджета — рестарт хоста", "1c-kd: станция прави
+  - Т3: скрипт testpilot не читается — FAIL с путём и источником: {"status": "fail", "code": "mcp.testpilot-missing", "message": "MCP 1c-testpilot не поднимется: команда не найдена (/tmp/tmpd01anppt/t3-raw-script/home/.local/bin/1c-testpilot); ставит scripts/install_testpilot.sh", "messages": ["скиллы Unica в бандле: 50", "кэш рантаймов Unica: /tmp/tmpd01anppt/t3-raw-script/dsh/unica/runtimes", "unica: плагин /tmp/tmpd01anppt/t3-raw-script/dsh/profiles/web/node_modules/@ingvarconsulting/unica (ping пропущен: --no-ping)", "MCP 1c-testpilot не поднимется: команда не найдена (/tmp/tmpd01anppt/t3-raw-script/home/.local/bin/1c-testpilot); ставит scripts/install_testpilot.sh", "1c-db: инстансов нет — моно-режим (штатно)", "1c-db не отвечает (http://127.0.0.1:1/mcp, URLError) — тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки доставки несут политику реконнекта ≈57 мин (120 попыток, потолок 30 с), после бюджета — рестарт хоста", "1c-kd: станция п
+  - Т3: пробный --help с ненулевым кодом — FAIL: {"status": "warn", "code": "mcp.db-down", "message": "1c-db не отвечает (http://127.0.0.1:1/mcp, URLError) — тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки доставки несут политику реконнекта ≈57 мин (120 попыток, потолок 30 с), после бюджета — рестарт хоста", "messages": ["скиллы Unica в бандле: 50", "кэш рантаймов Unica: /tmp/tmpd01anppt/t3-probe/dsh/unica/runtimes", "unica: плагин /tmp/tmpd01anppt/t3-probe/dsh/profiles/web/node_modules/@ingvarconsulting/unica (ping пропущен: --no-ping)", "1c-testpilot: /tmp/tmpd01anppt/t3-probe/home/.local/bin/1c-testpilot, профили .dsh/1c/testpilot/profiles.yaml", "1c-db: инстансов нет — моно-режим (штатно)", "1c-db не отвечает (http://127.0.0.1:1/mcp, URLError) — тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки доставки несут политику реконнекта ≈57 мин (120 попыток, потолок 30 с), после бюджета — рестарт хоста", "1c-kd: станция правил обмена не установлена (/tmp/tmpd01anppt/t3-probe/home/.local/share/1c-dsh/kd-rules-m
+  - Т3: FAIL пробного скрипта — state сервера не ok: {"name": "1c-testpilot", "transport": "stdio", "state": "ok", "detail": "/tmp/tmpd01anppt/t3-probe/home/.local/bin/1c-testpilot"}
+  - Т3: пробный --help с таймаутом — FAIL по таймауту: в doctor нет проверки скрипта testpilot с таймаутом
+  - Т3: битый contour.json — FAIL с именем файла: ["MCP-записи не прочитаны: .dsh/1c/contour.json: contour.json: не разобран (1:2)", "скиллы Unica в бандле: 50", "кэш рантаймов Unica: /tmp/tmpd01anppt/t3-broken-contour/dsh/unica/runtimes", "unica: плагин /tmp/tmpd01anppt/t3-broken-contour/dsh/profiles/web/node_modules/@ingvarconsulting/unica (ping пропущен: --no-ping)", "1c-testpilot: /tmp/tmpd01anppt/t3-broken-contour/home/.local/bin/1c-testpilot, профили .dsh/1c/testpilot/profiles.yaml", "1c-db: инстансов нет — моно-режим (штатно)", "1c-db не отвечает (http://127.0.0.1:6003/mcp, URLError) — тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки доставки несут политику реконнекта ≈57 мин (120 попыток, потолок 30 с), после бюджета — рестарт хоста", "1c-kd: станция правил обмена не установлена (/tmp/tmpd01anppt/t3-broken-contour/home/.local/share/1c-dsh/kd-rules-mcp) — скиллы kd недоступны; scripts/install_kd_rules.sh", "1c.display.visible не задан — ритуал первой базы потребует адрес явно (contour.local.json)"]
+1 = 1
+
+$ rm -rf "$TMP"

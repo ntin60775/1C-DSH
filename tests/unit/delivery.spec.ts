@@ -19,7 +19,7 @@
 
 import { createHash } from 'node:crypto'
 import { spawnSync } from 'node:child_process'
-import { mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -33,6 +33,7 @@ import {
   mcpRows,
   parseDbInstances,
   readProject,
+  resolveTestpilotPython,
   resolveDb,
   skillDirs,
 } from '../../src/delivery/config.js'
@@ -52,6 +53,22 @@ function tempTree(files: Record<string, string>): { root: string; cleanup: () =>
 /** Проект на новой раскладке без чтения с диска. */
 function project(root: string): ContourProject {
   return { root, layout: 'dsh', contour: {} }
+}
+
+/** Фейковый исполняемый интерпретатор: файл с битом исполнения. */
+function fakePython(path: string): string {
+  mkdirSync(join(path, '..'), { recursive: true })
+  writeFileSync(path, '#!/bin/sh\nexit 0\n')
+  chmodSync(path, 0o755)
+  return path
+}
+
+/** Фейковый неисполняемый файл. */
+function noexecFile(path: string): string {
+  mkdirSync(join(path, '..'), { recursive: true })
+  writeFileSync(path, '#!/bin/sh\nexit 0\n')
+  chmodSync(path, 0o644)
+  return path
 }
 
 describe('parseDbInstances', () => {
@@ -247,6 +264,450 @@ describe('actualDbUrl: четыре исхода верификации факт
   })
 })
 
+/**
+ * Правило выбора интерпретатора testpilot в доставке совпадает с Г1
+ * (`scripts/contour_paths.py`, `tests/test_testpilot_python.py`).
+ *
+ * spec: docs/plans/worktree-test-python.md, Г2 и «Модель выбора
+ * интерпретатора» — ключ `1c.testpilot.python` из contour.json по
+ * раскладке `.dsh/1c` → `.dsh`, затем TESTPILOT_PYTHON, затем
+ * существующие стандартные venv/pipx; явно заданный негодный путь не
+ * подменяется; битый contour.json — отказ с именем файла, кандидат по
+ * оставшимся источникам; поиска по PATH нет.
+ * invariant: TS- и python-резолверы дают один путь, источник и отказ;
+ * пустое значение ключа или переменной — «не задано».
+ */
+describe('resolveTestpilotPython: матрица резолвера Т1', () => {
+  const KEY = '1c.testpilot.python'
+  const ENV = 'TESTPILOT_PYTHON'
+  const cleans: Array<() => void> = []
+
+  afterEach(() => {
+    for (const cleanup of cleans.splice(0)) cleanup()
+  })
+
+  /** Временный корень для деревьев и домашних каталогов сценария. */
+  function base(): string {
+    const dir = mkdtempSync(join(tmpdir(), 'dsh-1c-testpilot-'))
+    cleans.push(() => rmSync(dir, { recursive: true, force: true }))
+    return dir
+  }
+
+  /** Дерево с contour.json (ключ, байты или отсутствие файла). */
+  function makeTree(
+    root: string,
+    name: string,
+    options: { readonly key?: unknown; readonly layout?: string; readonly bytes?: Buffer } = {},
+  ): string {
+    const tree = join(root, 'trees', name)
+    mkdirSync(tree, { recursive: true })
+    const layout = options.layout ?? '.dsh/1c'
+    if (options.bytes !== undefined) {
+      const path = join(tree, layout, 'contour.json')
+      mkdirSync(join(path, '..'), { recursive: true })
+      writeFileSync(path, options.bytes)
+    } else if ('key' in options) {
+      const path = join(tree, layout, 'contour.json')
+      mkdirSync(join(path, '..'), { recursive: true })
+      writeFileSync(path, JSON.stringify({ '1c': { testpilot: { python: options.key } } }))
+    }
+    return tree
+  }
+
+  /** Домашний каталог с фейковыми стандартными интерпретаторами. */
+  function makeHome(
+    root: string,
+    name: string,
+    options: { readonly venv?: boolean; readonly pipx?: boolean } = {},
+  ): string {
+    const home = join(root, 'homes', name)
+    mkdirSync(home, { recursive: true })
+    if (options.venv === true) fakePython(venvOf(home))
+    if (options.pipx === true) fakePython(pipxOf(home))
+    return home
+  }
+
+  const venvOf = (home: string): string => join(home, '.local', 'venvs', '1c-testpilot', 'bin', 'python')
+  const pipxOf = (home: string): string => join(home, '.local', 'pipx', 'venvs', '1c-testpilot', 'bin', 'python')
+  const run = (root: string, home: string, env: Record<string, string> = {}) =>
+    resolveTestpilotPython(root, { env, home })
+
+  it('ключ JSON-формы важнее TESTPILOT_PYTHON', () => {
+    const root = base()
+    const keyPy = fakePython(join(root, 'pythons', 'key-python'))
+    const envPy = fakePython(join(root, 'pythons', 'env-python'))
+    const home = makeHome(root, 'empty')
+    const tree = makeTree(root, 'key-form', { key: keyPy })
+    expect(run(tree, home, { [ENV]: envPy })).toEqual({
+      python: keyPy,
+      source: `.dsh/1c/contour.json: ${KEY}`,
+      ok: true,
+      reason: null,
+    })
+  })
+
+  it('env без contour.json выбирается, источник TESTPILOT_PYTHON', () => {
+    const root = base()
+    const envPy = fakePython(join(root, 'pythons', 'env-python'))
+    const home = makeHome(root, 'empty')
+    const tree = makeTree(root, 'env-no-contour')
+    expect(run(tree, home, { [ENV]: envPy })).toEqual({
+      python: envPy,
+      source: ENV,
+      ok: true,
+      reason: null,
+    })
+  })
+
+  it('пустой ключ уступает TESTPILOT_PYTHON', () => {
+    const root = base()
+    const envPy = fakePython(join(root, 'pythons', 'env-python'))
+    const home = makeHome(root, 'empty')
+    const tree = makeTree(root, 'empty-key-env', { key: '' })
+    expect(run(tree, home, { [ENV]: envPy })).toEqual({
+      python: envPy,
+      source: ENV,
+      ok: true,
+      reason: null,
+    })
+  })
+
+  it('пустой ключ и пустая переменная — «не задано»', () => {
+    const root = base()
+    const home = makeHome(root, 'empty')
+    const tree = makeTree(root, 'empty-values', { key: '' })
+    const got = run(tree, home, { [ENV]: '' })
+    expect(got.ok).toBe(false)
+    expect(got.source).toBe('не задано')
+    expect(got.python).toBe(venvOf(home))
+    expect(got.reason).toContain('scripts/install_testpilot.sh')
+  })
+
+  it('исчерпание источников: подсказка install_testpilot и стандартный venv', () => {
+    const root = base()
+    const home = makeHome(root, 'empty')
+    const tree = makeTree(root, 'exhausted')
+    const got = run(tree, home)
+    expect(got.ok).toBe(false)
+    expect(got.python).toBe(venvOf(home))
+    expect(got.source).toBe('не задано')
+    expect(got.reason).toContain('scripts/install_testpilot.sh')
+  })
+
+  it('стандартный venv раньше pipx; пустой env не мешает', () => {
+    const root = base()
+    const home = makeHome(root, 'both', { venv: true, pipx: true })
+    const tree = makeTree(root, 'std-both')
+    const got = run(tree, home, { [ENV]: '' })
+    expect(got.ok).toBe(true)
+    expect(got.python).toBe(venvOf(home))
+    expect(got.source).toBe('venv')
+  })
+
+  it('pipx подхватывается, когда стандартного venv нет', () => {
+    const root = base()
+    const home = makeHome(root, 'pipx-only', { pipx: true })
+    const tree = makeTree(root, 'std-pipx')
+    const got = run(tree, home)
+    expect(got.ok).toBe(true)
+    expect(got.python).toBe(pipxOf(home))
+    expect(got.source).toBe('pipx')
+  })
+
+  it('стандартный venv выбран без ключа и env', () => {
+    const root = base()
+    const home = makeHome(root, 'venv-only', { venv: true })
+    const tree = makeTree(root, 'std-venv')
+    const got = run(tree, home)
+    expect(got.ok).toBe(true)
+    expect(got.python).toBe(venvOf(home))
+    expect(got.source).toBe('venv')
+  })
+
+  it('неисполняемый стандартный venv не даёт ok — выбран pipx', () => {
+    const root = base()
+    const home = makeHome(root, 'noexec-venv', { pipx: true })
+    noexecFile(venvOf(home))
+    const tree = makeTree(root, 'std-noexec-venv')
+    const got = run(tree, home)
+    expect(got.ok).toBe(true)
+    expect(got.python).toBe(pipxOf(home))
+    expect(got.source).toBe('pipx')
+  })
+
+  it('неисполняемый единственный стандартный venv — отказ, кандидат venv', () => {
+    const root = base()
+    const home = makeHome(root, 'noexec-only')
+    noexecFile(venvOf(home))
+    const tree = makeTree(root, 'std-noexec-only')
+    const got = run(tree, home)
+    expect(got.ok).toBe(false)
+    expect(got.python).toBe(venvOf(home))
+    expect(got.source).toBe('не задано')
+    expect(got.reason).toContain('scripts/install_testpilot.sh')
+  })
+
+  it('относительный путь ключа считается от корня дерева', () => {
+    const root = base()
+    const home = makeHome(root, 'empty')
+    const tree = makeTree(root, 'relative', { key: 'tools/rel-python' })
+    const rel = fakePython(join(tree, 'tools', 'rel-python'))
+    const got = run(tree, home)
+    expect(got.ok).toBe(true)
+    expect(got.python).toBe(rel)
+  })
+
+  it('~ в ключе раскрывается в домашний каталог', () => {
+    const root = base()
+    const home = makeHome(root, 'tilde')
+    const tilde = fakePython(join(home, 'fake', 'py'))
+    const tree = makeTree(root, 'tilde-key', { key: '~/fake/py' })
+    const got = run(tree, home)
+    expect(got.ok).toBe(true)
+    expect(got.python).toBe(tilde)
+    expect(got.source).toMatch(new RegExp(`${KEY}$`))
+  })
+
+  it('~/ в TESTPILOT_PYTHON раскрывается', () => {
+    const root = base()
+    const home = makeHome(root, 'tilde')
+    const tilde = fakePython(join(home, 'fake', 'py'))
+    const tree = makeTree(root, 'tilde-env')
+    const got = run(tree, home, { [ENV]: '~/fake/py' })
+    expect(got.ok).toBe(true)
+    expect(got.python).toBe(tilde)
+    expect(got.source).toBe(ENV)
+  })
+
+  it('~user не раскрывается — литерал от корня дерева', () => {
+    const root = base()
+    const home = makeHome(root, 'empty')
+    const tree = makeTree(root, 'tilde-user', { key: '~__no_such_user__/python' })
+    const got = run(tree, home)
+    expect(got.ok).toBe(false)
+    expect(got.python).toBe(join(tree, '~__no_such_user__', 'python'))
+  })
+
+  it('по PATH интерпретатор не ищется', () => {
+    const root = base()
+    const pathBin = join(root, 'path-bin')
+    fakePython(join(pathBin, 'python3'))
+    fakePython(join(pathBin, 'python'))
+    const home = makeHome(root, 'empty')
+    const tree = makeTree(root, 'no-path')
+    const got = run(tree, home, { PATH: pathBin })
+    expect(got.ok).toBe(false)
+    expect(got.python).toBe(venvOf(home))
+    expect(got.source).toBe('не задано')
+    expect(got.reason).not.toContain(pathBin)
+  })
+
+  it('раскладка .dsh читается, когда .dsh/1c нет', () => {
+    const root = base()
+    const flatPy = fakePython(join(root, 'pythons', 'flat-python'))
+    const home = makeHome(root, 'flat')
+    const tree = makeTree(root, 'flat-layout', { key: flatPy, layout: '.dsh' })
+    const got = run(tree, home)
+    expect(got.ok).toBe(true)
+    expect(got.python).toBe(flatPy)
+    expect(got.source).toBe(`.dsh/contour.json: ${KEY}`)
+  })
+
+  it('.dsh/1c важнее .dsh при обеих раскладках', () => {
+    const root = base()
+    const flatPy = fakePython(join(root, 'pythons', 'flat-python'))
+    const canonPy = fakePython(join(root, 'pythons', 'canon-python'))
+    const home = makeHome(root, 'flat')
+    const tree = makeTree(root, 'both-layouts', { key: canonPy })
+    writeFileSync(join(tree, '.dsh', 'contour.json'), JSON.stringify({ '1c': { testpilot: { python: flatPy } } }))
+    const got = run(tree, home)
+    expect(got.ok).toBe(true)
+    expect(got.python).toBe(canonPy)
+    expect(got.source).toBe(`.dsh/1c/contour.json: ${KEY}`)
+  })
+
+  it('существующий нечитаемый .dsh/1c/contour.json не уступает .dsh', () => {
+    const root = base()
+    const flatPy = fakePython(join(root, 'pythons', 'flat-python'))
+    const otherPy = fakePython(join(root, 'pythons', 'other-python'))
+    const home = makeHome(root, 'flat')
+    const tree = makeTree(root, 'unreadable-layout', { key: flatPy, layout: '.dsh' })
+    const canon = join(tree, '.dsh', '1c', 'contour.json')
+    mkdirSync(join(canon, '..'), { recursive: true })
+    writeFileSync(canon, JSON.stringify({ '1c': { testpilot: { python: otherPy } } }))
+    chmodSync(canon, 0o000)
+    try {
+      const got = run(tree, home)
+      expect(got.ok).toBe(false)
+      expect(got.reason).toContain('.dsh/1c/contour.json')
+      expect(got.python).toBe(venvOf(home))
+      expect(got.python).not.toBe(flatPy)
+    } finally {
+      chmodSync(canon, 0o644)
+    }
+  })
+
+  it('несуществующий путь ключа — отказ с источником и путём, без env/venv', () => {
+    const root = base()
+    const envPy = fakePython(join(root, 'pythons', 'env-python'))
+    const home = makeHome(root, 'live-venv', { venv: true })
+    const missing = join(root, 'missing', 'python')
+    const tree = makeTree(root, 'key-missing', { key: missing })
+    const got = run(tree, home, { [ENV]: envPy })
+    expect(got.ok).toBe(false)
+    expect(got.python).toBe(missing)
+    expect(got.source).toBe(`.dsh/1c/contour.json: ${KEY}`)
+    expect(got.reason).toContain(missing)
+  })
+
+  it('несуществующий TESTPILOT_PYTHON — отказ с путём, без подмены venv', () => {
+    const root = base()
+    const home = makeHome(root, 'live-venv', { venv: true })
+    const missing = join(root, 'missing', 'python')
+    const tree = makeTree(root, 'env-missing')
+    const got = run(tree, home, { [ENV]: missing })
+    expect(got.ok).toBe(false)
+    expect(got.python).toBe(missing)
+    expect(got.source).toBe(ENV)
+    expect(got.reason).toContain(missing)
+  })
+
+  it('неисполняемый путь ключа — отказ с источником и путём', () => {
+    const root = base()
+    const envPy = fakePython(join(root, 'pythons', 'env-python'))
+    const home = makeHome(root, 'live-venv', { venv: true })
+    const noexec = noexecFile(join(root, 'noexec', 'python'))
+    const tree = makeTree(root, 'key-noexec', { key: noexec })
+    const got = run(tree, home, { [ENV]: envPy })
+    expect(got.ok).toBe(false)
+    expect(got.python).toBe(noexec)
+    expect(got.source).toBe(`.dsh/1c/contour.json: ${KEY}`)
+    expect(got.reason).toContain('не исполняется')
+  })
+
+  it('неисполняемый TESTPILOT_PYTHON — отказ с источником', () => {
+    const root = base()
+    const home = makeHome(root, 'live-venv', { venv: true })
+    const noexec = noexecFile(join(root, 'noexec', 'python'))
+    const tree = makeTree(root, 'env-noexec')
+    const got = run(tree, home, { [ENV]: noexec })
+    expect(got.ok).toBe(false)
+    expect(got.python).toBe(noexec)
+    expect(got.source).toBe(ENV)
+    expect(got.reason).toContain('не исполняется')
+  })
+
+  it('битый contour.json — отказ с именем файла, кандидат из env', () => {
+    const root = base()
+    const envPy = fakePython(join(root, 'pythons', 'env-python'))
+    const home = makeHome(root, 'live-venv', { venv: true })
+    const tree = makeTree(root, 'broken-contour', { bytes: Buffer.from('{not json\n') })
+    const got = run(tree, home, { [ENV]: envPy })
+    expect(got.ok).toBe(false)
+    expect(got.reason).toContain('.dsh/1c/contour.json')
+    expect(got.python).toBe(envPy)
+    expect(got.source).toBe(ENV)
+  })
+
+  it('битый contour.json без env — кандидат из стандартного venv', () => {
+    const root = base()
+    const home = makeHome(root, 'live-venv', { venv: true })
+    const tree = makeTree(root, 'broken-contour-venv', { bytes: Buffer.from('{not json\n') })
+    const got = run(tree, home)
+    expect(got.ok).toBe(false)
+    expect(got.reason).toContain('.dsh/1c/contour.json')
+    expect(got.python).toBe(venvOf(home))
+    expect(got.source).toBe('venv')
+  })
+
+  it('битый contour.json без остальных источников — кандидат venv и подсказка', () => {
+    const root = base()
+    const home = makeHome(root, 'empty')
+    const tree = makeTree(root, 'broken-contour-no-source', { bytes: Buffer.from('{not json\n') })
+    const got = run(tree, home)
+    expect(got.ok).toBe(false)
+    expect(got.reason).toContain('.dsh/1c/contour.json')
+    expect(got.python).toBe(venvOf(home))
+    expect(got.source).toBe('не задано')
+    expect(got.reason).toContain('scripts/install_testpilot.sh')
+  })
+
+  it('не-UTF8 contour.json — отказ с именем файла', () => {
+    const root = base()
+    const home = makeHome(root, 'empty')
+    const tree = makeTree(root, 'non-utf8-contour', { bytes: Buffer.from([0x7b, 0xff, 0xfe]) })
+    const got = run(tree, home)
+    expect(got.ok).toBe(false)
+    expect(got.reason).toContain('.dsh/1c/contour.json')
+  })
+
+  it('BOM в contour.json отвергается как в Python: не разобран (1:1)', () => {
+    // python json.loads отвергает U+FEFF на позиции 0; TextDecoder по
+    // умолчанию снял бы BOM и разобрал файл — исход разошёлся бы с Т1.
+    const root = base()
+    const envPy = fakePython(join(root, 'pythons', 'env-python'))
+    const home = makeHome(root, 'empty')
+    const body = Buffer.from('{"1c":{"testpilot":{"python":"/tmp/x"}}}')
+    const tree = makeTree(root, 'bom-contour', {
+      bytes: Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), body]),
+    })
+    const got = run(tree, home, { [ENV]: envPy })
+    expect(got).toEqual({
+      python: envPy,
+      source: ENV,
+      ok: false,
+      reason: '.dsh/1c/contour.json: не разобран (1:1)',
+    })
+  })
+
+  it('позиция отказа разбора совпадает с Python', () => {
+    const root = base()
+    const envPy = fakePython(join(root, 'pythons', 'env-python'))
+    const home = makeHome(root, 'empty')
+    const cases: ReadonlyArray<readonly [string, string]> = [
+      ['', '1:1'],
+      ['{"a": }', '1:7'],
+      ['{"a": tru}', '1:7'],
+      ['{"a": 1,}', '1:8'],
+      ['{"a": "x', '1:7'],
+      ['{"a":\n', '2:1'],
+    ]
+    for (const [index, [body, position]] of cases.entries()) {
+      const tree = makeTree(root, `broken-position-${index}`, { bytes: Buffer.from(body) })
+      const got = run(tree, home, { [ENV]: envPy })
+      expect(got.reason).toBe(`.dsh/1c/contour.json: не разобран (${position})`)
+      expect(got.python).toBe(envPy)
+    }
+  })
+
+  it('ошибка stat — «путь не проверяется» с причиной, а не «не существует»', () => {
+    // python Path.is_file пробрасывает OSError вне ENOENT/ENOTDIR/EBADF/ELOOP:
+    // слишком длинное имя даёт «путь не проверяется: ...», как в Python.
+    const root = base()
+    const home = makeHome(root, 'empty')
+    const tooLong = join(root, 'a'.repeat(300))
+    const tree = makeTree(root, 'stat-error', { key: tooLong })
+    const got = run(tree, home)
+    expect(got.ok).toBe(false)
+    expect(got.python).toBe(tooLong)
+    expect(got.source).toBe(`.dsh/1c/contour.json: ${KEY}`)
+    expect(got.reason).toContain('путь не проверяется')
+  })
+
+  it('нестроковый ключ — отказ с файлом и ключом, кандидат из env', () => {
+    const root = base()
+    const envPy = fakePython(join(root, 'pythons', 'env-python'))
+    const home = makeHome(root, 'live-venv', { venv: true })
+    const tree = makeTree(root, 'non-string-key', { key: 123 })
+    const got = run(tree, home, { [ENV]: envPy })
+    expect(got.ok).toBe(false)
+    expect(got.reason).toContain('.dsh/1c/contour.json')
+    expect(got.reason).toContain(KEY)
+    expect(got.python).toBe(envPy)
+    expect(got.source).toBe(ENV)
+  })
+})
+
 describe('readProject и mcpRows', () => {
   it('собирает три базовые записи и инстанс мультистенда', () => {
     const tree = tempTree({
@@ -290,10 +751,11 @@ describe('readProject и mcpRows', () => {
     }
   })
 
-  it('команда 1c-testpilot — абсолютный путь установки, подмена — DSH_1C_TESTPILOT', () => {
-    // target: хост как systemd user service несёт PATH без ~/.local/bin —
-    // MCP-команда по имени не стартует. Абсолютный путь установки
-    // (scripts/install_testpilot.sh).
+  it('1c-testpilot: выбранный Python в command, скрипт testpilot в args', () => {
+    // spec: docs/plans/worktree-test-python.md, Г2 — MCP-запись запускается
+    // выбранным интерпретатором с путём скрипта аргументом; shebang не
+    // выбирает интерпретатор. Скрипт — DSH_1C_TESTPILOT или абсолютный путь
+    // установки (~/.local/bin/1c-testpilot), не имя по PATH.
     const tree = tempTree({ '.dsh/1c/contour.json': '{}' })
     try {
       const reading = readProject(join(tree.root, '.dsh', '1c'), (path) => {
@@ -306,15 +768,177 @@ describe('readProject и mcpRows', () => {
       const env = { DSH_1C_STATE_DIR: join(tree.root, 'state') }
       const decision = resolveDb(project(tree.root), reading, env.DSH_1C_STATE_DIR)
       const rows = mcpRows(project(tree.root), reading, { packageRoot: '/pkg', home: '/home/tester', env }, decision)
-      expect(rows[0]?.config.command).toBe('/home/tester/.local/bin/1c-testpilot')
+      expect(rows[0]?.config.command).toBe('/home/tester/.local/venvs/1c-testpilot/bin/python')
+      expect(rows[0]?.config.args).toEqual(['/home/tester/.local/bin/1c-testpilot'])
       const overridden = mcpRows(project(tree.root), reading, {
         packageRoot: '/pkg',
         home: '/home/tester',
         env: { ...env, DSH_1C_TESTPILOT: '/opt/testpilot/bin/1c-testpilot' },
       }, decision)
-      expect(overridden[0]?.config.command).toBe('/opt/testpilot/bin/1c-testpilot')
+      expect(overridden[0]?.config.command).toBe('/home/tester/.local/venvs/1c-testpilot/bin/python')
+      expect(overridden[0]?.config.args).toEqual(['/opt/testpilot/bin/1c-testpilot'])
     } finally {
       tree.cleanup()
+    }
+  })
+
+  it('1c-testpilot: ключ contour.json задаёт command, args — скрипт testpilot', () => {
+    const base = mkdtempSync(join(tmpdir(), 'dsh-1c-testpilot-row-'))
+    try {
+      const python = fakePython(join(base, 'custom', 'bin', 'python'))
+      const script = '/opt/testpilot/bin/1c-testpilot'
+      const tree = tempTree({
+        '.dsh/1c/contour.json': JSON.stringify({ '1c': { testpilot: { python } } }),
+      })
+      try {
+        const reading = readProject(join(tree.root, '.dsh', '1c'), (path) => {
+          try {
+            return readFileSync(path, 'utf8')
+          } catch {
+            return null
+          }
+        })
+        const stateDir = join(tree.root, 'state')
+        const decision = resolveDb(project(tree.root), reading, stateDir)
+        const rows = mcpRows(project(tree.root), reading, {
+          packageRoot: '/pkg',
+          home: '/home/tester',
+          env: { DSH_1C_STATE_DIR: stateDir, DSH_1C_TESTPILOT: script },
+        }, decision)
+        expect(rows[0]?.config.command).toBe(python)
+        expect(rows[0]?.config.args).toEqual([script])
+        expect(rows[0]?.config.command).not.toBe(script)
+      } finally {
+        tree.cleanup()
+      }
+    } finally {
+      rmSync(base, { recursive: true, force: true })
+    }
+  })
+
+  it('1c-testpilot: отказ резолвера оставляет путь-кандидат ключа', () => {
+    const base = mkdtempSync(join(tmpdir(), 'dsh-1c-testpilot-candidate-'))
+    try {
+      const home = join(base, 'home')
+      mkdirSync(home, { recursive: true })
+      const standard = fakePython(join(home, '.local', 'venvs', '1c-testpilot', 'bin', 'python'))
+      const missing = join(base, 'missing', 'python')
+      const tree = tempTree({
+        '.dsh/1c/contour.json': JSON.stringify({ '1c': { testpilot: { python: missing } } }),
+      })
+      try {
+        const reading = readProject(join(tree.root, '.dsh', '1c'), (path) => {
+          try {
+            return readFileSync(path, 'utf8')
+          } catch {
+            return null
+          }
+        })
+        const stateDir = join(tree.root, 'state')
+        const decision = resolveDb(project(tree.root), reading, stateDir)
+        const rows = mcpRows(project(tree.root), reading, {
+          packageRoot: '/pkg',
+          home,
+          env: { DSH_1C_STATE_DIR: stateDir },
+        }, decision)
+        expect(rows.map((row) => row.config.serverName)).toContain('1c-testpilot')
+        expect(rows[0]?.config.command).toBe(missing)
+        expect(rows[0]?.config.command).not.toBe(standard)
+        expect(rows[0]?.config.args).toEqual([join(home, '.local', 'bin', '1c-testpilot')])
+      } finally {
+        tree.cleanup()
+      }
+    } finally {
+      rmSync(base, { recursive: true, force: true })
+    }
+  })
+
+  it('1c-testpilot: без ключа command из TESTPILOT_PYTHON', () => {
+    const base = mkdtempSync(join(tmpdir(), 'dsh-1c-testpilot-env-'))
+    try {
+      const python = fakePython(join(base, 'env-python'))
+      const tree = tempTree({ '.dsh/1c/contour.json': '{}' })
+      try {
+        const reading = readProject(join(tree.root, '.dsh', '1c'), (path) => {
+          try {
+            return readFileSync(path, 'utf8')
+          } catch {
+            return null
+          }
+        })
+        const stateDir = join(tree.root, 'state')
+        const decision = resolveDb(project(tree.root), reading, stateDir)
+        const rows = mcpRows(project(tree.root), reading, {
+          packageRoot: '/pkg',
+          home: '/home/tester',
+          env: { DSH_1C_STATE_DIR: stateDir, TESTPILOT_PYTHON: python },
+        }, decision)
+        expect(rows[0]?.config.command).toBe(python)
+        expect(rows[0]?.config.args).toEqual(['/home/tester/.local/bin/1c-testpilot'])
+      } finally {
+        tree.cleanup()
+      }
+    } finally {
+      rmSync(base, { recursive: true, force: true })
+    }
+  })
+
+  it('1c-testpilot: раскладка .dsh читает ключ, когда .dsh/1c/contour.json нет', () => {
+    const base = mkdtempSync(join(tmpdir(), 'dsh-1c-testpilot-flat-'))
+    try {
+      const python = fakePython(join(base, 'flat-python'))
+      const tree = tempTree({
+        '.dsh/contour.json': JSON.stringify({ '1c': { testpilot: { python } } }),
+      })
+      try {
+        const reading = readProject(join(tree.root, '.dsh', '1c'), (path) => {
+          try {
+            return readFileSync(path, 'utf8')
+          } catch {
+            return null
+          }
+        })
+        const stateDir = join(tree.root, 'state')
+        const decision = resolveDb(project(tree.root), reading, stateDir)
+        const rows = mcpRows(project(tree.root), reading, { packageRoot: '/pkg', home: '/home/tester', env: { DSH_1C_STATE_DIR: stateDir } }, decision)
+        expect(rows[0]?.config.command).toBe(python)
+        expect(rows[0]?.config.args).toEqual(['/home/tester/.local/bin/1c-testpilot'])
+      } finally {
+        tree.cleanup()
+      }
+    } finally {
+      rmSync(base, { recursive: true, force: true })
+    }
+  })
+
+  it('1c-testpilot: без ключа и env command — стандартный venv', () => {
+    const base = mkdtempSync(join(tmpdir(), 'dsh-1c-testpilot-std-'))
+    try {
+      const home = join(base, 'home')
+      const python = fakePython(join(home, '.local', 'venvs', '1c-testpilot', 'bin', 'python'))
+      const tree = tempTree({})
+      try {
+        const reading = readProject(join(tree.root, '.dsh', '1c'), (path) => {
+          try {
+            return readFileSync(path, 'utf8')
+          } catch {
+            return null
+          }
+        })
+        const stateDir = join(tree.root, 'state')
+        const decision = resolveDb(project(tree.root), reading, stateDir)
+        const rows = mcpRows(project(tree.root), reading, {
+          packageRoot: '/pkg',
+          home,
+          env: { DSH_1C_STATE_DIR: stateDir },
+        }, decision)
+        expect(rows[0]?.config.command).toBe(python)
+        expect(rows[0]?.config.args).toEqual([join(home, '.local', 'bin', '1c-testpilot')])
+      } finally {
+        tree.cleanup()
+      }
+    } finally {
+      rmSync(base, { recursive: true, force: true })
     }
   })
 
@@ -856,5 +1480,23 @@ describe('resolveDb: own/share/desired/skip', () => {
       owner: realpathSync(foreign.root),
     })
     expect(delivery.mcp.map((row) => row.config.serverName)).toEqual(['1c-kd'])
+  })
+
+  it('skip: ключ интерпретатора не монтирует 1c-testpilot при пропуске стенда', () => {
+    // spec: docs/plans/worktree-test-python.md, Г2 — правило stand-skip не
+    // отменяется выбором интерпретатора: строка 1c-testpilot не монтируется.
+    const own = fixture({
+      worktree: true,
+      contour: {
+        '1c_db': { url: desired },
+        '1c': { testpilot: { python: 'tools/python' } },
+      },
+    })
+    fakePython(join(own.root, 'tools', 'python'))
+    const registry = state()
+    const delivery = plan(own.root, registry.path)
+    expect(skipView(delivery)).toMatchObject({ kind: 'skip', cause: 'no-stand' })
+    expect(delivery.mcp.map((row) => row.config.serverName)).toEqual(['1c-kd'])
+    expect(delivery.mcp.some((row) => row.config.command !== undefined)).toBe(false)
   })
 })

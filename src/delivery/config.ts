@@ -13,12 +13,12 @@
  * @module dsh-1c-contour/delivery/config
  */
 
-import { readFileSync, statSync } from 'node:fs'
+import { accessSync, constants, lstatSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join } from 'node:path'
+import { isAbsolute, join, normalize } from 'node:path'
 
 import type { ContourProject } from '../contract.js'
-import { resolvedPath, resolveProject } from '../paths.js'
+import { LAYOUT_DIRS, resolvedPath, resolveProject } from '../paths.js'
 import { readProxyOwner, treeIdentity } from '../tree.js'
 
 /** Адрес 1c-db по умолчанию: локальный прокси тулкита. */
@@ -83,7 +83,10 @@ export interface DeliveryEnv {
   readonly packageRoot: string
   /** Домашний каталог машины. */
   readonly home: string
-  /** Окружение процесса: подмена команды testpilot — `DSH_1C_TESTPILOT`. */
+  /**
+   * Окружение процесса: `TESTPILOT_PYTHON` — интерпретатор testpilot,
+   * `DSH_1C_TESTPILOT` — путь к скрипту testpilot.
+   */
   readonly env?: NodeJS.ProcessEnv
 }
 
@@ -210,6 +213,331 @@ export function kdUrl(contour: Readonly<Record<string, unknown>>): string {
 export function channelUrl(url: string, channel: string): string {
   const separator = url.includes('?') ? '&' : '?'
   return `${url}${separator}channel=${channel}`
+}
+
+/** Ключ интерпретатора testpilot в `contour.json`. */
+export const TESTPILOT_PYTHON_KEY = '1c.testpilot.python'
+
+/** Переменная интерпретатора testpilot: уступает проектному ключу. */
+export const TESTPILOT_PYTHON_ENV = 'TESTPILOT_PYTHON'
+
+/** Источник, когда ни ключ, ни переменная не заданы и стандартных путей нет. */
+export const TESTPILOT_PYTHON_UNSET = 'не задано'
+
+/** Подсказка установки интерпретатора testpilot. */
+export const TESTPILOT_INSTALL_HINT = 'scripts/install_testpilot.sh'
+
+/** Стандартный интерпретатор venv — кандидат по умолчанию при исчерпании. */
+const TESTPILOT_VENV = '.local/venvs/1c-testpilot/bin/python'
+
+/** Стандартные интерпретаторы venv и pipx в порядке приоритета. */
+const TESTPILOT_SOURCES: readonly (readonly [string, string])[] = [
+  ['venv', TESTPILOT_VENV],
+  ['pipx', '.local/pipx/venvs/1c-testpilot/bin/python'],
+]
+
+/** Результат выбора интерпретатора testpilot: кандидат, источник и отказ. */
+export interface TestpilotPython {
+  /** Путь-кандидат; при отказе — тот путь, который назван источником. */
+  readonly python: string
+  /** Откуда взят кандидат: ключ с файлом, переменная, venv/pipx либо «не задано». */
+  readonly source: string
+  /** Кандидат существует и исполняется (и вход контура читается). */
+  readonly ok: boolean
+  /** Причина отказа либо `null`, когда выбор годен. */
+  readonly reason: string | null
+}
+
+/** Ошибка разбора JSON с позицией отказа (0-based, как у `JSONDecodeError.pos`). */
+class PythonJsonFailure {
+  readonly pos: number
+  constructor(pos: number) {
+    this.pos = pos
+  }
+}
+
+/** Число JSON по грамматике python `NUMBER_RE`. */
+const NUMBER_RE = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?/
+
+/** Экранирование строки JSON — те же пары, что в python `json`. */
+const JSON_ESCAPES: Readonly<Record<string, string>> = {
+  '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t',
+}
+
+/**
+ * Разбор JSON по правилам python `json.loads`.
+ *
+ * Нужен для паритета причины отказа: python отвергает BOM, сообщает
+ * позицию первого отказа и принимает константы `NaN`/`Infinity`; `JSON.parse`
+ * и `TextDecoder` ведут себя иначе. Возвращает значение либо бросает
+ * {@link PythonJsonFailure} с позицией.
+ * @param text - содержимое файла как строка.
+ * @returns разобранное значение.
+ */
+function parsePythonJson(text: string): unknown {
+  const length = text.length
+  const fail = (pos: number): never => { throw new PythonJsonFailure(pos) }
+  const isSpace = (char: string): boolean =>
+    char === ' ' || char === '\t' || char === '\n' || char === '\r'
+  const skipSpace = (start: number): number => {
+    let index = start
+    while (index < length && isSpace(text.charAt(index))) index += 1
+    return index
+  }
+  const isHex = (char: string): boolean => /^[0-9A-Fa-f]$/.test(char)
+  const parseString = (start: number): { value: string; end: number } => {
+    let index = start + 1
+    let value = ''
+    for (;;) {
+      if (index >= length) fail(start)
+      const char = text.charAt(index)
+      if (char === '"') return { value, end: index + 1 }
+      if (char === '\\') {
+        if (index + 1 >= length) fail(start)
+        const escape = text.charAt(index + 1)
+        if (escape === 'u') {
+          for (let offset = 2; offset < 6; offset += 1) {
+            if (!isHex(text.charAt(index + offset))) fail(index + 1)
+          }
+          value += String.fromCharCode(Number.parseInt(text.slice(index + 2, index + 6), 16))
+          index += 6
+          continue
+        }
+        const decoded = JSON_ESCAPES[escape]
+        if (decoded === undefined) fail(index)
+        value += decoded
+        index += 2
+        continue
+      }
+      if (text.charCodeAt(index) < 0x20) fail(index)
+      value += char
+      index += 1
+    }
+  }
+  const parseValue = (start: number): { value: unknown; end: number } => {
+    if (start >= length) fail(start)
+    const char = text.charAt(start)
+    if (char === '"') return parseString(start)
+    if (char === '{') return parseObject(start + 1)
+    if (char === '[') return parseArray(start + 1)
+    if (text.startsWith('true', start)) return { value: true, end: start + 4 }
+    if (text.startsWith('false', start)) return { value: false, end: start + 5 }
+    if (text.startsWith('null', start)) return { value: null, end: start + 4 }
+    const number = NUMBER_RE.exec(text.slice(start))
+    if (number !== null) return { value: Number(number[0]), end: start + number[0].length }
+    if (text.startsWith('NaN', start)) return { value: Number.NaN, end: start + 3 }
+    if (text.startsWith('Infinity', start)) return { value: Number.POSITIVE_INFINITY, end: start + 8 }
+    if (text.startsWith('-Infinity', start)) return { value: Number.NEGATIVE_INFINITY, end: start + 9 }
+    return fail(start)
+  }
+  const parseObject = (start: number): { value: unknown; end: number } => {
+    let index = skipSpace(start)
+    const object = Object.create(null) as Record<string, unknown>
+    if (text.charAt(index) === '}') return { value: object, end: index + 1 }
+    if (text.charAt(index) !== '"') fail(index)
+    for (;;) {
+      const key = parseString(index)
+      index = skipSpace(key.end)
+      if (text.charAt(index) !== ':') fail(index)
+      index = skipSpace(index + 1)
+      const value = parseValue(index)
+      object[key.value] = value.value
+      index = skipSpace(value.end)
+      if (text.charAt(index) === '}') return { value: object, end: index + 1 }
+      if (text.charAt(index) !== ',') fail(index)
+      const comma = index
+      index = skipSpace(index + 1)
+      if (text.charAt(index) === '}') fail(comma)
+      if (text.charAt(index) !== '"') fail(index)
+    }
+  }
+  const parseArray = (start: number): { value: unknown; end: number } => {
+    let index = skipSpace(start)
+    const array: unknown[] = []
+    if (text.charAt(index) === ']') return { value: array, end: index + 1 }
+    for (;;) {
+      const value = parseValue(index)
+      array.push(value.value)
+      index = skipSpace(value.end)
+      if (text.charAt(index) === ']') return { value: array, end: index + 1 }
+      if (text.charAt(index) !== ',') fail(index)
+      const comma = index
+      index = skipSpace(index + 1)
+      if (text.charAt(index) === ']') fail(comma)
+    }
+  }
+  if (text.startsWith('\uFEFF')) fail(0)
+  let index = skipSpace(0)
+  const parsed = parseValue(index)
+  index = skipSpace(parsed.end)
+  if (index !== length) fail(index)
+  return parsed.value
+}
+
+/** Строка и колонка позиции отказа — та же формула, что у `JSONDecodeError`. */
+function jsonLineColumn(text: string, pos: number): { line: number; column: number } {
+  let line = 1
+  let lineStart = 0
+  for (let index = 0; index < pos && index < text.length; index += 1) {
+    if (text.charAt(index) === '\n') {
+      line += 1
+      lineStart = index + 1
+    }
+  }
+  return { line, column: pos - lineStart + 1 }
+}
+
+/** Разобранный `contour.json` по общей раскладке; `error` — причина отказа. */
+function testpilotContourKey(root: string): { value: string; label: string | null; error: string | null } {
+  let hit: { path: string; label: string } | null = null
+  for (const dir of LAYOUT_DIRS) {
+    const path = join(root, dir, 'contour.json')
+    try {
+      lstatSync(path)
+    } catch {
+      continue
+    }
+    hit = { path, label: `${dir}/contour.json` }
+    break
+  }
+  if (hit === null) return { value: '', label: null, error: null }
+  const { path, label } = hit
+  let stats
+  try {
+    stats = statSync(path)
+  } catch {
+    return { value: '', label, error: `${label}: не читается` }
+  }
+  if (!stats.isFile()) return { value: '', label, error: `${label}: не читается` }
+  let text: string
+  try {
+    // Строгое UTF-8: не-UTF8 вход — нечитаемый, а не подмена символов.
+    // BOM сохраняется: python json.loads его отвергает, а TextDecoder
+    // по умолчанию снял бы его молча.
+    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(path))
+  } catch {
+    return { value: '', label, error: `${label}: не читается` }
+  }
+  let parsed: unknown
+  try {
+    parsed = parsePythonJson(text)
+  } catch (error: unknown) {
+    if (!(error instanceof PythonJsonFailure)) throw error
+    const { line, column } = jsonLineColumn(text, error.pos)
+    return { value: '', label, error: `${label}: не разобран (${line}:${column})` }
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return { value: '', label, error: `${label}: не объект — ожидался словарь` }
+  }
+  const data = parsed as Record<string, unknown>
+  const section = objectAt(objectAt(data, '1c'), 'testpilot')
+  if ('python' in section && typeof section['python'] !== 'string') {
+    return { value: '', label, error: `${label}: ${TESTPILOT_PYTHON_KEY}: значение не строка` }
+  }
+  const raw = section['python']
+  return { value: typeof raw === 'string' ? raw.trim() : '', label, error: null }
+}
+
+/** Путь из ключа/переменной: `~` и `~/` раскрываются, относительный — от корня. */
+function testpilotPath(value: string, root: string, home: string): string {
+  const text = value.trim()
+  const expanded = text === '~' || text.startsWith('~/') ? `${home}${text.slice(1)}` : text
+  const path = isAbsolute(expanded) ? expanded : join(root, expanded)
+  return normalize(path)
+}
+
+/** Причина негодности пути (не существует/не исполняется) либо `null`. */
+function testpilotPathProblem(path: string): string | null {
+  try {
+    if (!statSync(path).isFile()) return 'путь не существует'
+  } catch (error: unknown) {
+    // `Path.is_file` молча даёт False для отсутствия/не-каталога/битой
+    // ссылки/цикла; прочие OSError (нет доступа, слишком длинное имя)
+    // пробрасываются наружу и становятся «путь не проверяется».
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'EBADF' || code === 'ELOOP'
+      || code === 'ERR_INVALID_ARG_VALUE') {
+      return 'путь не существует'
+    }
+    const message = error instanceof Error ? error.message : String(error)
+    return `путь не проверяется: ${message}`
+  }
+  try {
+    accessSync(path, constants.X_OK)
+  } catch {
+    return 'файл не исполняется'
+  }
+  return null
+}
+
+/**
+ * Правило выбора интерпретатора testpilot (Г2 спеки worktree-test-python).
+ *
+ * Повторяет `resolve_testpilot_python` из `scripts/contour_paths.py`: ключ
+ * `1c.testpilot.python` из `contour.json` по раскладке `.dsh/1c` → `.dsh`,
+ * затем `TESTPILOT_PYTHON`, затем существующие стандартные venv и pipx.
+ * Поиска по `PATH` нет; пустое значение — «не задано». Явно заданный
+ * негодный путь остаётся кандидатом и к следующему источнику не ведёт;
+ * битый/нечитаемый `contour.json` — отказ с именем файла, кандидат — по
+ * оставшимся источникам; исчерпание — подсказка `scripts/install_testpilot.sh`
+ * и кандидат стандартного venv.
+ * @param root - корень дерева проекта.
+ * @param options - окружение процесса и домашний каталог.
+ * @returns путь-кандидат, источник и причина отказа.
+ */
+export function resolveTestpilotPython(
+  root: string,
+  options: { readonly env?: NodeJS.ProcessEnv; readonly home?: string } = {},
+): TestpilotPython {
+  const environment = options.env ?? process.env
+  const envHome = environment['HOME']
+  const home = options.home ?? (typeof envHome === 'string' && envHome !== '' ? envHome : homedir())
+  const standards = TESTPILOT_SOURCES.map(
+    ([label, relative]) => [label, normalize(join(home, relative))] as const,
+  )
+  const defaultPython = normalize(join(home, TESTPILOT_VENV))
+
+  const key = testpilotContourKey(root)
+  if (key.label !== null && key.error === null && key.value !== '') {
+    const source = `${key.label}: ${TESTPILOT_PYTHON_KEY}`
+    const candidate = testpilotPath(key.value, root, home)
+    const problem = testpilotPathProblem(candidate)
+    if (problem === null) return { python: candidate, source, ok: true, reason: null }
+    return {
+      python: candidate,
+      source,
+      ok: false,
+      reason: `${TESTPILOT_PYTHON_KEY}: ${problem}: ${candidate}`,
+    }
+  }
+
+  const envRaw = environment[TESTPILOT_PYTHON_ENV]
+  const envValue = typeof envRaw === 'string' ? envRaw.trim() : ''
+  if (envValue !== '') {
+    const candidate = testpilotPath(envValue, root, home)
+    const problem = testpilotPathProblem(candidate)
+    let reason = key.error
+    if (problem !== null) {
+      const envReason = `${TESTPILOT_PYTHON_ENV}: ${problem}: ${candidate}`
+      reason = reason !== null ? `${reason}; ${envReason}` : envReason
+    }
+    if (reason !== null) return { python: candidate, source: TESTPILOT_PYTHON_ENV, ok: false, reason }
+    return { python: candidate, source: TESTPILOT_PYTHON_ENV, ok: true, reason: null }
+  }
+
+  for (const [source, candidate] of standards) {
+    if (testpilotPathProblem(candidate) !== null) continue
+    if (key.error !== null) return { python: candidate, source, ok: false, reason: key.error }
+    return { python: candidate, source, ok: true, reason: null }
+  }
+
+  const missing = `интерпретатор testpilot не найден — поставь: ${TESTPILOT_INSTALL_HINT}`
+  return {
+    python: defaultPython,
+    source: TESTPILOT_PYTHON_UNSET,
+    ok: false,
+    reason: key.error !== null ? `${key.error}; ${missing}` : missing,
+  }
 }
 
 /** Инстанс мультистенда: имя сервера и канал. */
@@ -642,6 +970,9 @@ export function standNote(decision: DbDecision, root: string): string | null {
  * Состав: `1c-testpilot` (stdio, профили проекта), `1c-db` (HTTP, адрес
  * проекта) и `1c-kd` (HTTP). Мультистенд добавляет `1c-db-<имя>` с
  * `?channel=…`; запись `1c-db` остаётся за main, дубля `1c-db-main` нет.
+ * `1c-testpilot` запускается выбранным интерпретатором testpilot с путём
+ * скрипта аргументом: shebang интерпретатор не выбирает. При отказе
+ * резолвера команда — его путь-кандидат без подмены.
  * При `skip` не монтируются `1c-db*` и `1c-testpilot` (его профиль смотрит
  * в базу дерева), `1c-kd` остаётся. Unica сюда не входит: её MCP-инструменты
  * поднимает upstream-плагин в профиле DSH (docs/UNICA.md).
@@ -663,6 +994,9 @@ export function mcpRows(
   // ~/.local/bin (systemd user service), команда по имени не стартует.
   // Подмена команды — DSH_1C_TESTPILOT.
   const testpilot = processEnv['DSH_1C_TESTPILOT'] ?? join(home, '.local', 'bin', '1c-testpilot')
+  // Интерпретатор — тем же правилом, что run_e2e.sh: ключ contour.json,
+  // TESTPILOT_PYTHON, стандартные venv/pipx; отказ оставляет кандидата.
+  const testpilotPython = resolveTestpilotPython(project.root, { env: processEnv, home })
   // Helper HTML-полей testpilot: путь Testpilot.epf задаёт только окружение
   // хоста; исполнение кода, запросов, метаданных и функций остаётся выключенным.
   const codeEpf = processEnv['TC1C_CODE_EPF']
@@ -678,7 +1012,8 @@ export function mcpRows(
       config: {
         serverName: '1c-testpilot',
         transport: 'stdio',
-        command: testpilot,
+        command: testpilotPython.python,
+        args: [testpilot],
         cwd: project.root,
         env: {
           TC1C_TRANSPORT: 'stdio',
