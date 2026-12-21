@@ -1,5 +1,5 @@
 $ python3 tests/test_unica_surface_limits.py
-  OK  трассировка spec в docstring
+  OK  якоря spec есть в спеке
 
 все проверки прошли
 exit=0
@@ -27,8 +27,8 @@ $ pnpm test
 
  Test Files  26 passed (26)
       Tests  624 passed (624)
-   Start at  17:07:17
-   Duration  4.06s (transform 1.52s, setup 0ms, collect 4.21s, tests 5.38s, environment 8ms, prepare 2.54s)
+   Start at  17:33:12
+   Duration  4.03s (transform 1.58s, setup 0ms, collect 4.46s, tests 5.52s, environment 6ms, prepare 2.79s)
 
 exit=0
 
@@ -69,6 +69,10 @@ docs/UNICA.md
 skills/1c-contour/SKILL.md
 templates/agents-section.md
 tests/test_unica_surface_limits.py
+tickets/unica-surface-limits/01-evidence/checks.log
+tickets/unica-surface-limits/01-evidence/issues-index.log
+tickets/unica-surface-limits/01-evidence/surface-limits-texts.log
+tickets/unica-surface-limits/01-surface-limits-texts.md
 exit=0
 
 $ git diff --unified=0 main...HEAD -- issues/README.md docs/plans/README.md
@@ -76,26 +80,4 @@ exit=0
 
 --- Полный python-набор: цикл tests/test_*.py
 провалено файлов: 0
-
---- Мутационная проба Г4: временный коммит с правкой в src/ и чужой строкой в docs/plans/README.md
-$ git diff --name-only main...HEAD
-docs/UNICA.md
-docs/plans/README.md
-skills/1c-contour/SKILL.md
-src/paths.ts
-templates/agents-section.md
-tests/test_unica_surface_limits.py
-
-$ git diff --unified=0 main...HEAD -- docs/plans/README.md
-diff --git a/docs/plans/README.md b/docs/plans/README.md
-index d723408..ee69dd5 100644
---- a/docs/plans/README.md
-+++ b/docs/plans/README.md
-@@ -88,0 +89,2 @@ updated: 2026-12-21
-+
-+- Мутационная проба границ: чужая строка.
-
-$ git reset --hard <база пробы>; git status --short
-?? tickets/unica-surface-limits/01-evidence/
-HEAD: a30b014 docs(contour): добавить ограничения поверхности Unica и якорный тест
 

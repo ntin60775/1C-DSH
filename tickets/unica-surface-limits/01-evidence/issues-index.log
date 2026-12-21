@@ -1,6 +1,6 @@
 $ python3 tests/test_unica_surface_limits.py
-  OK  спека в «Открытых»
   OK  трассировка spec в docstring
+  OK  якоря spec есть в спеке
 
 все проверки прошли
 exit=0
@@ -14,6 +14,21 @@ exit=0
 $ gh issue view 3765 --repo IngvarConsulting/unica --json number,state,title,url
 {"number":3765,"state":"OPEN","title":"CommonCommand: нельзя задать Group/синоним и удалить команду","url":"https://github.com/IngvarConsulting/unica/issues/3765"}
 exit=0
+
+--- Базовый коммит 2fdf7cd: grep по шапкам ишью, очереди и индексу зелёный
+$ git show 2fdf7cd:issues/README.md | grep 'Ждёт Unica'
+- Ждёт Unica: 07, 08, 09 (проекция — `IngvarConsulting/unica#3763`), 10 (`#3764`), 11 (`#3765`).
+exit=0
+$ git grep -n 'Проекция:.*3763' 2fdf7cd -- issues/07-unica-commandmodule-bsl.md issues/08-unica-command-group.md issues/09-unica-subsystem-visibility.md
+2fdf7cd:issues/07-unica-commandmodule-bsl.md:6:- Проекция: https://github.com/IngvarConsulting/unica/issues/3763
+2fdf7cd:issues/08-unica-command-group.md:6:- Проекция: https://github.com/IngvarConsulting/unica/issues/3763
+2fdf7cd:issues/09-unica-subsystem-visibility.md:6:- Проекция: https://github.com/IngvarConsulting/unica/issues/3763
+exit=0
+
+--- Базовый коммит 2fdf7cd: теста нет
+$ git cat-file -e 2fdf7cd:tests/test_unica_surface_limits.py
+fatal: path 'tests/test_unica_surface_limits.py' exists on disk, but not in '2fdf7cd'
+exit=128
 
 --- Мутационная проба 1: статус closed и проекция — у ишью 07
  FAIL ишью 07: статус open
@@ -33,7 +48,7 @@ exit=0
 провалено проверок: 9
 
 --- После восстановления
-  OK  трассировка spec в docstring
+  OK  якоря spec есть в спеке
 
 все проверки прошли
 exit=0

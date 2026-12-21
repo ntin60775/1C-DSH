@@ -2,10 +2,10 @@ $ python3 tests/test_unica_surface_limits.py
   OK  файл существует: SKILL.md
   OK  файл существует: UNICA.md
   OK  файл существует: agents-section.md
+  OK  правило эскалации называет канал
   OK  канал эскалации назван: `write`/`edit`/`apply_patch`
   OK  канал эскалации назван: bash
   OK  канал эскалации назван: `sed -i`
-  OK  правило эскалации говорит о bash
   OK  раздел ограничений в скилле есть
   OK  маркер раздела: not_found / logical module owner descriptor is absent
   OK  маркер раздела: CommandModule.bsl
@@ -97,6 +97,7 @@ $ python3 tests/test_unica_surface_limits.py
   OK  строки о черновике нет
   OK  спека в «Открытых»
   OK  трассировка spec в docstring
+  OK  якоря spec есть в спеке
 
 все проверки прошли
 exit=0
@@ -105,7 +106,67 @@ $ grep -n "spec: docs/plans/unica-surface-limits.md#" tests/test_unica_surface_l
 4:spec: docs/plans/unica-surface-limits.md#Г1 — тексты ограничений и рецептов
 5:spec: docs/plans/unica-surface-limits.md#Г2 — состояние ишью, очереди и индекса
 6:spec: docs/plans/unica-surface-limits.md#Г3 — якорный тест
-178:	      "spec: docs/plans/unica-surface-limits.md#" in (Path(__file__).read_text(encoding="utf-8")), "")
 
 $ grep -nE "urllib|requests|http\\.client|socket" tests/test_unica_surface_limits.py
 совпадений нет
+
+--- Базовый коммит 2fdf7cd: теста нет
+$ git cat-file -e 2fdf7cd:tests/test_unica_surface_limits.py
+fatal: path 'tests/test_unica_surface_limits.py' exists on disk, but not in '2fdf7cd'
+exit=128
+
+--- Базовый коммит 2fdf7cd: новый тест против базовых файлов (временный каталог)
+$ python3 tests/test_unica_surface_limits.py
+  OK  файл существует: SKILL.md
+  OK  файл существует: UNICA.md
+  OK  файл существует: agents-section.md
+ FAIL правило эскалации называет канал
+ FAIL раздел ограничений в скилле есть
+ FAIL подраздел docs есть
+  OK  раздел шаблона есть
+ FAIL шаблон ссылается на раздел скилла
+  OK  в шаблоне нет рецепта: unica-gate-escalations.txt
+  OK  в шаблоне нет рецепта: CommandModule.bsl
+  OK  в шаблоне нет рецепта: Ext/Form.xml
+  OK  в шаблоне нет рецепта: Ext/CommandInterface.xml
+  OK  в шаблоне нет рецепта: Configuration.xml
+  OK  в шаблоне нет рецепта: CommandModule
+  OK  в шаблоне нет рецепта: ProgressBarField
+  OK  в шаблоне нет рецепта: SubsystemsVisibility
+  OK  в шаблоне нет рецепта: CommonCommand
+  OK  ишью существует: 07-unica-commandmodule-bsl.md
+  OK  ишью 07: статус open
+  OK  ишью 07: проекция IngvarConsulting/unica/issues/3763
+  OK  ишью существует: 08-unica-command-group.md
+  OK  ишью 08: статус open
+  OK  ишью 08: проекция IngvarConsulting/unica/issues/3763
+  OK  ишью существует: 09-unica-subsystem-visibility.md
+  OK  ишью 09: статус open
+  OK  ишью 09: проекция IngvarConsulting/unica/issues/3763
+  OK  ишью существует: 10-unica-progressbar-field.md
+  OK  ишью 10: статус open
+  OK  ишью 10: проекция IngvarConsulting/unica/issues/3764
+  OK  ишью существует: 11-unica-commoncommand.md
+  OK  ишью 11: статус open
+  OK  ишью 11: проекция IngvarConsulting/unica/issues/3765
+  OK  очередь «Ждёт Unica» есть
+  OK  очередь: 07
+  OK  очередь: 08
+  OK  очередь: 09
+  OK  очередь: 10
+  OK  очередь: 11
+  OK  очередь: #3763
+  OK  очередь: #3764
+  OK  очередь: #3765
+  OK  строки о черновике нет
+  OK  спека в «Открытых»
+  OK  трассировка spec в docstring
+  OK  якоря spec есть в спеке
+
+провалено проверок: 4
+  - правило эскалации называет канал: 
+  - раздел ограничений в скилле есть: 
+  - подраздел docs есть: 
+  - шаблон ссылается на раздел скилла: 
+exit=1
+
