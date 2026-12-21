@@ -556,6 +556,11 @@ def _db_input(root, relative):
 		return {}, None
 	data, error = load_json(hit[0])
 	if error:
+		# load_json уже называет файл; подпись раскладки его заменяет,
+		# а не дублирует.
+		prefix = f"{Path(hit[0]).name}: "
+		if error.startswith(prefix):
+			error = error[len(prefix):]
 		return None, f"{hit[1]}: {error}"
 	return data or {}, None
 
@@ -648,7 +653,9 @@ def _resolve_db_share(tree_root, own_desired, channel, share_root,
 			"share-broken", own_desired or "", own_desired, channel,
 			f"db-share: входы владельца {share_root} не читаются: "
 			f"{owner_contour_error}", share_root, state_dir)
-	owner_local, _ = _db_input(share_root, "contour.local.json")
+	owner_local, owner_local_error = _db_input(
+		share_root, "contour.local.json")
+	local_note = f"; {owner_local_error}" if owner_local_error else ""
 	fact = actual_db_url(owner_contour, owner_local, share_root, state_dir)
 	if fact["kind"] == "own":
 		return _db_resolved("share", fact["url"], own_desired, channel,
@@ -658,7 +665,8 @@ def _resolve_db_share(tree_root, own_desired, channel, share_root,
 			return _db_skip(
 				"share-broken", fact["desired"], own_desired, channel,
 				f"db-share: владелец-ворктри {share_root} без "
-				"действительного факта", share_root, state_dir)
+				f"действительного факта{local_note}", share_root,
+				state_dir)
 		return _db_resolved("share", fact["desired"], own_desired, channel,
 		                    share_root)
 	if fact["kind"] == "foreign":
@@ -666,10 +674,14 @@ def _resolve_db_share(tree_root, own_desired, channel, share_root,
 			"share-broken", fact["desired"], own_desired, channel,
 			f"db-share: local владельца {share_root} принадлежит дереву "
 			f"{fact['owner']}", fact["owner"], state_dir)
+	layer = _object(owner_local, "1c_db") if owner_local is not None else {}
+	fact_url = _string(layer, "url")
+	checked = fact_url if _string(layer, "desired_url") == fact["desired"] \
+		else fact["desired"]
 	return _db_skip(
-		"share-broken", fact["desired"], own_desired, channel,
+		"share-broken", checked, own_desired, channel,
 		f"db-share: порт владельца {share_root} занят живым стендом "
-		f"дерева {fact['owner']}", fact["owner"], state_dir)
+		f"дерева {fact['owner']}{local_note}", fact["owner"], state_dir)
 
 
 def resolve_db(root, state_dir=None, explicit=None):
@@ -739,11 +751,11 @@ def resolve_db(root, state_dir=None, explicit=None):
 		elif contour is None:
 			decision = _db_skip(
 				"input-unreadable", desired or "", desired, channel,
-				f"contour.json: {contour_error}", None, state_dir)
+				f"нечитаемый вход: {contour_error}", None, state_dir)
 		else:
 			reason = "ворктри без своего стенда и без db-share"
 			if local_error is not None:
-				reason += f"; contour.local.json: {local_error}"
+				reason += f"; {local_error}"
 			decision = _db_skip(
 				"no-stand", desired or "", desired, channel, reason, None,
 				state_dir)
@@ -758,7 +770,7 @@ def resolve_db(root, state_dir=None, explicit=None):
 		if decision is None and contour is None:
 			decision = _db_skip(
 				"input-unreadable", desired or "", desired, channel,
-				f"contour.json: {contour_error}", None, state_dir)
+				f"нечитаемый вход: {contour_error}", None, state_dir)
 		if decision is None:
 			decision = _db_resolved("desired", desired, desired, channel)
 

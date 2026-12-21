@@ -681,10 +681,27 @@ def main() -> int:
 			"owner-port",
 			[(6201, third, owner_fact)])
 		got = outcome(share_owner_fact, state_owner_port)
-		check("правило share: порт владельца занят третьим — отказ",
+		check("правило share: порт фактического адреса владельца занят "
+		      "третьим — отказ с фактическим адресом и портом",
 		      got.get("kind") == "skip"
 		      and got.get("cause") == "share-broken"
-		      and got.get("owner") == str(third.resolve()), str(got))
+		      and got.get("owner") == str(third.resolve())
+		      and got.get("url") == owner_fact
+		      and got.get("port") == 6201, str(got))
+		owner_worktree_unreadable_local = rule_tree(
+			"rule-owner-worktree-unreadable-local", worktree=True,
+			contour_url=owner_desired, local_bytes=b"\xff\xfe\n")
+		share_owner_worktree_unreadable_local = rule_tree(
+			"rule-share-owner-worktree-unreadable-local", worktree=True,
+			share=f"{owner_worktree_unreadable_local.resolve()}\n")
+		got = outcome(
+			share_owner_worktree_unreadable_local, empty_state)
+		check("правило share: нечитаемый local владельца-ворктри — отказ "
+		      "с файлом и ошибкой в причине",
+		      got.get("kind") == "skip"
+		      and got.get("cause") == "share-broken"
+		      and "contour.local.json" in (got.get("reason") or "")
+		      and "не читается" in (got.get("reason") or ""), str(got))
 
 		# share на несуществующего владельца, не проект, само дерево
 		missing = rule_root / "missing-owner"
@@ -743,7 +760,9 @@ def main() -> int:
 		got = outcome(unreadable_contour_worktree, empty_state)
 		check("правило: нечитаемый contour.json ворктри — отказ",
 		      got.get("kind") == "skip"
-		      and got.get("cause") == "input-unreadable", str(got))
+		      and got.get("cause") == "input-unreadable"
+		      and (got.get("reason") or "").count("contour.json") == 1,
+		      str(got))
 		unreadable_contour_main = rule_tree(
 			"rule-unreadable-contour-main",
 			contour_bytes=b"\xff\xfe\n")

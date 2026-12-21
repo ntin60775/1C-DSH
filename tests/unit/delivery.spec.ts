@@ -11,6 +11,8 @@
  * «Готово» 4 — доставка монтирует только свою базу: own сильнее шаринга,
  * share даёт url владельца, основное дерево без факта — желаемый url,
  * ворктри без стенда/чужой порт/битый share — skip с причиной (Т3).
+ * spec: docs/plans/worktree-db-url.md, Г1 — владелец db-share годен, только
+ * если это основное дерево или дерево с действительным фактом (Т1).
  * invariant: в доставке нет строки `mcp-unica` и корня скиллов с машины.
  * @module tests/unit/delivery.spec
  */
@@ -547,6 +549,8 @@ describe('resolveDb: own/share/desired/skip', () => {
   })
 
   it('владелец-ворктри без действительного факта — пропуск `share-broken`', () => {
+    // spec: docs/plans/worktree-db-url.md, Г1 — владелец db-share-ворктри
+    // без действительного факта не годен: пропуск с причиной share-broken.
     const ownerDesired = 'http://127.0.0.1:6200/mcp'
     const owner = fixture({ worktree: true, contour: { '1c_db': { url: ownerDesired } } })
     const share = fixture({ worktree: true, share: `${realpathSync(owner.root)}\n` })
@@ -563,6 +567,8 @@ describe('resolveDb: own/share/desired/skip', () => {
   })
 
   it('share: владелец-ворктри с действительным фактом — его факт', () => {
+    // spec: docs/plans/worktree-db-url.md, Г1 — владелец db-share-ворктри с
+    // действительным фактом годен: адрес — его факт.
     const ownerDesired = 'http://127.0.0.1:6200/mcp'
     const ownerFact = 'http://127.0.0.1:6201/mcp'
     const owner = fixture({ worktree: true, contour: { '1c_db': { url: ownerDesired } } })
