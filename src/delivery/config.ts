@@ -13,12 +13,12 @@
  * @module dsh-1c-contour/delivery/config
  */
 
-import { readFileSync, statSync } from 'node:fs'
+import { accessSync, constants, lstatSync, readFileSync, statSync } from 'node:fs'
 import { homedir } from 'node:os'
-import { isAbsolute, join } from 'node:path'
+import { isAbsolute, join, normalize } from 'node:path'
 
 import type { ContourProject } from '../contract.js'
-import { resolvedPath, resolveProject } from '../paths.js'
+import { LAYOUT_DIRS, resolvedPath, resolveProject } from '../paths.js'
 import { readProxyOwner, treeIdentity } from '../tree.js'
 
 /** Адрес 1c-db по умолчанию: локальный прокси тулкита. */
@@ -83,7 +83,10 @@ export interface DeliveryEnv {
   readonly packageRoot: string
   /** Домашний каталог машины. */
   readonly home: string
-  /** Окружение процесса: подмена команды testpilot — `DSH_1C_TESTPILOT`. */
+  /**
+   * Окружение процесса: `TESTPILOT_PYTHON` — интерпретатор testpilot,
+   * `DSH_1C_TESTPILOT` — путь к скрипту testpilot.
+   */
   readonly env?: NodeJS.ProcessEnv
 }
 
@@ -210,6 +213,198 @@ export function kdUrl(contour: Readonly<Record<string, unknown>>): string {
 export function channelUrl(url: string, channel: string): string {
   const separator = url.includes('?') ? '&' : '?'
   return `${url}${separator}channel=${channel}`
+}
+
+/** Ключ интерпретатора testpilot в `contour.json`. */
+export const TESTPILOT_PYTHON_KEY = '1c.testpilot.python'
+
+/** Переменная интерпретатора testpilot: уступает проектному ключу. */
+export const TESTPILOT_PYTHON_ENV = 'TESTPILOT_PYTHON'
+
+/** Источник, когда ни ключ, ни переменная не заданы и стандартных путей нет. */
+export const TESTPILOT_PYTHON_UNSET = 'не задано'
+
+/** Подсказка установки интерпретатора testpilot. */
+export const TESTPILOT_INSTALL_HINT = 'scripts/install_testpilot.sh'
+
+/** Стандартный интерпретатор venv — кандидат по умолчанию при исчерпании. */
+const TESTPILOT_VENV = '.local/venvs/1c-testpilot/bin/python'
+
+/** Стандартные интерпретаторы venv и pipx в порядке приоритета. */
+const TESTPILOT_SOURCES: readonly (readonly [string, string])[] = [
+  ['venv', TESTPILOT_VENV],
+  ['pipx', '.local/pipx/venvs/1c-testpilot/bin/python'],
+]
+
+/** Результат выбора интерпретатора testpilot: кандидат, источник и отказ. */
+export interface TestpilotPython {
+  /** Путь-кандидат; при отказе — тот путь, который назван источником. */
+  readonly python: string
+  /** Откуда взят кандидат: ключ с файлом, переменная, venv/pipx либо «не задано». */
+  readonly source: string
+  /** Кандидат существует и исполняется (и вход контура читается). */
+  readonly ok: boolean
+  /** Причина отказа либо `null`, когда выбор годен. */
+  readonly reason: string | null
+}
+
+/** Разобранный `contour.json` по общей раскладке; `error` — причина отказа. */
+function testpilotContourKey(root: string): { value: string; label: string | null; error: string | null } {
+  let hit: { path: string; label: string } | null = null
+  for (const dir of LAYOUT_DIRS) {
+    const path = join(root, dir, 'contour.json')
+    try {
+      lstatSync(path)
+    } catch {
+      continue
+    }
+    hit = { path, label: `${dir}/contour.json` }
+    break
+  }
+  if (hit === null) return { value: '', label: null, error: null }
+  const { path, label } = hit
+  let stats
+  try {
+    stats = statSync(path)
+  } catch {
+    return { value: '', label, error: `${label}: не читается` }
+  }
+  if (!stats.isFile()) return { value: '', label, error: `${label}: не читается` }
+  let text: string
+  try {
+    // Строгое UTF-8: не-UTF8 вход — нечитаемый, а не подмена символов.
+    text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(path))
+  } catch {
+    return { value: '', label, error: `${label}: не читается` }
+  }
+  let parsed: unknown
+  try {
+    parsed = JSON.parse(text)
+  } catch (error: unknown) {
+    const message = error instanceof Error ? error.message : String(error)
+    let line = 1
+    let column: number
+    const explicit = /\(line (\d+) column (\d+)\)/.exec(message)
+    if (explicit !== null) {
+      line = Number(explicit[1])
+      column = Number(explicit[2])
+    } else {
+      const position = /at position (\d+)/.exec(message)
+      const index = position === null ? text.length : Number(position[1])
+      let lineStart = 0
+      for (let i = 0; i < index && i < text.length; i += 1) {
+        if (text[i] === '\n') {
+          line += 1
+          lineStart = i + 1
+        }
+      }
+      column = index - lineStart + 1
+    }
+    return { value: '', label, error: `${label}: не разобран (${line}:${column})` }
+  }
+  if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
+    return { value: '', label, error: `${label}: не объект — ожидался словарь` }
+  }
+  const data = parsed as Record<string, unknown>
+  const section = objectAt(objectAt(data, '1c'), 'testpilot')
+  if ('python' in section && typeof section['python'] !== 'string') {
+    return { value: '', label, error: `${label}: ${TESTPILOT_PYTHON_KEY}: значение не строка` }
+  }
+  const raw = section['python']
+  return { value: typeof raw === 'string' ? raw.trim() : '', label, error: null }
+}
+
+/** Путь из ключа/переменной: `~` и `~/` раскрываются, относительный — от корня. */
+function testpilotPath(value: string, root: string, home: string): string {
+  const text = value.trim()
+  const expanded = text === '~' || text.startsWith('~/') ? `${home}${text.slice(1)}` : text
+  const path = isAbsolute(expanded) ? expanded : join(root, expanded)
+  return normalize(path)
+}
+
+/** Причина негодности пути (не существует/не исполняется) либо `null`. */
+function testpilotPathProblem(path: string): string | null {
+  try {
+    if (!statSync(path).isFile()) return 'путь не существует'
+  } catch {
+    return 'путь не существует'
+  }
+  try {
+    accessSync(path, constants.X_OK)
+  } catch {
+    return 'файл не исполняется'
+  }
+  return null
+}
+
+/**
+ * Правило выбора интерпретатора testpilot (Г2 спеки worktree-test-python).
+ *
+ * Повторяет `resolve_testpilot_python` из `scripts/contour_paths.py`: ключ
+ * `1c.testpilot.python` из `contour.json` по раскладке `.dsh/1c` → `.dsh`,
+ * затем `TESTPILOT_PYTHON`, затем существующие стандартные venv и pipx.
+ * Поиска по `PATH` нет; пустое значение — «не задано». Явно заданный
+ * негодный путь остаётся кандидатом и к следующему источнику не ведёт;
+ * битый/нечитаемый `contour.json` — отказ с именем файла, кандидат — по
+ * оставшимся источникам; исчерпание — подсказка `scripts/install_testpilot.sh`
+ * и кандидат стандартного venv.
+ * @param root - корень дерева проекта.
+ * @param options - окружение процесса и домашний каталог.
+ * @returns путь-кандидат, источник и причина отказа.
+ */
+export function resolveTestpilotPython(
+  root: string,
+  options: { readonly env?: NodeJS.ProcessEnv; readonly home?: string } = {},
+): TestpilotPython {
+  const environment = options.env ?? process.env
+  const envHome = environment['HOME']
+  const home = options.home ?? (typeof envHome === 'string' && envHome !== '' ? envHome : homedir())
+  const standards = TESTPILOT_SOURCES.map(
+    ([label, relative]) => [label, normalize(join(home, relative))] as const,
+  )
+  const defaultPython = normalize(join(home, TESTPILOT_VENV))
+
+  const key = testpilotContourKey(root)
+  if (key.label !== null && key.error === null && key.value !== '') {
+    const source = `${key.label}: ${TESTPILOT_PYTHON_KEY}`
+    const candidate = testpilotPath(key.value, root, home)
+    const problem = testpilotPathProblem(candidate)
+    if (problem === null) return { python: candidate, source, ok: true, reason: null }
+    return {
+      python: candidate,
+      source,
+      ok: false,
+      reason: `${TESTPILOT_PYTHON_KEY}: ${problem}: ${candidate}`,
+    }
+  }
+
+  const envRaw = environment[TESTPILOT_PYTHON_ENV]
+  const envValue = typeof envRaw === 'string' ? envRaw.trim() : ''
+  if (envValue !== '') {
+    const candidate = testpilotPath(envValue, root, home)
+    const problem = testpilotPathProblem(candidate)
+    let reason = key.error
+    if (problem !== null) {
+      const envReason = `${TESTPILOT_PYTHON_ENV}: ${problem}: ${candidate}`
+      reason = reason !== null ? `${reason}; ${envReason}` : envReason
+    }
+    if (reason !== null) return { python: candidate, source: TESTPILOT_PYTHON_ENV, ok: false, reason }
+    return { python: candidate, source: TESTPILOT_PYTHON_ENV, ok: true, reason: null }
+  }
+
+  for (const [source, candidate] of standards) {
+    if (testpilotPathProblem(candidate) !== null) continue
+    if (key.error !== null) return { python: candidate, source, ok: false, reason: key.error }
+    return { python: candidate, source, ok: true, reason: null }
+  }
+
+  const missing = `интерпретатор testpilot не найден — поставь: ${TESTPILOT_INSTALL_HINT}`
+  return {
+    python: defaultPython,
+    source: TESTPILOT_PYTHON_UNSET,
+    ok: false,
+    reason: key.error !== null ? `${key.error}; ${missing}` : missing,
+  }
 }
 
 /** Инстанс мультистенда: имя сервера и канал. */
@@ -642,6 +837,9 @@ export function standNote(decision: DbDecision, root: string): string | null {
  * Состав: `1c-testpilot` (stdio, профили проекта), `1c-db` (HTTP, адрес
  * проекта) и `1c-kd` (HTTP). Мультистенд добавляет `1c-db-<имя>` с
  * `?channel=…`; запись `1c-db` остаётся за main, дубля `1c-db-main` нет.
+ * `1c-testpilot` запускается выбранным интерпретатором testpilot с путём
+ * скрипта аргументом: shebang интерпретатор не выбирает. При отказе
+ * резолвера команда — его путь-кандидат без подмены.
  * При `skip` не монтируются `1c-db*` и `1c-testpilot` (его профиль смотрит
  * в базу дерева), `1c-kd` остаётся. Unica сюда не входит: её MCP-инструменты
  * поднимает upstream-плагин в профиле DSH (docs/UNICA.md).
@@ -663,6 +861,9 @@ export function mcpRows(
   // ~/.local/bin (systemd user service), команда по имени не стартует.
   // Подмена команды — DSH_1C_TESTPILOT.
   const testpilot = processEnv['DSH_1C_TESTPILOT'] ?? join(home, '.local', 'bin', '1c-testpilot')
+  // Интерпретатор — тем же правилом, что run_e2e.sh: ключ contour.json,
+  // TESTPILOT_PYTHON, стандартные venv/pipx; отказ оставляет кандидата.
+  const testpilotPython = resolveTestpilotPython(project.root, { env: processEnv, home })
   // Helper HTML-полей testpilot: путь Testpilot.epf задаёт только окружение
   // хоста; исполнение кода, запросов, метаданных и функций остаётся выключенным.
   const codeEpf = processEnv['TC1C_CODE_EPF']
@@ -678,7 +879,8 @@ export function mcpRows(
       config: {
         serverName: '1c-testpilot',
         transport: 'stdio',
-        command: testpilot,
+        command: testpilotPython.python,
+        args: [testpilot],
         cwd: project.root,
         env: {
           TC1C_TRANSPORT: 'stdio',
