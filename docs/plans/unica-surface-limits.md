@@ -71,5 +71,7 @@ links:
 
 Пробелы найдены в сессии 18.12.2026 на расширении с разделом и пятью
 командами обработки; обход каждый раз шёл ручной правкой XML/BSL через
-эскалацию гейта исходников. Ишью контура: `issues/07–11`. Ишью Unica по
-командам и подсистемам: https://github.com/IngvarConsulting/unica/issues/3763.
+эскалацию гейта исходников. Ишью контура: `issues/07–11`. Ишью Unica:
+команды и подсистемы — https://github.com/IngvarConsulting/unica/issues/3763,
+поле-индикатор — https://github.com/IngvarConsulting/unica/issues/3764,
+общая команда — https://github.com/IngvarConsulting/unica/issues/3765.

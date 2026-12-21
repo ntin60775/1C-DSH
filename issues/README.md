@@ -42,5 +42,5 @@
 
 - В работе: 14, 03 (юниты `worktree-db-url`, `worktree-test-python`).
 - Далее: 05 → 06 → 02 → 04 → 16 → 15.
-- Ждёт Unica: 07, 08, 09 (проекция — `IngvarConsulting/unica#3763`), 10, 11 (ишью ещё не заведено).
+- Ждёт Unica: 07, 08, 09 (проекция — `IngvarConsulting/unica#3763`), 10 (`#3764`), 11 (`#3765`).
 - Черновик контурной части по ограничениям поверхности Unica: `docs/plans/unica-surface-limits.md`, юнит не открыт.
