@@ -152,7 +152,7 @@ GeneratedTypes заимствованного объекта остаются р
 `unica.run {op: push}` для загрузки расширения из исходников и `.cf`/`.cfe`
 не маршрут: канон контура — `ibcmd`, это же записано в `AGENTS.md` проекта.
 Проверено 18.12.2026: `push` из `main` упал на `XDTO: Свойство 'Type'` в
-`DataProcessor.РХ_НастройкиОбменаССайтом.Form.Форма`, а `ibcmd config import`
+`DataProcessor.<Обработка>.Form.<Форма>`, а `ibcmd config import`
 и `apply --force` из тех же исходников прошли и сменили поколение.
 
 Если `apply` падает на контролируемом свойстве (`InterfaceCompatibilityMode`
