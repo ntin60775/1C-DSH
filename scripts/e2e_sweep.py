@@ -17,15 +17,16 @@ run_e2e.sh сам находит остатки по маркеру, удаля�
 
 Режимы:
   (по умолчанию)  только проверка: exit 0 — чисто, 1 — есть остатки,
-                  2 — прокси недоступен ИЛИ клиент 1С за ним не подключен.
+                  2 — прокси недоступен ИЛИ клиент 1С за ним не подключен,
+                  4 — адрес 1c-db не разрешён правилом дерева.
   --apply         проверка → удаление (до 3 проходов, документы раньше
                   справочников) → повторная проверка: exit 0 — чисто,
                   3 — остатки после зачистки, 2 — прокси недоступен или
-                  клиент не подключен.
+                  клиент не подключен, 4 — адрес 1c-db не разрешён.
 
-Опции: --marker S (по умолчанию Е2Е-), --url U (по умолчанию из
-.dsh/1c/contour.json 1c_db.url, иначе http://127.0.0.1:6003/mcp; url
-может нести ?channel=<канал> — мультистенд #37: прогон на инстансе
+Опции: --marker S (по умолчанию Е2Е-), --url U (явный адрес; без него
+адрес разрешают правило дерева `contour_paths.resolve_db` и ONEC_DB_URL;
+url может нести ?channel=<канал> — мультистенд #37: прогон на инстансе
 идёт в его канал, run_e2e.sh --instance передаёт такой url сам, ЖР-сверка
 workflow идёт в тот же канал),
 --timeout SEC (общий бюджет всех вызовов, по умолчанию 120; socket-timeout
@@ -37,14 +38,17 @@ workflow идёт в тот же канал),
 [--url http://127.0.0.1:6003/mcp?channel=<канал>]
 """
 import json
+import os
 import signal
 import sys
 import urllib.error
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import contour_paths  # noqa: E402
+
 DEFAULT_MARKER = "Е2Е-"
-DEFAULT_URL = "http://127.0.0.1:6003/mcp"
 MAX_PASSES = 3
 
 
@@ -252,20 +256,20 @@ SWEEP_TMPL = """\
 
 # ── обвязка ──────────────────────────────────────────────────────────────────
 
-def proxy_url(root: Path, explicit: str) -> str:
-	if explicit:
-		return explicit
-	import os
-	env = os.environ.get("ONEC_DB_URL")
-	if env:
-		return env
-	data = {}
-	try:
-		data = json.loads((root / ".dsh" / "1c" / "contour.json")
-		                  .read_text(encoding="utf-8"))
-	except (OSError, json.JSONDecodeError):
-		pass
-	return ((data or {}).get("1c_db") or {}).get("url") or DEFAULT_URL
+def resolve_url(root: Path, explicit):
+	"""Адрес 1c-db по правилу дерева: `(url, decision)`.
+
+	Явный `--url`/`ONEC_DB_URL` сужает набор разрешённых адресов, но не
+	расширяет его. Без явного адреса берётся разрешённый деревом адрес и
+	его эффективный канал; молчаливого адреса по умолчанию нет.
+	"""
+	decision = contour_paths.resolve_db(root, explicit=explicit)
+	if decision.get("kind") == "skip":
+		return None, decision
+	url = decision["url"]
+	if explicit is None and not contour_paths._query_channel(url):
+		url = contour_paths.channel_url(url, decision["channel"])
+	return url, decision
 
 
 def _arm_deadline(seconds: int):
@@ -327,7 +331,23 @@ def main() -> int:
 	url_opt = opt("--url")
 	timeout = int(opt("--timeout", "120"))
 	root = Path(positional[0]).resolve() if positional else Path.cwd()
-	url = proxy_url(root, url_opt)
+	explicit = url_opt or os.environ.get("ONEC_DB_URL") or None
+	url, decision = resolve_url(root, explicit)
+	if url is None:
+		root_real = str(root.resolve())
+		reason = decision.get("reason") or "адрес не разрешён"
+		print(f"✗ адрес 1c-db не разрешён: {root_real}: {reason}",
+		      file=sys.stderr)
+		print('  подними стенд: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" '
+		      + root_real, file=sys.stderr)
+		if as_json:
+			print(json.dumps({
+				"error": "address-not-allowed",
+				"cause": decision.get("cause"),
+				"detail": reason,
+				"root": root_real,
+			}, ensure_ascii=False))
+		return 4
 
 	_arm_deadline(timeout)
 	try:

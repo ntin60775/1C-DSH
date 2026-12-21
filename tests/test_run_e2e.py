@@ -1,10 +1,19 @@
 #!/usr/bin/env python3
-"""Тесты run_e2e.sh --instance.
+"""Тесты run_e2e.sh --instance и адреса 1c-db.
 
 target: мультистенд #37 — fail-loud без конфига и на чужом инстансе
 (тихий фолбэк на main увёл бы свип в чужую базу), приоритет
 флаг > env > поле профиля, свип получает --url с ?channel=, фактический
 url из contour.local.json (drift Т6).
+
+spec: docs/plans/worktree-db-url.md, Г2 — адрес 1c-db разрешается одним
+правилом дерева (`contour_paths.resolve_db`): ворктри без действительного
+факта и без годного db-share — exit 2 до pytest и свипа, сообщение
+называет realpath корня и исполнимую команду подъёма; ворктри с db-share
+получает адрес владельца, свой факт сильнее шаринга; основное дерево без
+факта идёт желаемым адресом при свободном/своём порте; в моно-режиме свип
+получает разрешённый адрес; отказ адреса у свипа (exit 4) — красный прогон,
+а не WARN.
 
 Скрипт вызывается из фейкового пакета (run_e2e.sh + contour_paths.py +
 свип-заглушка рядом), корень проекта — каталог вызова: модель DSH
@@ -45,17 +54,39 @@ INSTANCES = (
 )
 
 
-def make_proj(root: Path, *, instances=None, profile_instance=False, drift=False):
+def make_proj(root: Path, *, instances=None, profile_instance=False, drift=False,
+              worktree=False, contour_url="http://127.0.0.1:6999/mcp",
+              channel=None, contour_bytes=None, local=None, local_bytes=None,
+              share=None, share_bytes=None):
 	(root / ".dsh" / "1c").mkdir(parents=True, exist_ok=True)
 	(root / ".dsh" / "1c" / "testpilot").mkdir(parents=True, exist_ok=True)
 	(root / "v8project.yaml").write_text("infobases:\n  origin:\n", encoding="utf-8")
-	(root / ".dsh" / "1c" / "contour.json").write_text(
-		json.dumps({"1c_db": {"url": "http://127.0.0.1:6999/mcp"}}), encoding="utf-8")
-	if drift:
-		(root / ".dsh" / "1c" / "contour.local.json").write_text(json.dumps(
-			{"1c_db": {"url": "http://127.0.0.1:6998/mcp",
-			           "desired_url": "http://127.0.0.1:6999/mcp",
-			           "root": str(root.resolve())}}), encoding="utf-8")
+	contour_path = root / ".dsh" / "1c" / "contour.json"
+	if contour_bytes is not None:
+		contour_path.write_bytes(contour_bytes)
+	else:
+		data = {"1c_db": {"url": contour_url}}
+		if channel is not None:
+			data["1c_db"]["channel"] = channel
+		contour_path.write_text(json.dumps(data), encoding="utf-8")
+	if local_bytes is not None:
+		(root / ".dsh" / "1c" / "contour.local.json").write_bytes(local_bytes)
+	elif local is not None or drift:
+		layer = local if local is not None else {
+			"url": "http://127.0.0.1:6998/mcp",
+			"desired_url": contour_url,
+			"root": str(root.resolve()),
+		}
+		(root / ".dsh" / "1c" / "contour.local.json").write_text(
+			json.dumps({"1c_db": layer}), encoding="utf-8")
+	if share is not None or share_bytes is not None:
+		path = root / ".dsh" / "1c" / "db-share"
+		if share_bytes is not None:
+			path.write_bytes(share_bytes)
+		else:
+			path.write_text(share, encoding="utf-8")
+	if worktree:
+		(root / ".git").write_text("gitdir: /nonexistent\n", encoding="utf-8")
 	(root / "tests" / "e2e").mkdir(parents=True, exist_ok=True)
 	block = "    base: build/ib\n    password: p\n    desktop: isolated\n"
 	if profile_instance:
@@ -69,16 +100,22 @@ def make_proj(root: Path, *, instances=None, profile_instance=False, drift=False
 	sdir.mkdir(parents=True, exist_ok=True)
 	shutil.copy(RUN, sdir / "run_e2e.sh")
 	shutil.copy(REPO / "scripts" / "contour_paths.py", sdir / "contour_paths.py")
-	# свип-заглушка: запоминает переданный --url, отчёт machine-readable
+	# свип-заглушка: запоминает переданный --url, отчёт machine-readable;
+	# FAKE_SWEEP_RC=4 моделирует отказ адреса у свипа
 	(sdir / "e2e_sweep.py").write_text(
-		"import sys, pathlib\n"
+		"import os, sys, pathlib\n"
 		"args = sys.argv\n"
 		"u = args[args.index('--url') + 1] if '--url' in args else ''\n"
 		"d = pathlib.Path(args[1]) / 'test-results'\n"
 		"d.mkdir(parents=True, exist_ok=True)\n"
 		"(d / 'sweep-url.txt').write_text(u, encoding='utf-8')\n"
 		"with (d / 'sweep-urls.txt').open('a', encoding='utf-8') as f: f.write(u + '\\n')\n"
-		'print(\'{"found_before": 0, "deleted": 0, "found_after": 0}\')\n',
+		"rc = int(os.environ.get('FAKE_SWEEP_RC', '0'))\n"
+		"if rc == 4:\n"
+		"    sys.stderr.write('✗ адрес 1c-db не разрешён: fake\\n')\n"
+		"elif rc == 0:\n"
+		"    print('{\"found_before\": 0, \"deleted\": 0, \"found_after\": 0}')\n"
+		"sys.exit(rc)\n",
 		encoding="utf-8")
 	# обёртка python: import pytest и прогон фиктивны, heredoc'ы — настоящий python3
 	py = root / "fakepy"
@@ -93,11 +130,15 @@ def make_proj(root: Path, *, instances=None, profile_instance=False, drift=False
 
 
 def run(root: Path, py: Path, *args: str, env_extra=None):
+	env = script_env(TESTPILOT_PYTHON=str(py), **(env_extra or {}))
+	if "DSH_1C_STATE_DIR" not in (env_extra or {}):
+		env["DSH_1C_STATE_DIR"] = str(root.parent / "state-empty")
+	if "ONEC_DB_URL" not in (env_extra or {}):
+		env.pop("ONEC_DB_URL", None)
 	return subprocess.run(
 		["bash", str(root / ".pkg" / "scripts" / "run_e2e.sh"), *args],
 		capture_output=True, text=True, cwd=str(root),
-		env=script_env(TESTPILOT_PYTHON=str(py), **(env_extra or {})),
-		timeout=120)
+		env=env, timeout=120)
 
 
 def swept(root: Path) -> str:
@@ -105,17 +146,36 @@ def swept(root: Path) -> str:
 	return f.read_text(encoding="utf-8") if f.is_file() else ""
 
 
+def refusal_ok(r, root: Path):
+	"""Отказ адреса run_e2e: exit 2, корень и команда подъёма, свип не стартовал."""
+	root_real = str(root.resolve())
+	command = ('bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" ' + root_real)
+	return (r.returncode == 2 and root_real in r.stderr and command in r.stderr
+	        and "E2E_SUMMARY_JSON" not in r.stdout and swept(root) == ""
+	        and not (root / "test-results").exists())
+
+
 def main() -> int:
 	with tempfile.TemporaryDirectory() as tmp:
 		base = Path(tmp)
 
-		# моно (без инстанса вообще): свип без --url, прогон зелёный
+		# моно (без инстанса вообще): свип получает разрешённый адрес
 		proj = base / "mono"
 		py = make_proj(proj)
 		r = run(proj, py, "main", "tests/e2e")
 		check("моно: прогон зелёный", r.returncode == 0, (r.stdout + r.stderr)[:300])
-		check("моно: свип без --url", swept(proj) == "", swept(proj))
+		check("моно: свип получил разрешённый адрес",
+		      swept(proj) == "http://127.0.0.1:6999/mcp?channel=default", swept(proj))
 		check("моно: сводка печатается", "E2E_SUMMARY_JSON" in r.stdout, r.stdout[-200:])
+
+		# моно с переехавшим портом: свип идёт в фактический адрес
+		proj = base / "mono-drift"
+		py = make_proj(proj, drift=True)
+		r = run(proj, py, "main", "tests/e2e")
+		check("моно с переездом порта: свип в фактическом адресе",
+		      r.returncode == 0
+		      and swept(proj) == "http://127.0.0.1:6998/mcp?channel=default",
+		      f"{swept(proj)!r} {(r.stdout + r.stderr)[:300]}")
 
 		# spec: agent-display-sandbox T2 — критерий 1 (run_e2e exit 2)
 		# T2: профиль без desktop: isolated останавливает прогон до pytest
@@ -161,20 +221,86 @@ def main() -> int:
 		      swept(proj) == "http://127.0.0.1:6998/mcp?channel=second", swept(proj))
 		check("drift: фактический порт из local-слоя", "6998" in swept(proj), swept(proj))
 
-		# Т1: чужой root факта — свип не уходит на url чужого стенда
+		# ── Г2: ворктри без действительного факта и без db-share ──
+		proj = base / "wt-bare"
+		py = make_proj(proj, worktree=True)
+		r = run(proj, py, "main", "tests/e2e")
+		check("ворктри без факта и db-share: exit 2 до pytest и свипа",
+		      refusal_ok(r, proj), (r.stdout + r.stderr)[:500])
+		check("ворктри без факта: сообщение называет причину",
+		      "без своего стенда" in r.stderr, r.stderr[:500])
+
+		# ворктри с годным db-share: адрес и канал владельца
+		owner = base / "owner-share"
+		make_proj(owner, contour_url="http://127.0.0.1:6101/mcp", channel="owner-ch")
+		proj = base / "wt-share"
+		py = make_proj(proj, worktree=True, channel="owner-ch",
+		               share=str(owner.resolve()) + "\n")
+		r = run(proj, py, "main", "tests/e2e")
+		check("ворктри с годным db-share: прогон зелёный",
+		      r.returncode == 0, (r.stdout + r.stderr)[:300])
+		check("ворктри с годным db-share: свип в канале владельца",
+		      swept(proj) == "http://127.0.0.1:6101/mcp?channel=owner-ch",
+		      swept(proj))
+
+		# владелец db-share — ворктри без факта: отказ
+		owner_wt = base / "owner-worktree"
+		make_proj(owner_wt, worktree=True)
+		proj = base / "wt-share-broken"
+		py = make_proj(proj, worktree=True,
+		               share=str(owner_wt.resolve()) + "\n")
+		r = run(proj, py, "main", "tests/e2e")
+		check("владелец-ворктри без факта: exit 2, свип не стартовал",
+		      refusal_ok(r, proj) and str(owner_wt.resolve()) in r.stderr,
+		      (r.stdout + r.stderr)[:500])
+
+		# свой факт и db-share одновременно: свой факт сильнее
+		proj = base / "wt-own-share"
+		py = make_proj(proj, worktree=True, drift=True,
+		               share=str(owner.resolve()) + "\n")
+		r = run(proj, py, "main", "tests/e2e")
+		check("свой факт и db-share: побеждает свой факт",
+		      r.returncode == 0
+		      and swept(proj) == "http://127.0.0.1:6998/mcp?channel=default",
+		      f"{swept(proj)!r} {(r.stdout + r.stderr)[:300]}")
+
+		# exit 4 свипа — красный прогон, не WARN
+		proj = base / "sweep-refuse"
+		py = make_proj(proj)
+		r = run(proj, py, "main", "tests/e2e",
+		        env_extra={"FAKE_SWEEP_RC": "4"})
+		check("exit 4 свипа: красный прогон, не WARN",
+		      r.returncode == 3
+		      and "WARN: постпроверка" not in r.stderr
+		      and "адрес 1c-db для постпроверки не разрешён" in r.stderr,
+		      f"rc={r.returncode} {(r.stdout + r.stderr)[:500]}")
+
+		# Т1: чужой root факта в ворктри без share — отказ
 		other = base / "other-tree"
 		other.mkdir()
 		proj = base / "foreign"
-		py = make_proj(proj, instances=INSTANCES)
+		py = make_proj(proj, instances=INSTANCES, worktree=True)
 		(proj / ".dsh" / "1c" / "contour.local.json").write_text(json.dumps({
 			"1c_db": {"url": "http://127.0.0.1:6998/mcp",
 			          "desired_url": "http://127.0.0.1:6999/mcp",
 			          "root": str(other.resolve())}}), encoding="utf-8")
 		r = run(proj, py, "--instance", "second", "main", "tests/e2e")
-		check("Т1: чужой root в local — exit 2, свип не стартовал",
-		      r.returncode == 2 and "чуж" in (r.stdout + r.stderr)
-		      and str(other.resolve()) in (r.stdout + r.stderr)
-		      and swept(proj) == "", (r.stdout + r.stderr)[:400])
+		check("чужой root в local ворктри: exit 2, свип не стартовал",
+		      refusal_ok(r, proj) and str(other.resolve()) in r.stderr,
+		      (r.stdout + r.stderr)[:500])
+
+		# чужой root в основном дереве: факт недействителен, идёт желаемый
+		proj = base / "foreign-main"
+		py = make_proj(proj)
+		(proj / ".dsh" / "1c" / "contour.local.json").write_text(json.dumps({
+			"1c_db": {"url": "http://127.0.0.1:6998/mcp",
+			          "desired_url": "http://127.0.0.1:6999/mcp",
+			          "root": str(other.resolve())}}), encoding="utf-8")
+		r = run(proj, py, "main", "tests/e2e")
+		check("чужой root в основном дереве: желаемый адрес",
+		      r.returncode == 0
+		      and swept(proj) == "http://127.0.0.1:6999/mcp?channel=default",
+		      f"{swept(proj)!r} {(r.stdout + r.stderr)[:300]}")
 
 		# Т1: порт факта держит живое чужое дерево (реестр) — отказ
 		state = base / "state"
@@ -187,10 +313,22 @@ def main() -> int:
 			encoding="utf-8")
 		r = run(proj, py, "--instance", "second", "main", "tests/e2e",
 		        env_extra={"DSH_1C_STATE_DIR": str(state)})
-		check("Т1: порт факта занят чужим деревом — exit 2, свип не стартовал",
-		      r.returncode == 2 and "чуж" in (r.stdout + r.stderr)
-		      and str(other.resolve()) in (r.stdout + r.stderr)
-		      and swept(proj) == "", (r.stdout + r.stderr)[:400])
+		check("порт факта занят чужим деревом: exit 2, свип не стартовал",
+		      refusal_ok(r, proj) and str(other.resolve()) in r.stderr,
+		      (r.stdout + r.stderr)[:500])
+
+		# нечитаемые входы — отказ до pytest и свипа
+		for name, kwargs in (
+			("wt-bad-contour", {"worktree": True, "contour_bytes": b"\xff\xfe\n"}),
+			("main-bad-contour", {"contour_bytes": b"\xff\xfe\n"}),
+			("wt-bad-local", {"worktree": True, "local_bytes": b"\xff\xfe\n"}),
+			("main-bad-share", {"share_bytes": b"\xff\xfe\n"}),
+		):
+			proj = base / name
+			py = make_proj(proj, **kwargs)
+			r = run(proj, py, "main", "tests/e2e")
+			check(f"нечитаемый вход ({name}): exit 2, свип не стартовал",
+			      refusal_ok(r, proj), (r.stdout + r.stderr)[:500])
 
 		# fail-loud: профиль несёт instance, конфига нет — exit 2 до прогона
 		proj = base / "nofile"

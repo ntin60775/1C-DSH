@@ -183,7 +183,10 @@ export TC1C_PROFILES_FILE="$PROFILES"
 
 # ── инстанс мультистенда (#37): флаг > env > поле instance профиля.
 # Fail-loud: файла/инстанса нет, битый yaml — exit 2 (тихий фолбэк на main
-# запрещён: свип вычистил бы чужую базу). Фактический url — local-слой.
+# запрещён: свип вычистил бы чужую базу). Адрес 1c-db идёт одним правилом
+# дерева (contour_paths.resolve_db): свой действительный факт, годный
+# db-share либо желаемый адрес основного дерева; ворктри без своего стенда
+# и без db-share отказывает до pytest и свипа.
 INSTANCE="${INSTANCE_FLAG:-${E2E_INSTANCE:-${E2E_PROFILE_INSTANCE:-}}}"
 INSTANCE2="${INSTANCE2_FLAG:-${E2E_INSTANCE2:-}}"
 eval "$(SELF="$SELF_DIR" ROOT="$ROOT" INSTANCE="$INSTANCE" INSTANCE2="$INSTANCE2" python3 - <<'PY'
@@ -193,18 +196,9 @@ import contour_paths as cp
 root, first, second = (pathlib.Path(os.environ["ROOT"]), os.environ["INSTANCE"],
                        os.environ["INSTANCE2"])
 
-def read_json(rel):
-    found = cp.find_input(root, rel)
-    if found is None:
-        return {}
-    data, err = cp.load_json(found[0])
-    if err:
-        print(f"WARN: {err} — адрес 1c-db взят по умолчанию", file=sys.stderr)
-    return data or {}
-
 def resolve(name):
     if not name:
-        return "default", "1c-db", None
+        return None, "1c-db", None
     hit = cp.find_input(root, "db-instances.yaml")
     if hit is None:
         return None, None, "нет db-instances.yaml в раскладке проекта — ленивый инит: " \
@@ -218,26 +212,41 @@ def resolve(name):
         return None, None, f"инстанса {name} нет в db-instances.yaml — фолбэка на main нет"
     return rec["channel"] or rec["name"], f"1c-db-{name}", None
 
+def address_refusal(decision):
+    root_real = str(root.resolve())
+    reason = decision.get("reason") or "адрес не разрешён"
+    return (f"адрес 1c-db не разрешён для {root_real}: {reason}\n"
+            f'  подними стенд своего дерева: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" {root_real}')
+
+decision = cp.resolve_db(root)
+if decision.get("kind") == "skip":
+    print("E2E_ADDRESS_FAIL=" + shlex.quote(address_refusal(decision)))
+    sys.exit(0)
+
 channels = []
 for idx, name in enumerate((first, second), 1):
     channel, server, error = resolve(name)
     if error is not None:
         print(("E2E_INSTANCE_FAIL" if idx == 1 else "E2E_INSTANCE2_FAIL") + "=" + shlex.quote(error))
         sys.exit(0)
-    fact = cp.actual_db_url(read_json("contour.json"), read_json("contour.local.json"), root)
-    if fact["kind"] in ("foreign", "port-foreign"):
-        reason = ("local-факт принадлежит чужому дереву" if fact["kind"] == "foreign"
-                  else "порт 1c-db держит живое чужое дерево")
-        print(("E2E_INSTANCE_FAIL" if idx == 1 else "E2E_INSTANCE2_FAIL") + "="
-              + shlex.quote(f"{reason} {fact['owner']} — свип не поднимаю: подними стенд своего дерева"))
-        sys.exit(0)
-    url = cp.channel_url(cp.db_fact_url(fact), channel)
-    print(f"E2E_CHANNEL{'' if idx == 1 else '2'}=" + shlex.quote(channel))
+    base_url = decision["url"]
+    existing = cp._query_channel(base_url)
+    if name:
+        use_channel = channel
+        url = cp.channel_url(base_url, channel)
+    else:
+        use_channel = existing or decision["channel"]
+        url = base_url if existing else cp.channel_url(base_url, use_channel)
+    print(f"E2E_CHANNEL{'' if idx == 1 else '2'}=" + shlex.quote(use_channel))
     print(f"E2E_DB_URL{'' if idx == 1 else '2'}=" + shlex.quote(url))
     channels.append({"server": server, "url": url})
 print("E2E_CHANNELS_JSON=" + shlex.quote(json.dumps(channels, ensure_ascii=False)))
 PY
 )"
+if [ -n "${E2E_ADDRESS_FAIL:-}" ]; then
+	echo "✗ $E2E_ADDRESS_FAIL" >&2
+	exit 2
+fi
 if [ -n "${E2E_INSTANCE_FAIL:-}" ]; then
 	echo "✗ инстанс $INSTANCE: $E2E_INSTANCE_FAIL" >&2
 	exit 2
@@ -423,7 +432,8 @@ PY
 # ── постпроверка остатков Е2Е-данных: зачистка машиной, не памятью агента ──
 # Изоляция без транзакционного отката (см. scripts/e2e_sweep.py): тестовые
 # данные носят маркер, sweep находит остатки, удаляет и красит прогон,
-# если вычистить не удалось. Прокси недоступен — WARN, прогон не портим.
+# если вычистить не удалось. Прокси недоступен — WARN, прогон не портим;
+# отказ адреса (exit 4) — красный прогон, а не WARN.
 # С инстансом свип идёт в канал инстанса; с --instance2 — в оба канала.
 SWEEP="$SELF_DIR/e2e_sweep.py"
 if [ -f "$SWEEP" ]; then
@@ -436,7 +446,11 @@ if [ -f "$SWEEP" ]; then
 			> "$json" 2> "$err"
 		local src=$?
 		set -e
-		if [ "$src" = "2" ]; then
+		if [ "$src" = "4" ]; then
+			echo "✗ адрес 1c-db для постпроверки не разрешён — см. $err:" >&2
+			[ -f "$err" ] && sed 's/^/   /' "$err" >&2 || true
+			return 3
+		elif [ "$src" = "2" ]; then
 			local kind
 			kind="$(python3 -c "import json,sys
 try: print(json.load(open(sys.argv[1])).get('error', 'proxy'))
@@ -454,7 +468,7 @@ except Exception: print('proxy')" "$json" 2>/dev/null)"
 		fi
 		return 0
 	}
-	run_sweep "${INSTANCE:+$E2E_DB_URL}" "$ROOT/test-results/e2e-sweep.json" "$ROOT/test-results/e2e-sweep.err" || { [ "$RC" = "0" ] && RC=3; }
+	run_sweep "$E2E_DB_URL" "$ROOT/test-results/e2e-sweep.json" "$ROOT/test-results/e2e-sweep.err" || { [ "$RC" = "0" ] && RC=3; }
 	if [ -n "${INSTANCE2:-}" ]; then
 		run_sweep "$E2E_DB_URL2" "$ROOT/test-results/e2e-sweep2.json" "$ROOT/test-results/e2e-sweep2.err" || { [ "$RC" = "0" ] && RC=3; }
 	fi
