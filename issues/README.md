@@ -36,3 +36,11 @@
 - [15 — Сессия стартует с погашенным 1c-db: MCP-инструменты не смонтированы до ручного подъёма](15-1c-db-proxy-not-started.md) — open; метки: enhancement
 - [16 — 1С: post-merge bsl-анализ и review-worktree для Unica Designer](16-post-merge-analyzer-designer-review.md) — open; метки: enhancement
 - [17 — Список модулей testpilot продублирован в doctor, init_worktree и run_e2e](17-testpilot-module-list-duplication.md) — closed; метки: enhancement
+
+## Очередь
+
+Открытые ишью в порядке выполнения; порядок — по эффекту на разработку 1С.
+
+- В работе: 14, 03 (юниты `worktree-db-url`, `worktree-test-python`).
+- Далее: 05 → 06 (контурная часть; OntoShip-часть — `ntin60775/ontoship-ntin#23`) → 02 → 04 → 16 → 15.
+- Ждёт Unica: 07, 08, 09 (проекция — `IngvarConsulting/unica#3763`), 10 (`#3764`), 11 (`#3765`).

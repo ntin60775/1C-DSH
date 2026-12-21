@@ -16,6 +16,10 @@ updated: 2026-12-21
 
 ## Открытые
 
+- [unica-surface-limits.md](unica-surface-limits.md) — ограничения
+  поверхности Unica в контурных навыках и docs: точное ограничение и
+  один рецепт разового обхода через эскалацию, проекции ишью в Unica.
+  План-гейт 21.12.
 - [worktree-test-python.md](worktree-test-python.md) — один интерпретатор
   testpilot для pytest и MCP: резолвер `1c.testpilot.python`, единая
   команда `run_e2e.sh`, проверки `doctor` и `init_worktree.sh`; контракт
