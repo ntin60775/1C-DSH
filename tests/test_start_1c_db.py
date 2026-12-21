@@ -17,7 +17,12 @@
 spec: docs/plans/tree-base-isolation.md, «Готово» 1 — root факта и реестр
 владельцев порта: старт пишет `root`/`{root, treeKey, pid, url}` и снимает
 запись при остановке; `--stop`/усыновление pid — только доказанно своё
-дерево (реестр либо собственный pidfile)."""
+дерево (реестр либо собственный pidfile).
+
+spec: docs/plans/worktree-db-url.md, «Г4»; tickets/worktree-db-url/
+03-diagnostics.md, К3.1 — `start_1c_db.sh --status` делегирует сборке и
+отказывает по правилу адреса: ворктри без своего стенда и `db-share` —
+exit 2 с корнем и командой подъёма, свой факт снимает отказ."""
 import json
 import os
 import shlex
@@ -1252,6 +1257,62 @@ echo "rc=$rc"
                    re_start.returncode == 1 and "чужой стенд" in re_start.stderr
                    and str(rootF.resolve()) in re_start.stderr,
                    f"rc={re_start.returncode}, err={re_start.stderr[-300:]!r}")
+
+        # 10. Г4 тикета 03: --status делегирует сборке и отказывает по
+        #    правилу адреса — ворктри без действительного факта и годного
+        #    db-share получает exit 2 с корнем и командой подъёма; свой факт
+        #    снимает отказ.
+        status_env = dict(os.environ,
+                          DSH_1C_STATE_DIR=str(tmp / "status-state"),
+                          HOME=str(tmp / "status-home"))
+        status_env.pop("ONEC_DB_URL", None)
+        status_wt = tmp / "status-wt"
+        status_wt.mkdir()
+        (status_wt / ".dsh" / "1c").mkdir(parents=True)
+        (status_wt / "v8project.yaml").write_text("имя: demo\n", encoding="utf-8")
+        status_port = free_port()
+        (status_wt / ".dsh" / "1c" / "contour.json").write_text(
+            json.dumps({"1c_db": {
+                "url": f"http://127.0.0.1:{status_port}/mcp"}}),
+            encoding="utf-8")
+        (status_wt / ".git").write_text("gitdir: worktree\n", encoding="utf-8")
+        rst = subprocess.run(
+            ["bash", str(SCRIPT), str(status_wt), "--status"],
+            capture_output=True, text=True, env=status_env, timeout=120)
+        _lib.check(
+            "Г4: --status в ворктри без факта и db-share — exit 2 с "
+            "причиной, realpath корня и командой подъёма",
+            rst.returncode == 2
+            and "ворктри без своего стенда и без db-share" in rst.stderr
+            and str(status_wt.resolve()) in rst.stderr
+            and 'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh"' in rst.stderr
+            and f'start_1c_db.sh" {status_wt.resolve()}' in rst.stderr,
+            f"rc={rst.returncode}, out={(rst.stdout + rst.stderr)[:700]!r}")
+        fact_root = tmp / "status-fact"
+        fact_root.mkdir()
+        (fact_root / ".dsh" / "1c").mkdir(parents=True)
+        (fact_root / "v8project.yaml").write_text("имя: demo\n", encoding="utf-8")
+        fact_desired = free_port()
+        fact_port = free_port()
+        (fact_root / ".dsh" / "1c" / "contour.json").write_text(
+            json.dumps({"1c_db": {
+                "url": f"http://127.0.0.1:{fact_desired}/mcp"}}),
+            encoding="utf-8")
+        (fact_root / ".git").write_text("gitdir: worktree\n", encoding="utf-8")
+        (fact_root / ".dsh" / "1c" / "contour.local.json").write_text(
+            json.dumps({"1c_db": {
+                "url": f"http://127.0.0.1:{fact_port}/mcp",
+                "desired_url": f"http://127.0.0.1:{fact_desired}/mcp",
+                "root": str(fact_root.resolve())}}), encoding="utf-8")
+        rsf = subprocess.run(
+            ["bash", str(SCRIPT), str(fact_root), "--status"],
+            capture_output=True, text=True, env=status_env, timeout=120)
+        _lib.check(
+            "Г4: --status в ворктри со своим действительным фактом — rc 0 "
+            "и фактический адрес",
+            rsf.returncode == 0
+            and f"url: http://127.0.0.1:{fact_port}/mcp" in rsf.stdout,
+            f"rc={rsf.returncode}, out={(rsf.stdout + rsf.stderr)[:700]!r}")
     finally:
         # Ресурсы стенда гасит тот же стартер, что их поднял: --stop снимает
         # клиента, WM, аренду Xvfb и прокси. Без этого после теста оставались

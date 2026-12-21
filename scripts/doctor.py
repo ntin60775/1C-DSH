@@ -36,6 +36,7 @@ ibsrv. Без `--fix` doctor read-only.
 import json
 import os
 import re
+import shlex
 import shutil
 import signal
 import subprocess
@@ -53,7 +54,7 @@ from contour_paths import (  # noqa: E402
 	actual_db_url,
 	channel_url,
 	contour_of,
-	db_fact_url,
+	db_effective_url,
 	db_share_of,
 	find_input,
 	is_worktree,
@@ -63,6 +64,7 @@ from contour_paths import (  # noqa: E402
 	parse_instances_at,
 	parse_profiles,
 	read_text,
+	resolve_db,
 	state_root,
 	update_registry,
 )
@@ -523,6 +525,9 @@ def read_project(root: Path) -> dict:
 			instances = parse_instances_at(hit[0])
 		except (OSError, ValueError) as error:
 			problems.append(str(error))
+	decision = resolve_db(root)
+	db_url = None if decision.get("kind") == "skip" \
+		else db_effective_url(decision)
 	return {
 		"contour": contour,
 		"contourPath": contour_path,
@@ -535,7 +540,10 @@ def read_project(root: Path) -> dict:
 		"instances": instances,
 		"instancesPath": instances_path,
 		"problems": problems,
-		"dbUrl": db_fact_url(actual_db_url(contour, local, root)),
+		# Адрес — типизированный исход правила дерева (contour_paths.resolve_db):
+		# отказ правила даёт None, остальные выходы MCP-записей не строятся.
+		"dbDecision": decision,
+		"dbUrl": db_url,
 		"kdUrl": kd_url(contour),
 		# Правило контура читается тем же зеркалом, что гейт и стартер (Т4):
 		# вердикты doctor по нему — Т5; в выводе — только факт, с маской
@@ -633,8 +641,36 @@ def check_contour_local(report: Report, root: Path, project: dict) -> None:
 				f"перезапусти стенд — стартер перепишет факт с root",
 				code="contour.local-no-root")
 	else:
-		report.ok("mcp", f"local: свой факт url (root {fact['root']} "
-		          "совпал с деревом)", code="contour.local-ok")
+		# root совпал — ещё не факт: url обязан быть, а desired_url —
+		# совпадать с желанием дерева (действительный факт Г1).
+		actual = actual_db_url(project.get("contour") or {},
+		                       project.get("local") or {}, root)
+		decision = project.get("dbDecision") or {}
+		if actual["kind"] == "own" and decision.get("cause") != "input-unreadable":
+			report.ok("mcp", f"local: свой факт url (root {fact['root']} "
+			          "совпал с деревом)", code="contour.local-ok")
+		else:
+			if actual["kind"] == "port-foreign":
+				detail = (f"порт занят живым стендом дерева "
+				          f"{actual.get('owner')}")
+			elif actual["kind"] == "own":
+				detail = "контур не читается — желаемый адрес не определить"
+			else:
+				detail = "url не записан или desired_url не совпал с желаемым"
+			if is_worktree(root):
+				report.fail(
+					"mcp",
+					f"local с root дерева недействителен ({path}): "
+					f"{detail}; подними стенд в этом дереве: bash "
+					f'"$DSH_1C_ROOT/scripts/start_1c_db.sh" {tree}',
+					code="contour.local-stale")
+			else:
+				report.warn(
+					"mcp",
+					f"local с root дерева недействителен ({path}): "
+					f"{detail} — до перезапуска стенда доставка идёт "
+					f"желаемым url; перезапусти стенд — стартер перепишет "
+					f"факт", code="contour.local-stale")
 
 
 def check_db_share(report: Report, root: Path, project: dict) -> None:
@@ -713,6 +749,14 @@ def check_db_share(report: Report, root: Path, project: dict) -> None:
 			f"{fact['owner']} — факт/желание не резолвится",
 			code="contour.db-share-owner")
 		return
+	if fact["kind"] == "no-fact" and is_worktree(owner_path):
+		report.fail(
+			"mcp",
+			f"db-share: владелец-ворктри {owner} без действительного факта "
+			f"— адрес владельца не разрешён; подними стенд владельца: "
+			f'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" {owner}',
+			code="contour.db-share-owner")
+		return
 	tracked, ignored = _git_share_state(root, SHARE_RELATIVE)
 	project["shareInfo"].update({"tracked": tracked, "ignored": ignored})
 	how = "факт" if fact["kind"] == "own" else "желание"
@@ -742,6 +786,26 @@ def check_db_share(report: Report, root: Path, project: dict) -> None:
 			f"git-репозиторий) — добавь строку в .gitignore: "
 			f"{SHARE_RELATIVE}",
 			code="contour.db-share-not-ignored")
+
+
+def check_db_address(report: Report, root: Path, project: dict) -> None:
+	"""Вердикт адреса 1c-db по типизированному исходу резолвера Г1.
+
+	FAIL и `dbUrl: null` определяет отсутствие разрешённого дереву адреса,
+	а не отсутствие `contour.local.json`. Отказ называет `realpath` корня
+	и исполнимую команду подъёма своего стенда.
+	"""
+	decision = project.get("dbDecision") or {}
+	if decision.get("kind") != "skip":
+		return
+	tree = str(Path(root).resolve())
+	reason = decision.get("reason") or "адрес не разрешён"
+	report.fail(
+		"mcp",
+		f"адрес 1c-db не разрешён для {tree}: {reason}; MCP-записи "
+		f"1c-db* и пробы по ним не строятся; подними стенд своего дерева: "
+		f'bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" {shlex.quote(tree)}',
+		code="contour.db-address")
 
 
 def migration_summary(report: Report, root: Path) -> None:
@@ -1176,12 +1240,13 @@ def check_instances(report: Report, project: dict) -> list:
 				bad += 1
 			else:
 				ports[port] = name
-		records.append({
-			"name": f"1c-db-{name}",
-			"transport": "streamable-http",
-			"url": channel_url(project["dbUrl"], channel),
-			"state": "ok",
-		})
+		if project.get("dbUrl") is not None:
+			records.append({
+				"name": f"1c-db-{name}",
+				"transport": "streamable-http",
+				"url": channel_url(project["dbUrl"], channel),
+				"state": "ok",
+			})
 	if instances and not bad:
 		report.ok("mcp", "1c-db: инстансы " + ", ".join(item["name"] for item in instances)
 		          + " — коллизий каналов/дисплеев/портов нет")
@@ -1198,32 +1263,37 @@ def check_mcp(report: Report, root: Path, no_ping: bool, bundle: dict) -> dict:
 	# Вердикты контура до живости серверов: их коды — первые причины раздела.
 	check_contour_local(report, root, project)
 	check_db_share(report, root, project)
+	check_db_address(report, root, project)
 	servers = []
 	records = [
 		{"name": "unica", "transport": "stdio"},
 		{"name": "1c-testpilot", "transport": "stdio"},
-		{"name": "1c-db", "transport": "streamable-http", "url": project["dbUrl"]},
-		{"name": "1c-kd", "transport": "streamable-http", "url": project["kdUrl"]},
 	]
+	if project["dbUrl"] is not None:
+		records.append({"name": "1c-db", "transport": "streamable-http",
+		                "url": project["dbUrl"]})
+	records.append({"name": "1c-kd", "transport": "streamable-http",
+	                "url": project["kdUrl"]})
 	servers.append(check_unica_liveness(report, root, no_ping, bundle))
 	servers.append(check_testpilot(report, root))
 	records.extend(check_instances(report, project))
 
-	alive, detail = http_alive(project["dbUrl"])
 	channels = []
-	if alive:
-		report.ok("mcp", f"1c-db отвечает: {project['dbUrl']} ({detail})")
-		servers.append({"name": "1c-db", "transport": "streamable-http",
-		                "url": project["dbUrl"], "state": "ok", "detail": detail})
-		channels = probe_channels(report, project)
-	else:
-		report.warn("mcp", f"1c-db не отвечает ({project['dbUrl']}, {detail}) — "
-		            "тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки "
-		            "доставки несут политику реконнекта ≈57 мин (120 попыток, "
-		            "потолок 30 с), после бюджета — рестарт хоста",
-		            code="mcp.db-down")
-		servers.append({"name": "1c-db", "transport": "streamable-http",
-		                "url": project["dbUrl"], "state": "down", "detail": detail})
+	if project["dbUrl"] is not None:
+		alive, detail = http_alive(project["dbUrl"])
+		if alive:
+			report.ok("mcp", f"1c-db отвечает: {project['dbUrl']} ({detail})")
+			servers.append({"name": "1c-db", "transport": "streamable-http",
+			                "url": project["dbUrl"], "state": "ok", "detail": detail})
+			channels = probe_channels(report, project)
+		else:
+			report.warn("mcp", f"1c-db не отвечает ({project['dbUrl']}, {detail}) — "
+			            "тулы 1c-db появятся сами, когда прокси поднимется: HTTP-строки "
+			            "доставки несут политику реконнекта ≈57 мин (120 попыток, "
+			            "потолок 30 с), после бюджета — рестарт хоста",
+			            code="mcp.db-down")
+			servers.append({"name": "1c-db", "transport": "streamable-http",
+			                "url": project["dbUrl"], "state": "down", "detail": detail})
 
 	station = Path(os.environ.get("KD_RULES_STATION")
 	               or Path.home() / ".local" / "share" / "1c-dsh" / "kd-rules-mcp")
@@ -1247,7 +1317,8 @@ def check_mcp(report: Report, root: Path, no_ping: bool, bundle: dict) -> dict:
 	check_visible_display(report, root)
 	report.sections["mcp"].update({"servers": servers, "records": records,
 	                               "problems": project["problems"],
-	                               "channels": channels})
+	                               "channels": channels,
+	                               "dbUrl": project["dbUrl"]})
 	return project
 
 

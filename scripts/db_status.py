@@ -20,12 +20,17 @@
 6. дисплей — аренда стенда (`display-leases/`), номер и pid владельца.
 
 Входы контура (url, инстансы) читаются раскладкой `contour_paths`
-(`.dsh/1c`, затем промежуточная `.dsh`): адрес — верифицированный (свой
-факт с совпавшим root, иначе желаемый из contour.json). Сборка ничего не
-гасит и не поднимает, стенд не требует: недоступное честно помечается
-«не проверен». Коды выхода: 0 — состояние снято (в том числе с пробелами),
-2 — вызов негоден (неизвестный инстанс, разбор `db-instances.yaml`, нет
-корня), 1 — сборка сорвалась (вызывающий показывает текст причины).
+(`.dsh/1c`, затем промежуточная `.dsh`). Адрес — правило дерева
+`contour_paths.resolve_db`: действительный факт своего дерева, годный
+`db-share` или желаемый адрес основного дерева; ворктри без своего
+стенда и без годного шаринга получает отказ до единой пробы, с причиной,
+`realpath` корня и командой подъёма. Явный `ONEC_DB_URL` сужает набор
+разрешённых адресов той же проверкой. Сборка ничего не гасит и не
+поднимает, стенд не требует: недоступное честно помечается «не проверен».
+Коды выхода: 0 — состояние снято (в том числе с пробелами), 2 — вызов
+негоден (адрес не разрешён, неизвестный инстанс, разбор
+`db-instances.yaml`, нет корня), 1 — сборка сорвалась (вызывающий
+показывает текст причины).
 
 Печатать креды запрещено: stand-замок и состояние замков пишутся
 `ib_lock` без Usr/Pwd, cmdline клиентов маскируется на чтении (правило
@@ -41,6 +46,7 @@ pid может отсутствовать; «не найдено» и «своб
 import hashlib
 import os
 import re
+import shlex
 import shutil
 import subprocess
 import sys
@@ -64,26 +70,6 @@ def _note_input(notes: list, found, error: str, tail: str) -> None:
 	"""Заметка о нечитаемом входе: имя файла уже названо в тексте `load_json`."""
 	reason = error.split(": ", 1)[-1] if ": " in error else error
 	notes.append(f"{found[1]}: {reason} — {tail}")
-
-
-def _base_url(root: Path, notes: list) -> str:
-	"""Верифицированный url: свой факт (root совпал) либо желаемый из contour."""
-	contour = {}
-	found = contour_paths.find_input(root, "contour.json")
-	if found:
-		data, error = contour_paths.load_json(found[0])
-		if error:
-			_note_input(notes, found, error, "url по умолчанию")
-		contour = data or {}
-	local = {}
-	found = contour_paths.find_input(root, "contour.local.json")
-	if found:
-		data, error = contour_paths.load_json(found[0])
-		if error:
-			_note_input(notes, found, error, "дрейф порта не учтён")
-		local = data or {}
-	return contour_paths.db_fact_url(
-		contour_paths.actual_db_url(contour, local, root))
 
 
 def _without_channel(url: str) -> str:
@@ -115,11 +101,29 @@ def _instances(root: Path):
 def _resolve(root: Path, instance: str, notes: list):
 	"""(url, канал, строка соединения базы) — с заметками о пробелах.
 
-	url: env ONEC_DB_URL перекрывает контур (плагин адресует тот же адрес,
-	что видел сам); инстанс добавляет канал в url. Строка соединения —
-	запись инстанса, иначе привязка дерева.
+	Адрес разрешает правило дерева (`contour_paths.resolve_db`): явный
+	`ONEC_DB_URL` сужает выбор, но не расширяет его. Отказ правила —
+	exit 2 с причиной, `realpath` корня и командой подъёма до любых проб.
+	Инстанс добавляет свой канал в url. Строка соединения — запись
+	инстанса, иначе привязка дерева.
 	"""
-	url = os.environ.get("ONEC_DB_URL") or _base_url(root, notes)
+	explicit = os.environ.get("ONEC_DB_URL") or None
+	decision = contour_paths.resolve_db(root, explicit=explicit)
+	if decision.get("kind") == "skip":
+		root_real = str(Path(root).resolve())
+		reason = decision.get("reason") or "адрес не разрешён"
+		_fail(
+			f"адрес 1c-db не разрешён для {root_real}: {reason}\n"
+			f'  подними стенд своего дерева: bash "$DSH_1C_ROOT/scripts/'
+			f'start_1c_db.sh" {shlex.quote(root_real)}')
+	url = decision["url"]
+	display_channel = decision.get("channel") or ""
+	found = contour_paths.find_input(root, "contour.local.json")
+	if found:
+		data, error = contour_paths.load_json(found[0])
+		if error:
+			_note_input(notes, found, error,
+			            "факт недействителен — адрес по правилу дерева")
 	conn = ib_lock.resolve_infobase_connection(str(root)) or ""
 	channel = ""
 	if instance:
@@ -146,7 +150,7 @@ def _resolve(root: Path, instance: str, notes: list):
 		return url, channel, conn
 	channel = _channel(url)
 	if not channel:
-		return url, "", conn
+		return url, display_channel, conn
 	entries, error = _instances(root)
 	if error:
 		notes.append(f"db-instances.yaml не разобран: {error}")
