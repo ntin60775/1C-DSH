@@ -248,6 +248,145 @@ export interface TestpilotPython {
   readonly reason: string | null
 }
 
+/** Ошибка разбора JSON с позицией отказа (0-based, как у `JSONDecodeError.pos`). */
+class PythonJsonFailure {
+  readonly pos: number
+  constructor(pos: number) {
+    this.pos = pos
+  }
+}
+
+/** Число JSON по грамматике python `NUMBER_RE`. */
+const NUMBER_RE = /^-?(?:0|[1-9][0-9]*)(?:\.[0-9]+)?(?:[eE][-+]?[0-9]+)?/
+
+/** Экранирование строки JSON — те же пары, что в python `json`. */
+const JSON_ESCAPES: Readonly<Record<string, string>> = {
+  '"': '"', '\\': '\\', '/': '/', b: '\b', f: '\f', n: '\n', r: '\r', t: '\t',
+}
+
+/**
+ * Разбор JSON по правилам python `json.loads`.
+ *
+ * Нужен для паритета причины отказа: python отвергает BOM, сообщает
+ * позицию первого отказа и принимает константы `NaN`/`Infinity`; `JSON.parse`
+ * и `TextDecoder` ведут себя иначе. Возвращает значение либо бросает
+ * {@link PythonJsonFailure} с позицией.
+ * @param text - содержимое файла как строка.
+ * @returns разобранное значение.
+ */
+function parsePythonJson(text: string): unknown {
+  const length = text.length
+  const fail = (pos: number): never => { throw new PythonJsonFailure(pos) }
+  const isSpace = (char: string): boolean =>
+    char === ' ' || char === '\t' || char === '\n' || char === '\r'
+  const skipSpace = (start: number): number => {
+    let index = start
+    while (index < length && isSpace(text.charAt(index))) index += 1
+    return index
+  }
+  const isHex = (char: string): boolean => /^[0-9A-Fa-f]$/.test(char)
+  const parseString = (start: number): { value: string; end: number } => {
+    let index = start + 1
+    let value = ''
+    for (;;) {
+      if (index >= length) fail(start)
+      const char = text.charAt(index)
+      if (char === '"') return { value, end: index + 1 }
+      if (char === '\\') {
+        if (index + 1 >= length) fail(start)
+        const escape = text.charAt(index + 1)
+        if (escape === 'u') {
+          for (let offset = 2; offset < 6; offset += 1) {
+            if (!isHex(text.charAt(index + offset))) fail(index + 1)
+          }
+          value += String.fromCharCode(Number.parseInt(text.slice(index + 2, index + 6), 16))
+          index += 6
+          continue
+        }
+        const decoded = JSON_ESCAPES[escape]
+        if (decoded === undefined) fail(index)
+        value += decoded
+        index += 2
+        continue
+      }
+      if (text.charCodeAt(index) < 0x20) fail(index)
+      value += char
+      index += 1
+    }
+  }
+  const parseValue = (start: number): { value: unknown; end: number } => {
+    if (start >= length) fail(start)
+    const char = text.charAt(start)
+    if (char === '"') return parseString(start)
+    if (char === '{') return parseObject(start + 1)
+    if (char === '[') return parseArray(start + 1)
+    if (text.startsWith('true', start)) return { value: true, end: start + 4 }
+    if (text.startsWith('false', start)) return { value: false, end: start + 5 }
+    if (text.startsWith('null', start)) return { value: null, end: start + 4 }
+    const number = NUMBER_RE.exec(text.slice(start))
+    if (number !== null) return { value: Number(number[0]), end: start + number[0].length }
+    if (text.startsWith('NaN', start)) return { value: Number.NaN, end: start + 3 }
+    if (text.startsWith('Infinity', start)) return { value: Number.POSITIVE_INFINITY, end: start + 8 }
+    if (text.startsWith('-Infinity', start)) return { value: Number.NEGATIVE_INFINITY, end: start + 9 }
+    return fail(start)
+  }
+  const parseObject = (start: number): { value: unknown; end: number } => {
+    let index = skipSpace(start)
+    const object = Object.create(null) as Record<string, unknown>
+    if (text.charAt(index) === '}') return { value: object, end: index + 1 }
+    if (text.charAt(index) !== '"') fail(index)
+    for (;;) {
+      const key = parseString(index)
+      index = skipSpace(key.end)
+      if (text.charAt(index) !== ':') fail(index)
+      index = skipSpace(index + 1)
+      const value = parseValue(index)
+      object[key.value] = value.value
+      index = skipSpace(value.end)
+      if (text.charAt(index) === '}') return { value: object, end: index + 1 }
+      if (text.charAt(index) !== ',') fail(index)
+      const comma = index
+      index = skipSpace(index + 1)
+      if (text.charAt(index) === '}') fail(comma)
+      if (text.charAt(index) !== '"') fail(index)
+    }
+  }
+  const parseArray = (start: number): { value: unknown; end: number } => {
+    let index = skipSpace(start)
+    const array: unknown[] = []
+    if (text.charAt(index) === ']') return { value: array, end: index + 1 }
+    for (;;) {
+      const value = parseValue(index)
+      array.push(value.value)
+      index = skipSpace(value.end)
+      if (text.charAt(index) === ']') return { value: array, end: index + 1 }
+      if (text.charAt(index) !== ',') fail(index)
+      const comma = index
+      index = skipSpace(index + 1)
+      if (text.charAt(index) === ']') fail(comma)
+    }
+  }
+  if (text.startsWith('\uFEFF')) fail(0)
+  let index = skipSpace(0)
+  const parsed = parseValue(index)
+  index = skipSpace(parsed.end)
+  if (index !== length) fail(index)
+  return parsed.value
+}
+
+/** Строка и колонка позиции отказа — та же формула, что у `JSONDecodeError`. */
+function jsonLineColumn(text: string, pos: number): { line: number; column: number } {
+  let line = 1
+  let lineStart = 0
+  for (let index = 0; index < pos && index < text.length; index += 1) {
+    if (text.charAt(index) === '\n') {
+      line += 1
+      lineStart = index + 1
+    }
+  }
+  return { line, column: pos - lineStart + 1 }
+}
+
 /** Разобранный `contour.json` по общей раскладке; `error` — причина отказа. */
 function testpilotContourKey(root: string): { value: string; label: string | null; error: string | null } {
   let hit: { path: string; label: string } | null = null
@@ -273,33 +412,18 @@ function testpilotContourKey(root: string): { value: string; label: string | nul
   let text: string
   try {
     // Строгое UTF-8: не-UTF8 вход — нечитаемый, а не подмена символов.
-    text = new TextDecoder('utf-8', { fatal: true }).decode(readFileSync(path))
+    // BOM сохраняется: python json.loads его отвергает, а TextDecoder
+    // по умолчанию снял бы его молча.
+    text = new TextDecoder('utf-8', { fatal: true, ignoreBOM: true }).decode(readFileSync(path))
   } catch {
     return { value: '', label, error: `${label}: не читается` }
   }
   let parsed: unknown
   try {
-    parsed = JSON.parse(text)
+    parsed = parsePythonJson(text)
   } catch (error: unknown) {
-    const message = error instanceof Error ? error.message : String(error)
-    let line = 1
-    let column: number
-    const explicit = /\(line (\d+) column (\d+)\)/.exec(message)
-    if (explicit !== null) {
-      line = Number(explicit[1])
-      column = Number(explicit[2])
-    } else {
-      const position = /at position (\d+)/.exec(message)
-      const index = position === null ? text.length : Number(position[1])
-      let lineStart = 0
-      for (let i = 0; i < index && i < text.length; i += 1) {
-        if (text[i] === '\n') {
-          line += 1
-          lineStart = i + 1
-        }
-      }
-      column = index - lineStart + 1
-    }
+    if (!(error instanceof PythonJsonFailure)) throw error
+    const { line, column } = jsonLineColumn(text, error.pos)
     return { value: '', label, error: `${label}: не разобран (${line}:${column})` }
   }
   if (typeof parsed !== 'object' || parsed === null || Array.isArray(parsed)) {
@@ -326,8 +450,17 @@ function testpilotPath(value: string, root: string, home: string): string {
 function testpilotPathProblem(path: string): string | null {
   try {
     if (!statSync(path).isFile()) return 'путь не существует'
-  } catch {
-    return 'путь не существует'
+  } catch (error: unknown) {
+    // `Path.is_file` молча даёт False для отсутствия/не-каталога/битой
+    // ссылки/цикла; прочие OSError (нет доступа, слишком длинное имя)
+    // пробрасываются наружу и становятся «путь не проверяется».
+    const code = (error as NodeJS.ErrnoException).code
+    if (code === 'ENOENT' || code === 'ENOTDIR' || code === 'EBADF' || code === 'ELOOP'
+      || code === 'ERR_INVALID_ARG_VALUE') {
+      return 'путь не существует'
+    }
+    const message = error instanceof Error ? error.message : String(error)
+    return `путь не проверяется: ${message}`
   }
   try {
     accessSync(path, constants.X_OK)

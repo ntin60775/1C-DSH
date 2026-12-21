@@ -641,6 +641,59 @@ describe('resolveTestpilotPython: матрица резолвера Т1', () => 
     expect(got.reason).toContain('.dsh/1c/contour.json')
   })
 
+  it('BOM в contour.json отвергается как в Python: не разобран (1:1)', () => {
+    // python json.loads отвергает U+FEFF на позиции 0; TextDecoder по
+    // умолчанию снял бы BOM и разобрал файл — исход разошёлся бы с Т1.
+    const root = base()
+    const envPy = fakePython(join(root, 'pythons', 'env-python'))
+    const home = makeHome(root, 'empty')
+    const body = Buffer.from('{"1c":{"testpilot":{"python":"/tmp/x"}}}')
+    const tree = makeTree(root, 'bom-contour', {
+      bytes: Buffer.concat([Buffer.from([0xef, 0xbb, 0xbf]), body]),
+    })
+    const got = run(tree, home, { [ENV]: envPy })
+    expect(got).toEqual({
+      python: envPy,
+      source: ENV,
+      ok: false,
+      reason: '.dsh/1c/contour.json: не разобран (1:1)',
+    })
+  })
+
+  it('позиция отказа разбора совпадает с Python', () => {
+    const root = base()
+    const envPy = fakePython(join(root, 'pythons', 'env-python'))
+    const home = makeHome(root, 'empty')
+    const cases: ReadonlyArray<readonly [string, string]> = [
+      ['', '1:1'],
+      ['{"a": }', '1:7'],
+      ['{"a": tru}', '1:7'],
+      ['{"a": 1,}', '1:8'],
+      ['{"a": "x', '1:7'],
+      ['{"a":\n', '2:1'],
+    ]
+    for (const [index, [body, position]] of cases.entries()) {
+      const tree = makeTree(root, `broken-position-${index}`, { bytes: Buffer.from(body) })
+      const got = run(tree, home, { [ENV]: envPy })
+      expect(got.reason).toBe(`.dsh/1c/contour.json: не разобран (${position})`)
+      expect(got.python).toBe(envPy)
+    }
+  })
+
+  it('ошибка stat — «путь не проверяется» с причиной, а не «не существует»', () => {
+    // python Path.is_file пробрасывает OSError вне ENOENT/ENOTDIR/EBADF/ELOOP:
+    // слишком длинное имя даёт «путь не проверяется: ...», как в Python.
+    const root = base()
+    const home = makeHome(root, 'empty')
+    const tooLong = join(root, 'a'.repeat(300))
+    const tree = makeTree(root, 'stat-error', { key: tooLong })
+    const got = run(tree, home)
+    expect(got.ok).toBe(false)
+    expect(got.python).toBe(tooLong)
+    expect(got.source).toBe(`.dsh/1c/contour.json: ${KEY}`)
+    expect(got.reason).toContain('путь не проверяется')
+  })
+
   it('нестроковый ключ — отказ с файлом и ключом, кандидат из env', () => {
     const root = base()
     const envPy = fakePython(join(root, 'pythons', 'env-python'))
