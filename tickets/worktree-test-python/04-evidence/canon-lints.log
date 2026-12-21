@@ -1,5 +1,5 @@
 $ git rev-parse HEAD
-b09cf09b4f782e800ad6293fbd549120fb6083c9
+f2ea1f1012b434fcac6a6a855469c37d7169b4c5
 
 $ python3 scripts/lint_skill_frontmatter.py
 ок: 19 скилл(ов)/команд без замечаний
