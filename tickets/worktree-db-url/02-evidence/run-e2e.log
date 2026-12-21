@@ -1,6 +1,6 @@
 К2.1 — run_e2e.sh: адрес 1c-db по правилу дерева (тикет 02, worktree-db-url)
 
-Ветка: worktree-db-url-02; база: 9779ca3; коммит кода и тестов: 0a053f0.
+Ветка: worktree-db-url-02; база: 9779ca3; коммиты кода и тестов: 0a053f0, 65e3f59 (доработка по панели).
 Рабочий каталог: .agents/worktrees/worktree-db-url-02
 
 ## python3 tests/test_run_e2e.py
@@ -22,9 +22,12 @@
   OK  ворктри без факта: сообщение называет причину
   OK  ворктри с годным db-share: прогон зелёный
   OK  ворктри с годным db-share: свип в канале владельца
+  OK  канал инстанса заменяет query-канал адреса
   OK  владелец-ворктри без факта: exit 2, свип не стартовал
   OK  свой факт и db-share: побеждает свой факт
   OK  exit 4 свипа: красный прогон, не WARN
+  OK  связка с настоящим свипом: --instance прошёл
+  OK  связка с настоящим свипом: запросы в канал инстанса
   OK  чужой root в local ворктри: exit 2, свип не стартовал
   OK  чужой root в основном дереве: желаемый адрес
   OK  порт факта занят чужим деревом: exit 2, свип не стартовал
@@ -49,8 +52,8 @@
 
 ## Краснота на базовом коммите
 
-База: 9779ca3; во временной копии /tmp/t2-base-9779ca3 скрипты базового коммита, тесты — текущие (tests/test_run_e2e.py).
-Команда: python3 /tmp/t2-base-9779ca3/tests/test_run_e2e.py
+База: 9779ca3; во временной копии /tmp/t2c-base-9779ca3 скрипты базового коммита, тесты — текущие (tests/test_run_e2e.py).
+Команда: python3 /tmp/t2c-base-9779ca3/tests/test_run_e2e.py
 
   OK  моно: прогон зелёный
  FAIL моно: свип получил разрешённый адрес
@@ -69,9 +72,12 @@
  FAIL ворктри без факта: сообщение называет причину
   OK  ворктри с годным db-share: прогон зелёный
  FAIL ворктри с годным db-share: свип в канале владельца
+ FAIL канал инстанса заменяет query-канал адреса
  FAIL владелец-ворктри без факта: exit 2, свип не стартовал
  FAIL свой факт и db-share: побеждает свой факт
  FAIL exit 4 свипа: красный прогон, не WARN
+  OK  связка с настоящим свипом: --instance прошёл
+  OK  связка с настоящим свипом: запросы в канал инстанса
  FAIL чужой root в local ворктри: exit 2, свип не стартовал
  FAIL чужой root в основном дереве: желаемый адрес
  FAIL порт факта занят чужим деревом: exit 2, свип не стартовал
@@ -90,7 +96,7 @@
   OK  T5: второй отчёт свипа создан
   OK  T5: неизвестный --instance2 — exit 2
 
-провалено проверок: 15
+провалено проверок: 16
   - моно: свип получил разрешённый адрес: 
   - моно с переездом порта: свип в фактическом адресе: '' E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6998/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6998/mcp?channel=default"}]
 E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
@@ -104,6 +110,8 @@ WARN: пробник раскладки не отдал файл, rc 0 — пр�
 → сеанс общий: tests/e2e
 
   - ворктри с годным db-share: свип в канале владельца: 
+  - канал инстанса заменяет query-канал адреса: 'http://127.0.0.1:6999/mcp?channel=old&channel=ch2' E2E_CHANNELS_JSON [{"server": "1c-db-inst2", "url": "http://127.0.0.1:6999/mcp?channel=old&channel=ch2"}, {"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=old&channel=default"}]
+E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit
   - владелец-ворктри без факта: exit 2, свип не стартовал: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6999/mcp?channel=default"}]
 E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
 WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
@@ -116,13 +124,13 @@ W
 E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}
 WARN: пробник раскладки не отдал файл, rc 0 — прогон одним сеансом
 → сеанс общий: tests/e2e
-✗ остатки Е2Е-данных после зачистки — см. /tmp/tmp9fk_bzfb/sweep-refuse/test-results/e2e-sweep.json:
+✗ остатки Е2Е-данных после зачистки — см. /tmp/tmppfsd0cif/sweep-refuse/test-results/e2e-sweep.json:
    файл 
-  - чужой root в local ворктри: exit 2, свип не стартовал: ✗ инстанс second: local-факт принадлежит чужому дереву /tmp/tmp9fk_bzfb/other-tree — свип не поднимаю: подними стенд своего дерева
+  - чужой root в local ворктри: exit 2, свип не стартовал: ✗ инстанс second: local-факт принадлежит чужому дереву /tmp/tmppfsd0cif/other-tree — свип не поднимаю: подними стенд своего дерева
 
-  - чужой root в основном дереве: желаемый адрес: '' ✗ инстанс : local-факт принадлежит чужому дереву /tmp/tmp9fk_bzfb/other-tree — свип не поднимаю: подними стенд своего дерева
+  - чужой root в основном дереве: желаемый адрес: '' ✗ инстанс : local-факт принадлежит чужому дереву /tmp/tmppfsd0cif/other-tree — свип не поднимаю: подними стенд своего дерева
 
-  - порт факта занят чужим деревом: exit 2, свип не стартовал: ✗ инстанс second: порт 1c-db держит живое чужое дерево /tmp/tmp9fk_bzfb/other-tree — свип не поднимаю: подними стенд своего дерева
+  - порт факта занят чужим деревом: exit 2, свип не стартовал: ✗ инстанс second: порт 1c-db держит живое чужое дерево /tmp/tmppfsd0cif/other-tree — свип не поднимаю: подними стенд своего дерева
 
   - нечитаемый вход (wt-bad-contour): exit 2, свип не стартовал: E2E_CHANNELS_JSON [{"server": "1c-db", "url": "http://127.0.0.1:6003/mcp?channel=default"}, {"server": "1c-db", "url": "http://127.0.0.1:6003/mcp?channel=default"}]
 E2E_SUMMARY_JSON {"collected": 0, "passed": 0, "failed": 0, "errors": 0, "skipped": 0, "exit_code": 0, "junit": false, "sessions": 1}

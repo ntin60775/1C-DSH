@@ -1,6 +1,6 @@
 К2.2 — e2e_sweep.py: адрес 1c-db по правилу дерева (тикет 02, worktree-db-url)
 
-Ветка: worktree-db-url-02; база: 9779ca3; коммит кода и тестов: 0a053f0.
+Ветка: worktree-db-url-02; база: 9779ca3; коммиты кода и тестов: 0a053f0, 65e3f59 (доработка по панели).
 Рабочий каталог: .agents/worktrees/worktree-db-url-02
 
 ## python3 tests/test_e2e_sweep.py
@@ -14,6 +14,8 @@
   OK  apply: удалено 3
   OK  apply json: deleted=3, found_after=0
   OK  url с ?channel=: apply работает в канал
+  OK  явный адрес с каналом объявленного инстанса: принят
+  OK  необъявленный канал при объявленных инстансах: exit 4 без сети
   OK  apply неудача: exit 3
   OK  apply неудача: остались после зачистки
   OK  недоступен: exit 2
@@ -33,11 +35,14 @@
   OK  ворктри без факта/share (--apply --json): exit 4 до сети
   OK  отказ адреса json: error=address-not-allowed
   OK  db-share на несуществующего владельца ([]): exit 4 без сети
-  OK  db-share на несуществующего владельца (['--apply', '--url', 'http://127.0.0.1:37915/mcp']): exit 4 без сети
+  OK  db-share на несуществующего владельца (['--apply', '--url', 'http://127.0.0.1:45239/mcp']): exit 4 без сети
   OK  db-share на владельца-ворктри без факта: exit 4 без сети
   OK  нечитаемый contour.json (без --url): exit 4 без сети
   OK  нечитаемый contour.json (явный --url): exit 4 без сети
   OK  нечитаемый contour.json основного дерева: exit 4 без сети (молчаливого адреса по умолчанию нет)
+  OK  нечитаемый db-instances.yaml прав на канал не даёт: exit 4 без сети
+  OK  нечитаемый db-instances.yaml: желаемый адрес дерева работает
+  OK  отказ называет экранированный путь с пробелом
   OK  нечитаемый contour.local.json ворктри: exit 4 без сети
   OK  нечитаемый local основного дерева не даёт права на чужой адрес
   OK  нечитаемый local основного дерева: разрешён желаемый адрес
@@ -46,11 +51,12 @@
   OK  основное дерево без факта: свип разрешает желаемый адрес
   OK  ONEC_DB_URL, совпавший с разрешённым: принят
   OK  явный адрес с чужим каналом: exit 4 без сети
+  OK  явный адрес без ?channel при непустом канале дерева: запросы идут с эффективным каналом
   OK  явный чужой адрес: exit 4 без сети
   OK  свой факт с переездом порта: свип в фактическом адресе
   OK  свой факт и db-share одновременно: свип в своём факте
-  OK  годный db-share (владелец основное дерево): адрес владельца
-  OK  годный db-share с переездом порта владельца: фактический адрес
+  OK  годный db-share (владелец основное дерево): адрес и канал владельца
+  OK  годный db-share с переездом порта владельца: фактический адрес и канал владельца
   OK  кастомный маркер в запросе
 
 все проверки прошли
@@ -59,8 +65,8 @@
 
 ## Краснота на базовом коммите
 
-База: 9779ca3; во временной копии /tmp/t2-base-9779ca3 скрипты базового коммита, тесты — текущие (tests/test_e2e_sweep.py).
-Команда: python3 /tmp/t2-base-9779ca3/tests/test_e2e_sweep.py
+База: 9779ca3; во временной копии /tmp/t2c-base-9779ca3 скрипты базового коммита, тесты — текущие (tests/test_e2e_sweep.py).
+Команда: python3 /tmp/t2c-base-9779ca3/tests/test_e2e_sweep.py
 
   OK  check чисто: exit 0
   OK  check чисто: текст про отсутствие остатков
@@ -71,6 +77,8 @@
   OK  apply: удалено 3
   OK  apply json: deleted=3, found_after=0
   OK  url с ?channel=: apply работает в канал
+  OK  явный адрес с каналом объявленного инстанса: принят
+ FAIL необъявленный канал при объявленных инстансах: exit 4 без сети
   OK  apply неудача: exit 3
   OK  apply неудача: остались после зачистки
   OK  недоступен: exit 2
@@ -90,11 +98,14 @@
  FAIL ворктри без факта/share (--apply --json): exit 4 до сети
  FAIL отказ адреса json: error=address-not-allowed
  FAIL db-share на несуществующего владельца ([]): exit 4 без сети
- FAIL db-share на несуществующего владельца (['--apply', '--url', 'http://127.0.0.1:34359/mcp']): exit 4 без сети
+ FAIL db-share на несуществующего владельца (['--apply', '--url', 'http://127.0.0.1:34877/mcp']): exit 4 без сети
  FAIL db-share на владельца-ворктри без факта: exit 4 без сети
  FAIL нечитаемый contour.json (без --url): exit 4 без сети
  FAIL нечитаемый contour.json (явный --url): exit 4 без сети
  FAIL нечитаемый contour.json основного дерева: exit 4 без сети (молчаливого адреса по умолчанию нет)
+ FAIL нечитаемый db-instances.yaml прав на канал не даёт: exit 4 без сети
+  OK  нечитаемый db-instances.yaml: желаемый адрес дерева работает
+ FAIL отказ называет экранированный путь с пробелом
  FAIL нечитаемый contour.local.json ворктри: exit 4 без сети
  FAIL нечитаемый local основного дерева не даёт права на чужой адрес
   OK  нечитаемый local основного дерева: разрешён желаемый адрес
@@ -103,51 +114,56 @@
   OK  основное дерево без факта: свип разрешает желаемый адрес
   OK  ONEC_DB_URL, совпавший с разрешённым: принят
  FAIL явный адрес с чужим каналом: exit 4 без сети
+ FAIL явный адрес без ?channel при непустом канале дерева: запросы идут с эффективным каналом
  FAIL явный чужой адрес: exit 4 без сети
  FAIL свой факт с переездом порта: свип в фактическом адресе
  FAIL свой факт и db-share одновременно: свип в своём факте
- FAIL годный db-share (владелец основное дерево): адрес владельца
- FAIL годный db-share с переездом порта владельца: фактический адрес
+ FAIL годный db-share (владелец основное дерево): адрес и канал владельца
+ FAIL годный db-share с переездом порта владельца: фактический адрес и канал владельца
   OK  кастомный маркер в запросе
 
-провалено проверок: 21
+провалено проверок: 25
+  - необъявленный канал при объявленных инстансах: exit 4 без сети: rc=0, requests=3, 
   - ворктри без факта/share (без --url): exit 4 до сети: rc=1, requests=3, 
   - ворктри без факта/share (явный --url основного прокси): exit 4 до сети: rc=1, requests=3, 
   - ворктри без факта/share (ONEC_DB_URL основного прокси): exit 4 до сети: rc=1, requests=3, 
   - ворктри без факта/share (--apply --json): exit 4 до сети: rc=0, requests=5, 
   - отказ адреса json: error=address-not-allowed: {'found_before': 3, 'deleted': 3, 'found_after': 0, 'failed': []}
   - db-share на несуществующего владельца ([]): exit 4 без сети: rc=0, requests=3, 
-  - db-share на несуществующего владельца (['--apply', '--url', 'http://127.0.0.1:34359/mcp']): exit 4 без сети: rc=0, requests=3, 
+  - db-share на несуществующего владельца (['--apply', '--url', 'http://127.0.0.1:34877/mcp']): exit 4 без сети: rc=0, requests=3, 
   - db-share на владельца-ворктри без факта: exit 4 без сети: rc=0, requests=3, 
   - нечитаемый contour.json (без --url): exit 4 без сети: rc=1, requests=0, Traceback (most recent call last):
-  File "/tmp/t2-base-9779ca3/scripts/e2e_sweep.py", line 372, in <module>
+  File "/tmp/t2c-base-9779ca3/scripts/e2e_sweep.py", line 372, in <module>
     sys.exit(main())
              ~~~~^^
-  File "/tmp/t2-base-9779ca3/scripts/e2e_sweep.py", line 330, in main
+  File "/tmp/t2c-base-9779ca3/scripts/e2e_sweep.py", line 330, in main
     url = proxy_url(root, url_opt)
-  File "/tmp/t2-base-9779ca3/scripts/e2e_swee
+  File "/tmp/t2c-base-9779ca3/scripts/e2e_s
   - нечитаемый contour.json (явный --url): exit 4 без сети: rc=0, requests=3, 
   - нечитаемый contour.json основного дерева: exit 4 без сети (молчаливого адреса по умолчанию нет): rc=1, requests=0, Traceback (most recent call last):
-  File "/tmp/t2-base-9779ca3/scripts/e2e_sweep.py", line 372, in <module>
+  File "/tmp/t2c-base-9779ca3/scripts/e2e_sweep.py", line 372, in <module>
     sys.exit(main())
              ~~~~^^
-  File "/tmp/t2-base-9779ca3/scripts/e2e_sweep.py", line 330, in main
+  File "/tmp/t2c-base-9779ca3/scripts/e2e_sweep.py", line 330, in main
     url = proxy_url(root, url_opt)
-  File "/tmp/t2-base-9779ca3/scripts/e2e_swee
+  File "/tmp/t2c-base-9779ca3/scripts/e2e_s
+  - нечитаемый db-instances.yaml прав на канал не даёт: exit 4 без сети: rc=0, requests=3, 
+  - отказ называет экранированный путь с пробелом: rc=0, requests=3, 
   - нечитаемый contour.local.json ворктри: exit 4 без сети: rc=0, requests=3, 
   - нечитаемый local основного дерева не даёт права на чужой адрес: rc=0, requests=3, 
   - нечитаемый db-share основного дерева: exit 4 без сети: rc=0, requests=3, 
   - нечитаемый db-share ворктри: exit 4 без сети: rc=0, requests=3, 
   - явный адрес с чужим каналом: exit 4 без сети: rc=0, requests=3, 
+  - явный адрес без ?channel при непустом канале дерева: запросы идут с эффективным каналом: rc=0, requests=3, paths=['/mcp', '/mcp'], 
   - явный чужой адрес: exit 4 без сети: rc=2, requests=0, ✗ прокси 1c-db недоступен (http://127.0.0.1:1/mcp): <urlopen error [Errno 111] Connection refused>
 
   - свой факт с переездом порта: свип в фактическом адресе: rc=2, requests=0, ✗ прокси 1c-db недоступен (http://127.0.0.1:1/mcp): <urlopen error [Errno 111] Connection refused>
 
   - свой факт и db-share одновременно: свип в своём факте: rc=2, requests=0, ✗ прокси 1c-db недоступен (http://127.0.0.1:1/mcp): <urlopen error [Errno 111] Connection refused>
 
-  - годный db-share (владелец основное дерево): адрес владельца: rc=2, requests=0, ✗ прокси 1c-db недоступен (http://127.0.0.1:1/mcp): <urlopen error [Errno 111] Connection refused>
+  - годный db-share (владелец основное дерево): адрес и канал владельца: rc=2, requests=0, paths=[], ✗ прокси 1c-db недоступен (http://127.0.0.1:1/mcp): <urlopen error [Errno 111] Connection refused>
 
-  - годный db-share с переездом порта владельца: фактический адрес: rc=2, requests=0, ✗ прокси 1c-db недоступен (http://127.0.0.1:1/mcp): <urlopen error [Errno 111] Connection refused>
+  - годный db-share с переездом порта владельца: фактический адрес и канал владельца: rc=2, requests=0, paths=[], ✗ прокси 1c-db недоступен (http://127.0.0.1:1/mcp): <urlopen error [Errno 111] Connection refused>
 
 
 [exit code: 1] — новые исходы на базе красные

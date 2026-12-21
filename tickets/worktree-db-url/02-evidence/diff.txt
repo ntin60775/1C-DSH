@@ -1,24 +1,255 @@
 Охранник diff (тикет 02, worktree-db-url)
 
-Ветка: worktree-db-url-02; база: 9779ca3; коммит кода и тестов: 0a053f0;
-доказательства добавляются следующим коммитом (файлы tickets/worktree-db-url/02-evidence/*).
+Ветка: worktree-db-url-02; база: 9779ca3; коммиты кода, тестов и спеки: 0a053f0, 65e3f59;
+доказательства обновляются следующим коммитом (файлы tickets/worktree-db-url/02-evidence/*).
 
 $ git diff --name-only 9779ca3..HEAD
+docs/plans/worktree-db-url.md
+scripts/contour_paths.py
 scripts/e2e_sweep.py
 scripts/run_e2e.sh
+tests/test_contour_paths.py
 tests/test_e2e_sweep.py
 tests/test_run_e2e.py
+tickets/worktree-db-url/02-e2e-run-sweep.md
+tickets/worktree-db-url/02-evidence/all-python-tests.log
+tickets/worktree-db-url/02-evidence/contour-paths.log
+tickets/worktree-db-url/02-evidence/diff.txt
+tickets/worktree-db-url/02-evidence/e2e-sweep.log
+tickets/worktree-db-url/02-evidence/panel.md
+tickets/worktree-db-url/02-evidence/pnpm-test.log
+tickets/worktree-db-url/02-evidence/pnpm-typecheck.log
+tickets/worktree-db-url/02-evidence/run-e2e-sessions.log
+tickets/worktree-db-url/02-evidence/run-e2e.log
 [exit 0]
 
 $ git diff --name-only 9779ca3..HEAD -- scripts/start_1c_db.sh scripts/doctor.py scripts/db_status.py templates skills
 [exit 0] (пусто — файлы тикетов 03–05 и шаблон/скиллы не тронуты)
 
-$ git diff 9779ca3..HEAD -- scripts/run_e2e.sh scripts/e2e_sweep.py tests/test_run_e2e.py tests/test_e2e_sweep.py
+$ git show --stat --oneline 65e3f59
+65e3f59 fix(contour): T2 — каналы объявленных инстансов, эффективный канал явного адреса, разбор панели
+ docs/plans/worktree-db-url.md               |  40 ++++++++---
+ scripts/contour_paths.py                    |  77 +++++++++++++++++----
+ scripts/e2e_sweep.py                        |  12 ++--
+ scripts/run_e2e.sh                          |  10 ++-
+ tests/test_contour_paths.py                 |  72 +++++++++++++++++++-
+ tests/test_e2e_sweep.py                     | 100 +++++++++++++++++++++++++---
+ tests/test_run_e2e.py                       |  74 ++++++++++++++------
+ tickets/worktree-db-url/02-e2e-run-sweep.md |  43 +++++++++++-
+ 8 files changed, 359 insertions(+), 69 deletions(-)
+
+$ git diff 9779ca3..HEAD -- docs/plans/worktree-db-url.md scripts/contour_paths.py scripts/e2e_sweep.py scripts/run_e2e.sh tests/test_contour_paths.py tests/test_e2e_sweep.py tests/test_run_e2e.py tickets/worktree-db-url/02-e2e-run-sweep.md
+diff --git a/docs/plans/worktree-db-url.md b/docs/plans/worktree-db-url.md
+index 8afa478..2ae2661 100644
+--- a/docs/plans/worktree-db-url.md
++++ b/docs/plans/worktree-db-url.md
+@@ -52,6 +52,12 @@ links:
+   совпадают схема, хост, порт, путь и эффективный канал (query `channel`,
+   иначе `1c_db.channel` из `contour.json`, иначе `default`); другой
+   эффективный канал — отказ, отдельного «отсутствующего» канала нет.
++  Каналы, объявленные в `db-instances.yaml` дерева, допустимы для этого
++  дерева: явный адрес с таким каналом принимается, если схема, хост,
++  порт и путь совпадают с разрешённым адресом; нечитаемый контейнер
++  инстансов прав на чужой канал не даёт; неизвестный канал — отказ.
++  Эффективный канал применяется к адресу запроса и у явного адреса без
++  query.
+   Битый или нечитаемый `db-share` — отказ независимо от дерева;
+   отсутствующий `db-share` — отсутствие шаринга. Нечитаемые
+   `contour.json`, `contour.local.json` и контейнер инстансов считаются
+@@ -65,11 +71,12 @@ links:
+   факта, владелец-ворктри без факта — отказ, битый `db-share`; желаемый
+   адрес основного дерева; ворктри без действительного факта и без
+   `db-share`; чужой `root` в основном дереве и в ворктри; чужой порт;
+-  явный адрес с совпавшим и с чужим каналом; нечитаемые `contour.json`,
+-  `contour.local.json`, `db-share`); `pnpm test` — тесты доставки и
+-  паритета зелёные, включая новый кейс «владелец-ворктри без факта —
+-  пропуск»; `git diff --name-only` — правки TS только в
+-  `src/delivery/config.ts` и его тестах.
++  явный адрес с совпавшим и с чужим каналом, с каналом объявленного
++  инстанса, с необъявленным каналом и с нечитаемым `db-instances.yaml`;
++  нечитаемые `contour.json`, `contour.local.json`, `db-share`); `pnpm test`
++  — тесты доставки и паритета зелёные, включая новый кейс «владелец-
++  ворктри без факта — пропуск»; `git diff --name-only` — правки TS только
++  в `src/delivery/config.ts` и его тестах.
+ - **Г2 — Прогон `run_e2e.sh`.** В ворктри без действительного факта своего
+   дерева и без годного `db-share` — exit 2 до pytest и свипа, сообщение
+   называет `realpath` корня и исполнимую команду подъёма
+@@ -257,8 +264,10 @@ links:
+   основное дерево или дерево с действительным фактом; цепочек нет.
+ - Явный адрес сравнивается с разрешённым по схеме, хосту, порту, пути и
+   эффективному каналу. Канал — селектор инстанса прокси (`?channel=`),
+-  инстанс несёт свою строку подключения; чужой канал — другой инстанс и
+-  другая база, отказ.
++  инстанс несёт свою строку подключения; канал, не совпавший с
++  разрешённым и не объявленный в `db-instances.yaml` дерева, — другой
++  инстанс и другая база, отказ. Эффективный канал применяется к адресу
++  запроса, в том числе у явного адреса без query.
+ - Диагностика (`db_status.py`, `start_1c_db.sh --status`, `doctor.py`) не
+   пробует чужой прокси и не показывает желаемый адрес основного дерева
+   как действующий адрес ворктри; отказ/вердикт называет причину и
+@@ -375,7 +384,13 @@ MCP-строк, идентичность факта, `db-share` и контур.
+ - **Эффективный канал** — `channel` из query явного адреса, иначе
+   `1c_db.channel` из `contour.json`, иначе `default` (правило
+   `mcp_channel.main_channel`); сравнивается всегда, отдельного
+-  «отсутствующего» канала нет.
++  «отсутствующего» канала нет. Канал применяется к адресу запроса и у
++  явного адреса без query; у `db-share` канал — владельца.
++- **Канал объявленного инстанса** — `channel` записи
++  `db-instances.yaml` дерева (не задан — имя инстанса); допустим для
++  этого дерева в явном адресе при совпадении схемы, хоста, порта и пути.
++  Нечитаемый контейнер инстансов прав на чужой канал не даёт;
++  неизвестный канал — отказ.
+ - Разрешённые адреса для дерева: действительный факт своего дерева;
+   адрес годного `db-share`; желаемый адрес основного дерева без факта,
+   если порт свободен или свой, — только самому основному дереву.
+@@ -408,7 +423,14 @@ MCP-строк, идентичность факта, `db-share` и контур.
+    если это основное дерево или дерево с действительным фактом; правка
+    TS-доставки и её теста, рамки расширяются на них.
+ 9. **Канал в явном адресе.** Сравнивать эффективный канал: явный адрес с
+-   другим каналом отвергается.
++   другим каналом отвергается, кроме канала, объявленного в
++   `db-instances.yaml` дерева (решение 16).
++16. **Каналы объявленных инстансов.** Каналы, объявленные в
++    `db-instances.yaml` дерева, допустимы для этого дерева: явный адрес
++    с таким каналом принимается, если схема, хост, порт и путь
++    совпадают с разрешённым адресом; нечитаемый контейнер инстансов прав
++    на чужой канал не даёт; неизвестный канал — отказ. Канал `db-share`
++    — канал владельца.
+ 
+ ### Решения исполнителя
+ 
+diff --git a/scripts/contour_paths.py b/scripts/contour_paths.py
+index 9d50657..3e35a60 100644
+--- a/scripts/contour_paths.py
++++ b/scripts/contour_paths.py
+@@ -625,6 +625,22 @@ def _db_skip(cause, url, desired, channel, reason, owner, state_dir):
+ 	}
+ 
+ 
++def _declared_channels(root):
++	"""Каналы инстансов, объявленные в `db-instances.yaml` дерева.
++
++	Нечитаемый или битый контейнер прав не даёт: пустое множество —
++	явный адрес с таким каналом отвергнется как неизвестный.
++	"""
++	hit = find_input(root, "db-instances.yaml")
++	if hit is None:
++		return set()
++	try:
++		records = parse_instances_at(hit[0])
++	except (OSError, UnicodeError, ValueError):
++		return set()
++	return {rec["channel"] or rec["name"] for rec in records}
++
++
+ def _resolve_db_share(tree_root, own_desired, channel, share_root,
+                       state_dir):
+ 	"""Адрес по годному `db-share`: факт или желание владельца.
+@@ -657,9 +673,11 @@ def _resolve_db_share(tree_root, own_desired, channel, share_root,
+ 		share_root, "contour.local.json")
+ 	local_note = f"; {owner_local_error}" if owner_local_error else ""
+ 	fact = actual_db_url(owner_contour, owner_local, share_root, state_dir)
++	owner_channel = _db_channel(owner_contour)
+ 	if fact["kind"] == "own":
+-		return _db_resolved("share", fact["url"], own_desired, channel,
+-		                    share_root)
++		return _db_resolved(
++			"share", fact["url"], own_desired,
++			_query_channel(fact["url"]) or owner_channel, share_root)
+ 	if fact["kind"] == "no-fact":
+ 		if is_worktree(share_root):
+ 			return _db_skip(
+@@ -667,8 +685,9 @@ def _resolve_db_share(tree_root, own_desired, channel, share_root,
+ 				f"db-share: владелец-ворктри {share_root} без "
+ 				f"действительного факта{local_note}", share_root,
+ 				state_dir)
+-		return _db_resolved("share", fact["desired"], own_desired, channel,
+-		                    share_root)
++		return _db_resolved(
++			"share", fact["desired"], own_desired,
++			_query_channel(fact["desired"]) or owner_channel, share_root)
+ 	if fact["kind"] == "foreign":
+ 		return _db_skip(
+ 			"share-broken", fact["desired"], own_desired, channel,
+@@ -699,7 +718,12 @@ def resolve_db(root, state_dir=None, explicit=None):
+ 
+ 	Явный адрес (`--url`, `ONEC_DB_URL`) сужает выбор, но не расширяет его:
+ 	принимается только при совпадении схемы, хоста, порта, пути и
+-	эффективного канала с разрешённым адресом дерева.
++	эффективного канала с разрешённым адресом дерева. Каналы, объявленные
++	в `db-instances.yaml` дерева, допустимы для этого дерева: явный адрес
++	с таким каналом принимается при совпадении схемы, хоста, порта и пути;
++	нечитаемый контейнер инстансов прав на чужой канал не даёт, неизвестный
++	канал — отказ. Эффективный канал адреса возвращается в `url` (явный
++	адрес без query получает канал дерева).
+ 
+ 	@returns типизированный исход: `own`/`share`/`desired` либо `skip` с
+ 	         `cause`, `url`, `port`, `port_owner`, `owner`, `reason`.
+@@ -786,15 +810,20 @@ def resolve_db(root, state_dir=None, explicit=None):
+ 			f"явный адрес {explicit} не совпадает с разрешённым {allowed}",
+ 			None, state_dir)
+ 	explicit_channel = _query_channel(explicit) or channel
+-	allowed_channel = _query_channel(allowed) or channel
+-	if explicit_channel != allowed_channel:
++	allowed_channel = _query_channel(allowed) or decision.get("channel") \
++		or channel
++	declared = _declared_channels(root)
++	if explicit_channel != allowed_channel \
++			and explicit_channel not in declared:
+ 		return _db_skip(
+ 			"explicit-channel", allowed, desired, channel,
+ 			f"явный адрес {explicit} несёт канал {explicit_channel}, "
+-			f"а разрешённый {allowed} — {allowed_channel}",
++			f"а разрешённый {allowed} — {allowed_channel}; канал не "
++			f"совпал и не объявлен в db-instances.yaml дерева",
+ 			None, state_dir)
+ 	accepted = dict(decision)
+-	accepted["url"] = explicit
++	accepted["url"] = channel_url(explicit, explicit_channel)
++	accepted["channel"] = explicit_channel
+ 	return accepted
+ 
+ 
+@@ -947,7 +976,31 @@ def profile_at(path: Path, name: str):
+ 	return None
+ 
+ 
++def db_effective_channel(decision):
++	"""Эффективный канал разрешённого адреса: query url, иначе channel."""
++	return _query_channel(decision.get("url", "")) \
++		or decision.get("channel") or "default"
++
++
++def db_effective_url(decision):
++	"""Адрес запроса с эффективным каналом (явный query не теряется)."""
++	url = decision["url"]
++	if _query_channel(url):
++		return url
++	return channel_url(url, db_effective_channel(decision))
++
++
+ def channel_url(url: str, channel: str) -> str:
+-	"""url с привязкой MCP-сессии к каналу прокси (?channel=)."""
+-	sep = "&" if "?" in url else "?"
+-	return f"{url}{sep}channel={channel}"
++	"""url с привязкой MCP-сессии к каналу прокси (?channel=).
++
++	Существующий параметр `channel` заменяется, а не дублируется; прочие
++	параметры query сохраняются.
++	"""
++	split = urllib.parse.urlsplit(url)
++	pairs = [(key, value) for key, value in
++	         urllib.parse.parse_qsl(split.query, keep_blank_values=True)
++	         if key != "channel"]
++	pairs.append(("channel", channel))
++	query = urllib.parse.urlencode(pairs)
++	return urllib.parse.urlunsplit(
++		(split.scheme, split.netloc, split.path, query, split.fragment))
 diff --git a/scripts/e2e_sweep.py b/scripts/e2e_sweep.py
-index e52f5cd..bf50b77 100644
+index e52f5cd..2df6ab6 100644
 --- a/scripts/e2e_sweep.py
 +++ b/scripts/e2e_sweep.py
-@@ -17,15 +17,16 @@ run_e2e.sh сам находит остатки по маркеру, удаля
+@@ -17,34 +17,41 @@ run_e2e.sh сам находит остатки по маркеру, удаля
  
  Режимы:
    (по умолчанию)  только проверка: exit 0 — чисто, 1 — есть остатки,
@@ -40,11 +271,19 @@ index e52f5cd..bf50b77 100644
  идёт в его канал, run_e2e.sh --instance передаёт такой url сам, ЖР-сверка
  workflow идёт в тот же канал),
  --timeout SEC (общий бюджет всех вызовов, по умолчанию 120; socket-timeout
-@@ -37,14 +38,17 @@ workflow идёт в тот же канал),
+ не спасает — прокси в long-poll без клиента капает SSE keep-alive),
+ --json (машинный вывод {found_before, deleted, found_after, failed}; при
+-недоступности {"error": "client-unavailable"|"proxy", ...}).
++отказе адреса {"error": "address-not-allowed", "cause", "detail", "root"}
++и exit 4; при недоступности {"error": "client-unavailable"|"proxy", ...}
++и exit 2).
+ 
+ Запуск: python3 e2e_sweep.py <project-root> [--apply] [--json]
  [--url http://127.0.0.1:6003/mcp?channel=<канал>]
  """
  import json
 +import os
++import shlex
  import signal
  import sys
  import urllib.error
@@ -59,7 +298,7 @@ index e52f5cd..bf50b77 100644
  MAX_PASSES = 3
  
  
-@@ -252,20 +256,20 @@ SWEEP_TMPL = """\
+@@ -252,20 +259,17 @@ SWEEP_TMPL = """\
  
  # ── обвязка ──────────────────────────────────────────────────────────────────
  
@@ -87,10 +326,7 @@ index e52f5cd..bf50b77 100644
 +	decision = contour_paths.resolve_db(root, explicit=explicit)
 +	if decision.get("kind") == "skip":
 +		return None, decision
-+	url = decision["url"]
-+	if explicit is None and not contour_paths._query_channel(url):
-+		url = contour_paths.channel_url(url, decision["channel"])
-+	return url, decision
++	return contour_paths.db_effective_url(decision), decision
  
  
  def _arm_deadline(seconds: int):
@@ -107,7 +343,7 @@ index e52f5cd..bf50b77 100644
 +		print(f"✗ адрес 1c-db не разрешён: {root_real}: {reason}",
 +		      file=sys.stderr)
 +		print('  подними стенд: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" '
-+		      + root_real, file=sys.stderr)
++		      + shlex.quote(root_real), file=sys.stderr)
 +		if as_json:
 +			print(json.dumps({
 +				"error": "address-not-allowed",
@@ -120,7 +356,7 @@ index e52f5cd..bf50b77 100644
  	_arm_deadline(timeout)
  	try:
 diff --git a/scripts/run_e2e.sh b/scripts/run_e2e.sh
-index d9dc5de..b8f22b9 100755
+index d9dc5de..22541f1 100755
 --- a/scripts/run_e2e.sh
 +++ b/scripts/run_e2e.sh
 @@ -183,7 +183,10 @@ export TC1C_PROFILES_FILE="$PROFILES"
@@ -155,7 +391,7 @@ index d9dc5de..b8f22b9 100755
      hit = cp.find_input(root, "db-instances.yaml")
      if hit is None:
          return None, None, "нет db-instances.yaml в раскладке проекта — ленивый инит: " \
-@@ -218,26 +212,41 @@ def resolve(name):
+@@ -218,26 +212,39 @@ def resolve(name):
          return None, None, f"инстанса {name} нет в db-instances.yaml — фолбэка на main нет"
      return rec["channel"] or rec["name"], f"1c-db-{name}", None
  
@@ -163,7 +399,7 @@ index d9dc5de..b8f22b9 100755
 +    root_real = str(root.resolve())
 +    reason = decision.get("reason") or "адрес не разрешён"
 +    return (f"адрес 1c-db не разрешён для {root_real}: {reason}\n"
-+            f'  подними стенд своего дерева: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" {root_real}')
++            f'  подними стенд своего дерева: bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" {shlex.quote(root_real)}')
 +
 +decision = cp.resolve_db(root)
 +if decision.get("kind") == "skip":
@@ -185,14 +421,12 @@ index d9dc5de..b8f22b9 100755
 -        sys.exit(0)
 -    url = cp.channel_url(cp.db_fact_url(fact), channel)
 -    print(f"E2E_CHANNEL{'' if idx == 1 else '2'}=" + shlex.quote(channel))
-+    base_url = decision["url"]
-+    existing = cp._query_channel(base_url)
 +    if name:
 +        use_channel = channel
-+        url = cp.channel_url(base_url, channel)
++        url = cp.channel_url(decision["url"], channel)
 +    else:
-+        use_channel = existing or decision["channel"]
-+        url = base_url if existing else cp.channel_url(base_url, use_channel)
++        use_channel = cp.db_effective_channel(decision)
++        url = cp.db_effective_url(decision)
 +    print(f"E2E_CHANNEL{'' if idx == 1 else '2'}=" + shlex.quote(use_channel))
      print(f"E2E_DB_URL{'' if idx == 1 else '2'}=" + shlex.quote(url))
      channels.append({"server": server, "url": url})
@@ -206,7 +440,7 @@ index d9dc5de..b8f22b9 100755
  if [ -n "${E2E_INSTANCE_FAIL:-}" ]; then
  	echo "✗ инстанс $INSTANCE: $E2E_INSTANCE_FAIL" >&2
  	exit 2
-@@ -423,7 +432,8 @@ PY
+@@ -423,7 +430,8 @@ PY
  # ── постпроверка остатков Е2Е-данных: зачистка машиной, не памятью агента ──
  # Изоляция без транзакционного отката (см. scripts/e2e_sweep.py): тестовые
  # данные носят маркер, sweep находит остатки, удаляет и красит прогон,
@@ -216,7 +450,7 @@ index d9dc5de..b8f22b9 100755
  # С инстансом свип идёт в канал инстанса; с --instance2 — в оба канала.
  SWEEP="$SELF_DIR/e2e_sweep.py"
  if [ -f "$SWEEP" ]; then
-@@ -436,7 +446,11 @@ if [ -f "$SWEEP" ]; then
+@@ -436,7 +444,11 @@ if [ -f "$SWEEP" ]; then
  			> "$json" 2> "$err"
  		local src=$?
  		set -e
@@ -229,7 +463,7 @@ index d9dc5de..b8f22b9 100755
  			local kind
  			kind="$(python3 -c "import json,sys
  try: print(json.load(open(sys.argv[1])).get('error', 'proxy'))
-@@ -454,7 +468,7 @@ except Exception: print('proxy')" "$json" 2>/dev/null)"
+@@ -454,7 +466,7 @@ except Exception: print('proxy')" "$json" 2>/dev/null)"
  		fi
  		return 0
  	}
@@ -238,11 +472,130 @@ index d9dc5de..b8f22b9 100755
  	if [ -n "${INSTANCE2:-}" ]; then
  		run_sweep "$E2E_DB_URL2" "$ROOT/test-results/e2e-sweep2.json" "$ROOT/test-results/e2e-sweep2.err" || { [ "$RC" = "0" ] && RC=3; }
  	fi
+diff --git a/tests/test_contour_paths.py b/tests/test_contour_paths.py
+index ea50593..ba2f5b2 100644
+--- a/tests/test_contour_paths.py
++++ b/tests/test_contour_paths.py
+@@ -135,6 +135,9 @@ def main() -> int:
+ 		      cp.channel_url("http://h/mcp", "ch") == "http://h/mcp?channel=ch", "")
+ 		check("channel_url: & к url с query",
+ 		      cp.channel_url("http://h/mcp?x=1", "ch") == "http://h/mcp?x=1&channel=ch", "")
++		check("channel_url: существующий channel заменяется, не дублируется",
++		      cp.channel_url("http://h/mcp?channel=old&x=1", "ch")
++		      == "http://h/mcp?x=1&channel=ch", "")
+ 
+ 		# ── идентичность дерева и верификация факта (Т1) ──
+ 		# spec: docs/plans/tree-base-isolation.md, «Готово» 1 — own/foreign/
+@@ -440,7 +443,8 @@ def main() -> int:
+ 		def rule_tree(name, contour_url=rule_desired, *, worktree=False,
+ 		              marker=True, contour_present=True,
+ 		              share=None, contour_bytes=None, local_bytes=None,
+-		              share_bytes=None, channel=None):
++		              share_bytes=None, channel=None,
++		              instances=None, instances_bytes=None):
+ 			tree = rule_root / name
+ 			tree.mkdir()
+ 			if marker:
+@@ -467,6 +471,13 @@ def main() -> int:
+ 					path.write_bytes(share_bytes)
+ 				else:
+ 					path.write_text(share, encoding="utf-8")
++			if instances is not None or instances_bytes is not None:
++				path = tree / ".dsh" / "1c" / "db-instances.yaml"
++				path.parent.mkdir(parents=True, exist_ok=True)
++				if instances_bytes is not None:
++					path.write_bytes(instances_bytes)
++				else:
++					path.write_text(instances, encoding="utf-8")
+ 			if worktree:
+ 				(tree / ".git").write_text("gitdir: /nonexistent\n",
+ 				                            encoding="utf-8")
+@@ -527,6 +538,20 @@ def main() -> int:
+ 		              "desired": rule_desired, "channel": "default",
+ 		              "owner": str(owner_fact_tree.resolve())},
+ 		      str(got))
++		# годный share: канал берётся у владельца, а не у дерева
++		owner_fact_channel = rule_tree(
++			"rule-owner-fact-channel", contour_url=owner_desired,
++			channel="owner-ch")
++		with_local(owner_fact_channel, owner_fact, owner_desired)
++		share_owner_channel = rule_tree(
++			"rule-share-owner-channel", worktree=True,
++			channel="wt-ch",
++			share=f"{owner_fact_channel.resolve()}\n")
++		got = outcome(share_owner_channel, empty_state)
++		check("правило share: канал — владельца, не дерева",
++		      got.get("kind") == "share"
++		      and got.get("channel") == "owner-ch"
++		      and got.get("url") == owner_fact, str(got))
+ 
+ 		# годный share: владелец основное дерево без факта
+ 		share_owner_main = rule_tree(
+@@ -791,9 +816,10 @@ def main() -> int:
+ 			"rule-explicit-main", channel="base2")
+ 		got = outcome(explicit_main, empty_state, explicit=rule_desired)
+ 		check("правило explicit: совпал по схеме, хосту, порту, пути и "
+-		      "каналу из contour.json",
++		      "каналу из contour.json; адрес получает эффективный канал",
+ 		      got.get("kind") == "desired"
+-		      and got.get("url") == rule_desired, str(got))
++		      and got.get("url") == rule_desired + "?channel=base2"
++		      and got.get("channel") == "base2", str(got))
+ 		got = outcome(
+ 			explicit_main, empty_state,
+ 			explicit=rule_desired + "?channel=base2")
+@@ -819,6 +845,46 @@ def main() -> int:
+ 		check("правило explicit: отдельного отсутствующего канала нет",
+ 		      got.get("kind") == "skip"
+ 		      and got.get("cause") == "explicit-channel", str(got))
++		# каналы объявленных инстансов допустимы для дерева
++		instance_yaml = (
++			"instances:\n"
++			"  inst2:\n"
++			"    channel: ch2\n"
++			"    connection: File=build/ib2\n"
++			"    user: u\n"
++			'    password: ""\n')
++		explicit_instances = rule_tree(
++			"rule-explicit-instances", instances=instance_yaml)
++		got = outcome(
++			explicit_instances, empty_state,
++			explicit=rule_desired + "?channel=ch2")
++		check("правило explicit: канал объявленного инстанса принят",
++		      got.get("kind") == "desired"
++		      and got.get("url") == rule_desired + "?channel=ch2"
++		      and got.get("channel") == "ch2", str(got))
++		got = outcome(
++			explicit_instances, empty_state,
++			explicit=rule_desired + "?channel=ch3")
++		check("правило explicit: необъявленный канал — отказ",
++		      got.get("kind") == "skip"
++		      and got.get("cause") == "explicit-channel", str(got))
++		got = outcome(
++			explicit_instances, empty_state,
++			explicit=rule_desired.replace(":6100", ":6199") + "?channel=ch2")
++		check("правило explicit: канал инстанса не отменяет проверку "
++		      "схемы/хоста/порта/пути",
++		      got.get("kind") == "skip"
++		      and got.get("cause") == "explicit-url", str(got))
++		explicit_bad_instances = rule_tree(
++			"rule-explicit-bad-instances",
++			instances_bytes=b"\xff\xfe\n")
++		got = outcome(
++			explicit_bad_instances, empty_state,
++			explicit=rule_desired + "?channel=ch2")
++		check("правило explicit: нечитаемый db-instances.yaml прав на "
++		      "канал не даёт",
++		      got.get("kind") == "skip"
++		      and got.get("cause") == "explicit-channel", str(got))
+ 		for label, bad in (
+ 			("схема", rule_desired.replace("http://", "https://")),
+ 			("хост", rule_desired.replace("127.0.0.1", "127.0.0.2")),
 diff --git a/tests/test_e2e_sweep.py b/tests/test_e2e_sweep.py
-index 96984ee..dd41467 100644
+index 96984ee..c13d3f1 100644
 --- a/tests/test_e2e_sweep.py
 +++ b/tests/test_e2e_sweep.py
-@@ -6,11 +6,22 @@ Fake-сервер эмулирует handshake + tools/call execute_code: check
+@@ -6,11 +6,23 @@ Fake-сервер эмулирует handshake + tools/call execute_code: check
  (маркер с FAIL); отдельные режимы — «клиент молчит» (SSE keep-alive без
  ответа, бюджет режет по --timeout) и «ответ без схемы found» (прокси жив,
  клиент 1С не подключен — тот самый KeyError из issue #20).
@@ -260,29 +613,47 @@ index 96984ee..dd41467 100644
  import json
 -import re
 +import os
++import shlex
 +import subprocess
  import sys
 +import tempfile
  import threading
  import time
  import urllib.error
-@@ -36,6 +47,7 @@ class FakeProxy(ThreadingHTTPServer):
+@@ -30,12 +42,23 @@ ITEMS = [
+ 	{"t": "Документ.Платёжка", "g": "guid-doc-1", "n": "Е2Е-0101-1"},
+ ]
+ 
++INSTANCES = (
++	"instances:\n"
++	"  inst2:\n"
++	"    channel: ch2\n"
++	"    connection: File=build/ib2\n"
++	"    user: u\n"
++	'    password: ""\n'
++)
++
+ 
+ class FakeProxy(ThreadingHTTPServer):
+ 	def __init__(self, clean_after_apply: bool = True):
  		super().__init__(("127.0.0.1", 0), Handler)
  		self.cleaned = False
  		self.clean_after_apply = clean_after_apply
 +		self.requests = 0
++		self.paths = []
  		self.checks = 0
  		self.deleted_calls = 0
  		self.hang_calls = False
-@@ -74,6 +86,7 @@ class Handler(BaseHTTPRequestHandler):
+@@ -74,6 +97,8 @@ class Handler(BaseHTTPRequestHandler):
  			pass
  
  	def do_POST(self):
 +		self.server.requests += 1
++		self.server.paths.append(self.path)
  		req = json.loads(self.rfile.read(int(self.headers.get("Content-Length", 0))))
  		method = req.get("method", "")
  		if method == "initialize":
-@@ -117,122 +130,367 @@ class Handler(BaseHTTPRequestHandler):
+@@ -117,122 +142,433 @@ class Handler(BaseHTTPRequestHandler):
  			{"message": "unknown method"}}, session=None)
  
  
@@ -306,6 +677,7 @@ index 96984ee..dd41467 100644
 +def make_tree(base: Path, name: str, *, url=None, channel=None,
 +              contour=True, contour_bytes=None, local=None,
 +              local_bytes=None, share=None, share_bytes=None,
++              instances=None, instances_bytes=None,
 +              worktree=False) -> Path:
 +	tree = base / name
 +	(tree / ".dsh" / "1c").mkdir(parents=True, exist_ok=True)
@@ -332,6 +704,12 @@ index 96984ee..dd41467 100644
 +			target.write_bytes(share_bytes)
 +		else:
 +			target.write_text(share, encoding="utf-8")
++	if instances is not None or instances_bytes is not None:
++		target = tree / ".dsh" / "1c" / "db-instances.yaml"
++		if instances_bytes is not None:
++			target.write_bytes(instances_bytes)
++		else:
++			target.write_text(instances, encoding="utf-8")
 +	if worktree:
 +		(tree / ".git").write_text("gitdir: /nonexistent\n", encoding="utf-8")
 +	return tree
@@ -346,6 +724,7 @@ index 96984ee..dd41467 100644
  
 +def reset(srv: FakeProxy):
 +	srv.requests = 0
++	srv.paths = []
 +	srv.checks = 0
 +	srv.deleted_calls = 0
  
@@ -355,7 +734,8 @@ index 96984ee..dd41467 100644
 +
 +def refusal_message(r, tree: Path):
 +	root_real = str(tree.resolve())
-+	command = ('bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" ' + root_real)
++	command = ('bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" '
++	           + shlex.quote(root_real))
 +	return r.returncode == 4 and root_real in r.stderr and command in r.stderr
  
  
@@ -400,6 +780,18 @@ index 96984ee..dd41467 100644
 +			data = json.loads(r.stdout.strip().splitlines()[-1])
 +			check("apply json: deleted=3, found_after=0",
 +			      data.get("deleted") == 3 and data.get("found_after") == 0, str(data))
++
++			# ── url с каналом инстанса (мультистенд #37): query не мешает;
++			#    дерево объявляет тот же эффективный канал ──
++			chan_tree = make_tree(base, "chan", url=url, channel="inst2")
++			srv.cleaned = False
++			reset(srv)
++			r = run_sweep(chan_tree, "--url", f"{url}?channel=inst2",
++			              "--apply", "--json", env=env_base)
++			data = json.loads(r.stdout.strip().splitlines()[-1])
++			check("url с ?channel=: apply работает в канал",
++			      r.returncode == 0 and data.get("deleted") == 3 and srv.deleted_calls == 1,
++			      str(data) + f", calls={srv.deleted_calls}")
  
 -		# ── check: чисто → exit 0 ──
 -		srv.cleaned = True
@@ -476,17 +868,21 @@ index 96984ee..dd41467 100644
 -		check("ответ без found: error=client-unavailable",
 -		      data.get("error") == "client-unavailable", str(data))
 -		check("ответ без found: причина в stderr", "не подключен" in r.stderr, r.stderr)
-+			# ── url с каналом инстанса (мультистенд #37): query не мешает;
-+			#    дерево объявляет тот же эффективный канал ──
-+			chan_tree = make_tree(base, "chan", url=url, channel="inst2")
-+			srv.cleaned = False
++			# ── канал объявленного инстанса дерева принят явным адресом ──
++			declared = make_tree(base, "declared", url=url, instances=INSTANCES)
++			srv.cleaned = True
 +			reset(srv)
-+			r = run_sweep(chan_tree, "--url", f"{url}?channel=inst2",
-+			              "--apply", "--json", env=env_base)
-+			data = json.loads(r.stdout.strip().splitlines()[-1])
-+			check("url с ?channel=: apply работает в канал",
-+			      r.returncode == 0 and data.get("deleted") == 3 and srv.deleted_calls == 1,
-+			      str(data) + f", calls={srv.deleted_calls}")
++			r = run_sweep(declared, "--url", f"{url}?channel=ch2", env=env_base)
++			check("явный адрес с каналом объявленного инстанса: принят",
++			      r.returncode == 0 and srv.requests > 0
++			      and all("channel=ch2" in p for p in srv.paths),
++			      f"rc={r.returncode}, requests={srv.requests}, "
++			      f"paths={srv.paths[:2]}, {r.stderr[:300]}")
++			reset(srv)
++			r = run_sweep(declared, "--url", f"{url}?channel=other", env=env_base)
++			check("необъявленный канал при объявленных инстансах: exit 4 без сети",
++			      refusal_message(r, declared) and srv.requests == 0,
++			      f"rc={r.returncode}, requests={srv.requests}, {r.stderr[:300]}")
 +
 +			# ── apply: не удаляется → exit 3, неудачи названы ──
 +			srv.cleaned = False
@@ -589,6 +985,29 @@ index 96984ee..dd41467 100644
 +			      refusal_message(r, main_bad_contour) and srv.requests == 0,
 +			      f"rc={r.returncode}, requests={srv.requests}, {r.stderr[:300]}")
 +
++			# ── нечитаемый контейнер инстансов прав на канал не даёт ──
++			bad_instances = make_tree(base, "bad-instances", url=url,
++			                          instances_bytes=b"\xff\xfe\n")
++			srv.cleaned = True
++			reset(srv)
++			r = run_sweep(bad_instances, "--url", f"{url}?channel=ch2", env=env_base)
++			check("нечитаемый db-instances.yaml прав на канал не даёт: exit 4 без сети",
++			      refusal_message(r, bad_instances) and srv.requests == 0,
++			      f"rc={r.returncode}, requests={srv.requests}, {r.stderr[:300]}")
++			reset(srv)
++			r = run_sweep(bad_instances, env=env_base)
++			check("нечитаемый db-instances.yaml: желаемый адрес дерева работает",
++			      r.returncode == 0 and srv.requests > 0,
++			      f"rc={r.returncode}, requests={srv.requests}, {r.stderr[:300]}")
++
++			# ── ворктри с пробелом в пути: команда подъёма экранирована ──
++			space_tree = make_tree(base, "wt with space", url=url, worktree=True)
++			reset(srv)
++			r = run_sweep(space_tree, env=env_base)
++			check("отказ называет экранированный путь с пробелом",
++			      refusal_message(r, space_tree) and srv.requests == 0,
++			      f"rc={r.returncode}, requests={srv.requests}, {r.stderr[:300]}")
++
 +			# ── Г3: нечитаемый contour.local.json ──
 +			wt_bad_local = make_tree(base, "wt-bad-local", url=url,
 +			                         worktree=True, local_bytes=b"\xff\xfe\n")
@@ -645,6 +1064,17 @@ index 96984ee..dd41467 100644
 +			check("явный адрес с чужим каналом: exit 4 без сети",
 +			      refusal_message(r, main_tree) and srv.requests == 0,
 +			      f"rc={r.returncode}, requests={srv.requests}, {r.stderr[:300]}")
++			chan_explicit = make_tree(base, "chan-explicit", url=url,
++			                          channel="base2")
++			srv.cleaned = True
++			reset(srv)
++			r = run_sweep(chan_explicit, "--url", url, env=env_base)
++			check("явный адрес без ?channel при непустом канале дерева: "
++			      "запросы идут с эффективным каналом",
++			      r.returncode == 0 and srv.requests > 0
++			      and all("channel=base2" in p for p in srv.paths),
++			      f"rc={r.returncode}, requests={srv.requests}, "
++			      f"paths={srv.paths[:2]}, {r.stderr[:300]}")
 +			reset(srv)
 +			r = run_sweep(main_tree, "--url", "http://127.0.0.1:1/mcp", env=env_base)
 +			check("явный чужой адрес: exit 4 без сети",
@@ -676,27 +1106,34 @@ index 96984ee..dd41467 100644
 +			      f"rc={r.returncode}, requests={srv.requests}, {r.stdout}{r.stderr}")
 +
 +			# ── Г3: годный db-share — адрес владельца (включая переезд порта) ──
-+			owner_main = make_tree(base, "owner-main", url=url, channel="owner")
++			owner_main = make_tree(base, "owner-main", url=url,
++			                       channel="owner-ch")
 +			share_ok = make_tree(
-+				base, "share-ok", url=old_url, channel="owner",
++				base, "share-ok", url=old_url, channel="wt-ch",
 +				worktree=True, share=str(owner_main.resolve()) + "\n")
 +			srv.cleaned = True
 +			reset(srv)
 +			r = run_sweep(share_ok, env=env_base)
-+			check("годный db-share (владелец основное дерево): адрес владельца",
-+			      r.returncode == 0 and srv.requests > 0,
-+			      f"rc={r.returncode}, requests={srv.requests}, {r.stdout}{r.stderr}")
++			check("годный db-share (владелец основное дерево): адрес и канал владельца",
++			      r.returncode == 0 and srv.requests > 0
++			      and all("channel=owner-ch" in p for p in srv.paths)
++			      and not any("wt-ch" in p for p in srv.paths),
++			      f"rc={r.returncode}, requests={srv.requests}, "
++			      f"paths={srv.paths[:2]}, {r.stdout}{r.stderr}")
 +			owner_move = make_tree(base, "owner-move", url=old_url,
-+			                       channel="owner")
++			                       channel="owner-ch")
 +			with_fact(owner_move, url, old_url)
 +			share_move = make_tree(
-+				base, "share-move", url=old_url, channel="owner",
++				base, "share-move", url=old_url, channel="wt-ch",
 +				worktree=True, share=str(owner_move.resolve()) + "\n")
 +			reset(srv)
 +			r = run_sweep(share_move, env=env_base)
-+			check("годный db-share с переездом порта владельца: фактический адрес",
-+			      r.returncode == 0 and srv.requests > 0,
-+			      f"rc={r.returncode}, requests={srv.requests}, {r.stdout}{r.stderr}")
++			check("годный db-share с переездом порта владельца: фактический адрес и канал владельца",
++			      r.returncode == 0 and srv.requests > 0
++			      and all("channel=owner-ch" in p for p in srv.paths)
++			      and not any("wt-ch" in p for p in srv.paths),
++			      f"rc={r.returncode}, requests={srv.requests}, "
++			      f"paths={srv.paths[:2]}, {r.stdout}{r.stderr}")
  
  	# ── маркер кастомный доходит до запроса (в коде ПОДОБНО с маркером) ──
  	with FakeProxy() as srv:
@@ -756,7 +1193,7 @@ index 96984ee..dd41467 100644
  	return summary()
  
 diff --git a/tests/test_run_e2e.py b/tests/test_run_e2e.py
-index 9aac309..dab24e8 100644
+index 9aac309..3433c67 100644
 --- a/tests/test_run_e2e.py
 +++ b/tests/test_run_e2e.py
 @@ -1,11 +1,20 @@
@@ -781,7 +1218,25 @@ index 9aac309..dab24e8 100644
  Скрипт вызывается из фейкового пакета (run_e2e.sh + contour_paths.py +
  свип-заглушка рядом), корень проекта — каталог вызова: модель DSH
  ($DSH_1C_ROOT/scripts, проект не вендорит скрипты). Полный pytest-прогон
-@@ -45,17 +54,39 @@ INSTANCES = (
+@@ -17,14 +26,17 @@ url из contour.local.json (drift Т6).
+ """
+ import json
+ import os
++import shlex
+ import shutil
+ import subprocess
+ import sys
+ import tempfile
++import threading
+ from pathlib import Path
+ 
+ sys.path.insert(0, str(Path(__file__).resolve().parent))
+ from _lib import check, script_env, summary  # noqa: E402
++from test_e2e_sweep import FakeProxy  # noqa: E402
+ 
+ REPO = Path(__file__).resolve().parent.parent
+ RUN = REPO / "scripts" / "run_e2e.sh"
+@@ -45,17 +57,39 @@ INSTANCES = (
  )
  
  
@@ -789,7 +1244,7 @@ index 9aac309..dab24e8 100644
 +def make_proj(root: Path, *, instances=None, profile_instance=False, drift=False,
 +              worktree=False, contour_url="http://127.0.0.1:6999/mcp",
 +              channel=None, contour_bytes=None, local=None, local_bytes=None,
-+              share=None, share_bytes=None):
++              share=None, share_bytes=None, real_sweep=False):
  	(root / ".dsh" / "1c").mkdir(parents=True, exist_ok=True)
  	(root / ".dsh" / "1c" / "testpilot").mkdir(parents=True, exist_ok=True)
  	(root / "v8project.yaml").write_text("infobases:\n  origin:\n", encoding="utf-8")
@@ -829,33 +1284,45 @@ index 9aac309..dab24e8 100644
  	(root / "tests" / "e2e").mkdir(parents=True, exist_ok=True)
  	block = "    base: build/ib\n    password: p\n    desktop: isolated\n"
  	if profile_instance:
-@@ -69,16 +100,22 @@ def make_proj(root: Path, *, instances=None, profile_instance=False, drift=False
+@@ -69,17 +103,26 @@ def make_proj(root: Path, *, instances=None, profile_instance=False, drift=False
  	sdir.mkdir(parents=True, exist_ok=True)
  	shutil.copy(RUN, sdir / "run_e2e.sh")
  	shutil.copy(REPO / "scripts" / "contour_paths.py", sdir / "contour_paths.py")
 -	# свип-заглушка: запоминает переданный --url, отчёт machine-readable
-+	# свип-заглушка: запоминает переданный --url, отчёт machine-readable;
-+	# FAKE_SWEEP_RC=4 моделирует отказ адреса у свипа
- 	(sdir / "e2e_sweep.py").write_text(
+-	(sdir / "e2e_sweep.py").write_text(
 -		"import sys, pathlib\n"
-+		"import os, sys, pathlib\n"
- 		"args = sys.argv\n"
- 		"u = args[args.index('--url') + 1] if '--url' in args else ''\n"
- 		"d = pathlib.Path(args[1]) / 'test-results'\n"
- 		"d.mkdir(parents=True, exist_ok=True)\n"
- 		"(d / 'sweep-url.txt').write_text(u, encoding='utf-8')\n"
- 		"with (d / 'sweep-urls.txt').open('a', encoding='utf-8') as f: f.write(u + '\\n')\n"
+-		"args = sys.argv\n"
+-		"u = args[args.index('--url') + 1] if '--url' in args else ''\n"
+-		"d = pathlib.Path(args[1]) / 'test-results'\n"
+-		"d.mkdir(parents=True, exist_ok=True)\n"
+-		"(d / 'sweep-url.txt').write_text(u, encoding='utf-8')\n"
+-		"with (d / 'sweep-urls.txt').open('a', encoding='utf-8') as f: f.write(u + '\\n')\n"
 -		'print(\'{"found_before": 0, "deleted": 0, "found_after": 0}\')\n',
-+		"rc = int(os.environ.get('FAKE_SWEEP_RC', '0'))\n"
-+		"if rc == 4:\n"
-+		"    sys.stderr.write('✗ адрес 1c-db не разрешён: fake\\n')\n"
-+		"elif rc == 0:\n"
-+		"    print('{\"found_before\": 0, \"deleted\": 0, \"found_after\": 0}')\n"
-+		"sys.exit(rc)\n",
- 		encoding="utf-8")
+-		encoding="utf-8")
++	if real_sweep:
++		shutil.copy(REPO / "scripts" / "e2e_sweep.py", sdir / "e2e_sweep.py")
++	else:
++		# свип-заглушка: запоминает переданный --url, отчёт machine-readable;
++		# FAKE_SWEEP_RC=4 моделирует отказ адреса у свипа
++		(sdir / "e2e_sweep.py").write_text(
++			"import os, sys, pathlib\n"
++			"args = sys.argv\n"
++			"u = args[args.index('--url') + 1] if '--url' in args else ''\n"
++			"d = pathlib.Path(args[1]) / 'test-results'\n"
++			"d.mkdir(parents=True, exist_ok=True)\n"
++			"(d / 'sweep-url.txt').write_text(u, encoding='utf-8')\n"
++			"with (d / 'sweep-urls.txt').open('a', encoding='utf-8') as f: f.write(u + '\\n')\n"
++			"rc = int(os.environ.get('FAKE_SWEEP_RC', '0'))\n"
++			"if rc == 4:\n"
++			"    sys.stderr.write('✗ адрес 1c-db не разрешён: fake\\n')\n"
++			"elif rc == 0:\n"
++			"    print('{\"found_before\": 0, \"deleted\": 0, \"found_after\": 0}')\n"
++			"sys.exit(rc)\n",
++			encoding="utf-8")
  	# обёртка python: import pytest и прогон фиктивны, heredoc'ы — настоящий python3
  	py = root / "fakepy"
-@@ -93,11 +130,15 @@ def make_proj(root: Path, *, instances=None, profile_instance=False, drift=False
+ 	py.write_text(
+@@ -93,11 +136,15 @@ def make_proj(root: Path, *, instances=None, profile_instance=False, drift=False
  
  
  def run(root: Path, py: Path, *args: str, env_extra=None):
@@ -873,14 +1340,15 @@ index 9aac309..dab24e8 100644
  
  
  def swept(root: Path) -> str:
-@@ -105,18 +146,37 @@ def swept(root: Path) -> str:
+@@ -105,18 +152,38 @@ def swept(root: Path) -> str:
  	return f.read_text(encoding="utf-8") if f.is_file() else ""
  
  
 +def refusal_ok(r, root: Path):
 +	"""Отказ адреса run_e2e: exit 2, корень и команда подъёма, свип не стартовал."""
 +	root_real = str(root.resolve())
-+	command = ('bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" ' + root_real)
++	command = ('bash "$DSH_1C_ROOT/scripts/start_1c_db.sh" '
++	           + shlex.quote(root_real))
 +	return (r.returncode == 2 and root_real in r.stderr and command in r.stderr
 +	        and "E2E_SUMMARY_JSON" not in r.stdout and swept(root) == ""
 +	        and not (root / "test-results").exists())
@@ -913,7 +1381,7 @@ index 9aac309..dab24e8 100644
  		# spec: agent-display-sandbox T2 — критерий 1 (run_e2e exit 2)
  		# T2: профиль без desktop: isolated останавливает прогон до pytest
  		proj = base / "visible-profile"
-@@ -161,20 +221,86 @@ def main() -> int:
+@@ -161,20 +228,113 @@ def main() -> int:
  		      swept(proj) == "http://127.0.0.1:6998/mcp?channel=second", swept(proj))
  		check("drift: фактический порт из local-слоя", "6998" in swept(proj), swept(proj))
  
@@ -931,7 +1399,7 @@ index 9aac309..dab24e8 100644
 +		owner = base / "owner-share"
 +		make_proj(owner, contour_url="http://127.0.0.1:6101/mcp", channel="owner-ch")
 +		proj = base / "wt-share"
-+		py = make_proj(proj, worktree=True, channel="owner-ch",
++		py = make_proj(proj, worktree=True, channel="wt-ch",
 +		               share=str(owner.resolve()) + "\n")
 +		r = run(proj, py, "main", "tests/e2e")
 +		check("ворктри с годным db-share: прогон зелёный",
@@ -939,6 +1407,17 @@ index 9aac309..dab24e8 100644
 +		check("ворктри с годным db-share: свип в канале владельца",
 +		      swept(proj) == "http://127.0.0.1:6101/mcp?channel=owner-ch",
 +		      swept(proj))
++
++		# канал инстанса заменяет query-канал базового адреса, а не дублирует
++		proj = base / "instance-url-channel"
++		py = make_proj(proj, instances=INSTANCES,
++		               contour_url="http://127.0.0.1:6999/mcp?channel=old")
++		r = run(proj, py, "--instance", "inst2", "main", "tests/e2e")
++		check("канал инстанса заменяет query-канал адреса",
++		      r.returncode == 0
++		      and swept(proj) == "http://127.0.0.1:6999/mcp?channel=ch2"
++		      and swept(proj).count("channel=") == 1,
++		      f"{swept(proj)!r} {(r.stdout + r.stderr)[:300]}")
 +
 +		# владелец db-share — ворктри без факта: отказ
 +		owner_wt = base / "owner-worktree"
@@ -971,6 +1450,22 @@ index 9aac309..dab24e8 100644
 +		      and "WARN: постпроверка" not in r.stderr
 +		      and "адрес 1c-db для постпроверки не разрешён" in r.stderr,
 +		      f"rc={r.returncode} {(r.stdout + r.stderr)[:500]}")
++
++		# связка с настоящим свипом: --instance с каналом объявленного
++		# инстанса доходит до прокси в этом канале
++		with FakeProxy() as srv:
++			threading.Thread(target=srv.serve_forever, daemon=True).start()
++			url = f"http://127.0.0.1:{srv.server_address[1]}/mcp"
++			srv.cleaned = True
++			proj = base / "link-real-sweep"
++			py = make_proj(proj, instances=INSTANCES, contour_url=url,
++			               real_sweep=True)
++			r = run(proj, py, "--instance", "inst2", "main", "tests/e2e")
++			check("связка с настоящим свипом: --instance прошёл",
++			      r.returncode == 0, (r.stdout + r.stderr)[:600])
++			check("связка с настоящим свипом: запросы в канал инстанса",
++			      any("channel=ch2" in p for p in srv.paths),
++			      str(srv.paths[:5]))
 +
 +		# Т1: чужой root факта в ворктри без share — отказ
  		other = base / "other-tree"
@@ -1006,7 +1501,7 @@ index 9aac309..dab24e8 100644
  
  		# Т1: порт факта держит живое чужое дерево (реестр) — отказ
  		state = base / "state"
-@@ -187,10 +313,22 @@ def main() -> int:
+@@ -187,10 +347,22 @@ def main() -> int:
  			encoding="utf-8")
  		r = run(proj, py, "--instance", "second", "main", "tests/e2e",
  		        env_extra={"DSH_1C_STATE_DIR": str(state)})
@@ -1033,11 +1528,83 @@ index 9aac309..dab24e8 100644
  
  		# fail-loud: профиль несёт instance, конфига нет — exit 2 до прогона
  		proj = base / "nofile"
-@@ -247,4 +385,4 @@ def main() -> int:
+@@ -247,4 +419,4 @@ def main() -> int:
  
  
  if __name__ == "__main__":
 -	sys.exit(main())
 \ No newline at end of file
 +	sys.exit(main())
+diff --git a/tickets/worktree-db-url/02-e2e-run-sweep.md b/tickets/worktree-db-url/02-e2e-run-sweep.md
+index 582b221..486c121 100644
+--- a/tickets/worktree-db-url/02-e2e-run-sweep.md
++++ b/tickets/worktree-db-url/02-e2e-run-sweep.md
+@@ -23,9 +23,65 @@ pytest и свипа; прямой `e2e_sweep.py` — exit 4 без единог
+ 
+ ## Носители
+ 
+-`scripts/run_e2e.sh`, `scripts/e2e_sweep.py`, `tests/test_run_e2e.py`,
+-`tests/test_e2e_sweep.py`.
++`scripts/run_e2e.sh`, `scripts/e2e_sweep.py`, `scripts/contour_paths.py`,
++`tests/test_run_e2e.py`, `tests/test_e2e_sweep.py`,
++`tests/test_contour_paths.py`, `docs/plans/worktree-db-url.md`
++(расширение по решению оператора 21.12 о каналах объявленных инстансов).
++
++## Расхождения (разбор прогона)
++
++Панель прогона 1 нашла обязательные и необязательные расхождения; все
++закрыты в этом проходе.
++
++- Реальный `e2e_sweep.py`, вызванный `run_e2e.sh --instance`, отвергал
++  переданный `--url ...?channel=<канал инстанса>`, потому что канал
++  инстанса не совпадал с каналом дерева (P1). Открытый вопрос решён
++  оператором 21.12: каналы, объявленные в `db-instances.yaml` дерева,
++  допустимы для этого дерева; явный адрес с таким каналом принимается
++  при совпадении схемы, хоста, порта и пути; нечитаемый контейнер
++  инстансов прав на чужой канал не даёт; неизвестный канал — отказ.
++  Реализовано в едином правиле `resolve_db` (`scripts/contour_paths.py`),
++  матрица дополнена в `tests/test_contour_paths.py`, спека приведена к
++  норме (Г1, «Правило и термины», «Ограничения», решение оператора 16).
++  В `tests/test_e2e_sweep.py` добавлены сценарии принятого канала
++  объявленного инстанса, необъявленного канала и нечитаемого
++  `db-instances.yaml`; в `tests/test_run_e2e.py` добавлена связка с
++  настоящим свипом (не заглушкой).
++- Явный `--url` без query-канала терял эффективный канал дерева (P2):
++  адрес запроса получает эффективный канал через общий слой
++  `contour_paths.db_effective_url`; тест на непустой канал дерева и
++  явный адрес без `?channel` показывает запросы в этом канале.
++- `run_e2e.sh` дублировал `channel=`, если базовый url уже нёс
++  query-канал, и получал второй параметр при переданном канале
++  инстанса (P2). `channel_url` теперь заменяет существующий канал;
++  тест `tests/test_run_e2e.py` проверяет замену без дубля.
++- Необязательные правки закрыты: различимые каналы владельца и дерева
++  в тестах шаринга (свип и прогон), обращение к общему слою канала без
++  приватного `_query_channel`, перечень ошибок `--json` дополнен
++  `address-not-allowed` (exit 4), путь корня в команде подъёма
++  экранируется как аргумент shell (тест с пробелом в пути).
++- Нечитаемые `contour.json`, `contour.local.json`, `db-share` и
++  `db-instances.yaml` не дают права на чужой адрес или канал —
++  поведение закреплено матрицей и сценариями свипа; молчаливого
++  адреса по умолчанию нет.
+ 
+ ## Не входит
+ 
+ Диагностика (Т3), шаблон (Т4), канон и init (Т5), живая приёмка (Т6).
++
++## Панель
++
++Панель: reviewer-spec → minimax-high, high; reviewer-tests → minimax-high, high; reviewer-code → minimax-high, high; reviewer-kb — пропуск: KB-документы не менялись.
++
++Агрегат прогона 1 — в `02-evidence/panel.md`. Обязательные правки:
++`--instance` с каналом инстанса отвергается правилом адреса; явный адрес
++без query теряет эффективный канал дерева; run_e2e дублирует `channel=`
++при query-канале; нет разбора расхождений. Необязательные — три кейса
++тестов и три замечания к `e2e_sweep.py` (дубль правила канала, список
++ошибок в `--json`, экранирование корня в команде подъёма); все в срезе.
++
++Решение оператора: каналы из `db-instances.yaml` дерева допустимы для
++этого дерева (явный адрес с таким каналом принимается при совпадении
++схемы, хоста, порта и пути; нечитаемый контейнер инстансов прав не даёт).
++Носители тикета расширены: `scripts/contour_paths.py`,
++`tests/test_contour_paths.py`, `docs/plans/worktree-db-url.md`.
 [exit 0]
