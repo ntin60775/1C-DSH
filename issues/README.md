@@ -40,6 +40,7 @@
 
 - [19 — Unica не задаёт HorizontalStretch группе формы и AutoMaxWidth поля без пересоздания](19-unica-form-group-stretch.md) — open; метки: bug
 - [20 — Общий реестр ограничений Unica и эскалаций: классы из контура, различия из проекта](20-unica-escalation-registry.md) — open; метки: enhancement
+- [21 — Кулинарная книга 1С: примеры кода для таблиц формы и testpilot](21-cookbook-form-table-examples.md) — open; метки: documentation, enhancement
 
 ## Очередь
 
