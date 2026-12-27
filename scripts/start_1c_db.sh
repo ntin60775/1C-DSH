@@ -1158,12 +1158,26 @@ launch_proxy() {
 		"${ANON_ENV[@]}" \
 		"$VENV/bin/python" -m onec_mcp_toolkit_proxy \
 		>"$PROXY_LOG" 2>&1 </dev/null &
-	echo $! > "$PROXY_PIDFILE"
+	local NEW_PID=$!
+	echo "$NEW_PID" > "$PROXY_PIDFILE"
 	rm -f "$WARM_MARK_BASE".*  # свежий прокси холоден: словарей каналов нет
 	disown 2>/dev/null || true
 	for _ in $(seq 1 20); do
+		# Проба alive() проверяет только HTTP-ответ на $PORT: при занятом порте
+		# чужим прокси она истинна для чужого процесса. Успех — только когда
+		# наш дочерний процесс жив и сам слушает порт (если ss отдал pid).
+		if ! kill -0 "$NEW_PID" 2>/dev/null; then
+			echo "✗ процесс прокси $NEW_PID завершился до подъёма — лог: $PROXY_LOG" >&2
+			return 1
+		fi
 		if alive; then
-			echo "• прокси поднят (pid $(cat "$PROXY_PIDFILE")); лог: $PROXY_LOG"
+			local OWNER_PID
+			OWNER_PID=$(port_owner_pid)
+			if [[ -n "$OWNER_PID" && "$OWNER_PID" != "$NEW_PID" ]]; then
+				echo "✗ порт $PORT слушает процесс $OWNER_PID, а не новый прокси $NEW_PID — лог: $PROXY_LOG" >&2
+				return 1
+			fi
+			echo "• прокси поднят (pid $NEW_PID); лог: $PROXY_LOG"
 			return 0
 		fi
 		sleep 1
@@ -1277,19 +1291,24 @@ if [[ $DBMODE == proxy && $MODE != stop ]]; then
 	# 2026-10-11: работа с базой без анонимизации запрещена): ответы
 	# execute_query/execute_code/get_object_by_link/get_event_log/
 	# find_references/get_access_rights токенизируются ([ORG-00001] и т.п.),
-	# токены восстанавливаются в параметрах обратных вызовов. Отключение —
-	# только явное CONTOUR_ANON=off (e2e-прогоны: сравнение сырых значений;
-	# run_e2e.sh экспортирует это сам) с WARN в логе прокси.
+	# токены восстанавливаются в параметрах обратных вызовов. Раннер тестов
+	# run_e2e.sh переменную канала не выставляет и анонимизацию не отключает:
+	# e2e и юниты onec_db идут на токенизированном канале (оракулы — раздел
+	# «Оракулы на анонимизированном канале» скилла 1c-test-contour и скилл
+	# 1c-db-data). Отключение для агента запрещено гейтом границы анонимизации;
+	# ветка ниже обслуживает только ручной запуск владельцем в его терминале
+	# с WARN в логе прокси.
 	CONTOUR_ANON="${CONTOUR_ANON:-on}"
 	if [[ "$CONTOUR_ANON" == "on" ]]; then
 		ANON_ENV=(ANONYMIZATION_ENABLED=true)
 		# NER-эшелон (Level 2: ФИО/организации/города вне явных правил
 		# профиля, решение владельца 2026-11-02) — включён вместе с
 		# анонимизацией, включая строковые литералы в результатах
-		# execute_code. Люк для отладки — CONTOUR_NER=off с WARN; люк
-		# CONTOUR_ANON=off глушит и NER: три переменные живут в общей
-		# прокси-ветке (подъём и пересоздание Т4 поднимают с ними же),
-		# e2e продолжают сравнивать сырые значения.
+		# execute_code. Отладочный люк владельца для NER — переменная с WARN;
+		# на строковые колонки запросов она в upstream v1.10.0 не действует.
+		# Все три переменные NER живут в общей ветке прокси (подъём и
+		# пересоздание передают один набор) и не меняются при усыновлении
+		# уже работающего тёплого прокси — его режим берётся от его старта.
 		if [[ "${CONTOUR_NER:-on}" == "on" ]]; then
 			ANON_ENV+=(ANONYMIZATION_NER_ENABLED=true
 				ANONYMIZATION_NER_FOR_EXECUTE_CODE_RESULT=true
@@ -1392,6 +1411,7 @@ if [[ $DBMODE == proxy && $MODE != stop ]]; then
 			fi
 		fi
 		echo "✓ прокси отвечает: $URL (pid $(cat "$PROXY_PIDFILE" 2>/dev/null))"
+		echo "• режим канала 1c-db: ответы и тексты ошибок токенизируются — оракулы на числовом протоколе и серверном сравнении (скилл 1c-test-contour)"
 		# фактический порт — в local-слой (единственный носитель факта, Т6;
 		# gitignored по правилу Т4), рядом с url/desired_url — root дерева
 		# (realpath): без него факт недействителен (Т1). Там же — запись
