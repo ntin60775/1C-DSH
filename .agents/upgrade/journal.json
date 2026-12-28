@@ -1,7 +1,7 @@
 {
   "schema": "ontoship-upgrade-journal/1",
   "base0": "fd6fcb3ed8e6ca802cfbeed69fe89c5c28d3e317",
-  "head": "4cfa7eab1bc161f829b832f0ffebe47119ecca90",
+  "head": "295ccd1e4e99c17ede180ff4755d6846cd067d83",
   "target": "v7.0.0",
   "packages": [
     {
@@ -88,7 +88,7 @@
       "package": "spawn-fresh-layout",
       "index": 1,
       "type": "check",
-      "status": "pending"
+      "status": "done"
     },
     {
       "package": "unit-worktree",
