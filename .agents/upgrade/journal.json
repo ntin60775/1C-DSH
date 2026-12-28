@@ -1,7 +1,7 @@
 {
   "schema": "ontoship-upgrade-journal/1",
   "base0": "fd6fcb3ed8e6ca802cfbeed69fe89c5c28d3e317",
-  "head": "fd6fcb3ed8e6ca802cfbeed69fe89c5c28d3e317",
+  "head": "eabe7cf2b841a1af0e523aacad96aad2e69c0253",
   "target": "v7.0.0",
   "packages": [
     {
@@ -76,7 +76,7 @@
       "package": "criteria-class-runner",
       "index": 1,
       "type": "check",
-      "status": "pending"
+      "status": "done"
     },
     {
       "package": "specialist-roles-flow",
@@ -109,30 +109,5 @@
     "to-tickets"
   ],
   "supply_channel": "copy",
-  "touched": [
-    ".agents/skills/critic/SKILL.md",
-    ".agents/skills/deliver/SKILL.md",
-    ".agents/skills/grilling/SKILL.md",
-    ".agents/skills/init/SKILL.md",
-    ".agents/skills/init/roles.py",
-    ".agents/skills/onto-doc/SKILL.md",
-    ".agents/skills/onto-doc/references/ontodoc-run.md",
-    ".agents/skills/orchestrator/SKILL.md",
-    ".agents/skills/pack/SKILL.md",
-    ".agents/skills/pack/reference-pack/manifest.json",
-    ".agents/skills/pack/reference-pack/roles/reference-code.md",
-    ".agents/skills/pack/reference-pack/standards/reference-standards.md",
-    ".agents/skills/pack/references/pack-contract.md",
-    ".agents/skills/pack/run_gates.py",
-    ".agents/skills/pack/validate_pack.py",
-    ".agents/skills/ship/SKILL.md",
-    ".agents/skills/ship/references/method-phases.md",
-    ".agents/skills/ship/references/review-panel.md",
-    ".agents/skills/to-tickets/SKILL.md",
-    ".agents/skills/to-tickets/assertion_diff.py",
-    ".agents/skills/to-tickets/validate_criteria.py",
-    ".agents/ontoship.json",
-    ".agents/skills/ship/references/flow-roles.md"
-  ],
   "finished": false
 }
