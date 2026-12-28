@@ -1,8 +1,13 @@
 {
   "schema": "ontoship-stamp/1",
-  "version": "v7.0.0-2-g612560e",
+  "version": "v7.0.0",
   "channel": "copy",
   "layout": "fresh-night",
-  "packages": [],
+  "packages": [
+    "criteria-class-runner",
+    "specialist-roles-flow",
+    "spawn-fresh-layout",
+    "unit-worktree"
+  ],
   "date": "2026-12-28"
 }

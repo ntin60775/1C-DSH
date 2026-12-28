@@ -1,7 +1,7 @@
 {
   "schema": "ontoship-upgrade-journal/1",
   "base0": "fd6fcb3ed8e6ca802cfbeed69fe89c5c28d3e317",
-  "head": "5f8aa045b41e9b6d8e733bc31867643a964173e3",
+  "head": "eafba0273164d16a16862f090c873049a5c4b405",
   "target": "v7.0.0",
   "packages": [
     {
@@ -109,5 +109,5 @@
     "to-tickets"
   ],
   "supply_channel": "copy",
-  "finished": false
+  "finished": true
 }
