@@ -1,13 +1,13 @@
 {
   "schema": "ontoship-upgrade-journal/1",
-  "base0": "d91ebb7be2231a33b7d87fff10015d0771af78c6",
-  "head": "d91ebb7be2231a33b7d87fff10015d0771af78c6",
-  "target": "v3.4.0",
+  "base0": "fd6fcb3ed8e6ca802cfbeed69fe89c5c28d3e317",
+  "head": "fd6fcb3ed8e6ca802cfbeed69fe89c5c28d3e317",
+  "target": "v7.0.0",
   "packages": [
     {
       "id": "continue-state",
       "verdict": "skip",
-      "reason": "пакет пройден: запись v1.0.0 не новее версии потребителя v3.3.0"
+      "reason": "пакет пройден: запись v1.0.0 не новее версии потребителя v3.4.0"
     },
     {
       "id": "roles-layout",
@@ -17,17 +17,33 @@
     {
       "id": "kb-dry-contract",
       "verdict": "skip",
-      "reason": "пакет пройден: запись v1.0.0 не новее версии потребителя v3.3.0"
+      "reason": "пакет пройден: запись v1.0.0 не новее версии потребителя v3.4.0"
     },
     {
       "id": "kb-plan-format",
       "verdict": "skip",
-      "reason": "пакет пройден: запись v2.0.0 не новее версии потребителя v3.3.0"
+      "reason": "пакет пройден: запись v2.0.0 не новее версии потребителя v3.4.0"
     },
     {
       "id": "operator-text-rule",
       "verdict": "skip",
-      "reason": "пакет пройден: запись v3.0.0 не новее версии потребителя v3.3.0"
+      "reason": "пакет пройден: запись v3.0.0 не новее версии потребителя v3.4.0"
+    },
+    {
+      "id": "criteria-class-runner",
+      "verdict": "applicable"
+    },
+    {
+      "id": "specialist-roles-flow",
+      "verdict": "applicable"
+    },
+    {
+      "id": "spawn-fresh-layout",
+      "verdict": "applicable"
+    },
+    {
+      "id": "unit-worktree",
+      "verdict": "applicable"
     }
   ],
   "steps": [
@@ -55,6 +71,30 @@
       "index": 4,
       "type": "agent",
       "status": "done"
+    },
+    {
+      "package": "criteria-class-runner",
+      "index": 1,
+      "type": "check",
+      "status": "pending"
+    },
+    {
+      "package": "specialist-roles-flow",
+      "index": 1,
+      "type": "check",
+      "status": "pending"
+    },
+    {
+      "package": "spawn-fresh-layout",
+      "index": 1,
+      "type": "check",
+      "status": "pending"
+    },
+    {
+      "package": "unit-worktree",
+      "index": 1,
+      "type": "check",
+      "status": "pending"
     }
   ],
   "drift_skills": [
@@ -62,13 +102,10 @@
     "deliver",
     "grilling",
     "init",
-    "kb-curate",
-    "kb-search",
     "onto-doc",
     "orchestrator",
     "pack",
     "ship",
-    "testing",
     "to-tickets"
   ],
   "supply_channel": "copy",
@@ -78,10 +115,6 @@
     ".agents/skills/grilling/SKILL.md",
     ".agents/skills/init/SKILL.md",
     ".agents/skills/init/roles.py",
-    ".agents/skills/kb-curate/SKILL.md",
-    ".agents/skills/kb-curate/ontology.md",
-    ".agents/skills/kb-search/SKILL.md",
-    ".agents/skills/kb-search/gitmark.py",
     ".agents/skills/onto-doc/SKILL.md",
     ".agents/skills/onto-doc/references/ontodoc-run.md",
     ".agents/skills/orchestrator/SKILL.md",
@@ -95,33 +128,11 @@
     ".agents/skills/ship/SKILL.md",
     ".agents/skills/ship/references/method-phases.md",
     ".agents/skills/ship/references/review-panel.md",
-    ".agents/skills/testing/SKILL.md",
-    ".agents/skills/testing/references/quality-rule.md",
     ".agents/skills/to-tickets/SKILL.md",
     ".agents/skills/to-tickets/assertion_diff.py",
     ".agents/skills/to-tickets/validate_criteria.py",
     ".agents/ontoship.json",
-    ".agents/skills/simplified-technical-russian/.gitignore",
-    ".agents/skills/simplified-technical-russian/AGENTS.md",
-    ".agents/skills/simplified-technical-russian/CHANGELOG.md",
-    ".agents/skills/simplified-technical-russian/LICENSE",
-    ".agents/skills/simplified-technical-russian/README.md",
-    ".agents/skills/simplified-technical-russian/SKILL.md",
-    ".agents/skills/simplified-technical-russian/VENDOR.md",
-    ".agents/skills/simplified-technical-russian/examples/before-after.md",
-    ".agents/skills/simplified-technical-russian/glossary.json",
-    ".agents/skills/simplified-technical-russian/references/checklist.md",
-    ".agents/skills/simplified-technical-russian/references/code-comments.md",
-    ".agents/skills/simplified-technical-russian/references/glossary.example.json",
-    ".agents/skills/simplified-technical-russian/references/gost-58049-utr.md",
-    ".agents/skills/simplified-technical-russian/references/lexicon.md",
-    ".agents/skills/simplified-technical-russian/scripts/utr_lint.py",
-    ".agents/skills/simplified-technical-russian/tests/test_utr_lint.py",
-    ".agents/redpolitika.md",
-    ".gitignore",
-    "AGENTS.md",
-    "docs/TEXT-STYLE.md",
-    "docs/plans/ibcmd-delivery-supply.md"
+    ".agents/skills/ship/references/flow-roles.md"
   ],
-  "finished": true
+  "finished": false
 }

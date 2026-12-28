@@ -1,8 +1,8 @@
 {
   "schema": "ontoship-stamp/1",
-  "version": "v3.4.0",
+  "version": "v7.0.0-2-g612560e",
   "channel": "copy",
-  "layout": "fresh-minimax",
+  "layout": "fresh-night",
   "packages": [],
-  "date": "2026-12-21"
+  "date": "2026-12-28"
 }

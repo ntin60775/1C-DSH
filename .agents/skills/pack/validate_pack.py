@@ -15,6 +15,9 @@ stdout пустой.
 spec: docs/plans/standards-autoship.md#Г1 — бандл pack: валидатор
       на stdlib, именованный отказ (stderr, exit 2, stdout пустой),
       эталон проходит, мутации краснеют
+spec: docs/plans/post-merge-review.md#Г1 — манифест пака объявляет
+      review_before_merge, гейт — stage и timeout_s; неверные значения
+      отвергаются, манифесты без новых полей валидны
 invariant: docs/plans/core-kb.md#критерии-готовности — движки метода только stdlib
 target: cli-utf8 — вывод в UTF-8 независимо от локали
 """
@@ -29,10 +32,14 @@ from pathlib import Path
 NAME_RE = re.compile(r"[a-z0-9]+(?:-[a-z0-9]+)*\Z")
 VERSION_RE = re.compile(r"[0-9]+\.[0-9]+\.[0-9]+\Z")
 ROLE_RE = re.compile(r"reviewer-[a-z0-9]+(?:-[a-z0-9]+)+\Z")
-MANIFEST_KEYS = {"name", "type", "version", "standards", "roles", "gates"}
+MANIFEST_KEYS = {"name", "type", "version", "standards", "roles", "gates",
+                 "review_before_merge"}
 ROLE_KEYS = {"name", "checklist"}
-GATE_KEYS = {"name", "command", "expect_exit"}
+GATE_KEYS = {"name", "command", "expect_exit", "stage", "timeout_s"}
 TYPES = ("team", "stack")
+STAGES = ("pre-merge", "post-merge")
+DEFAULT_STAGE = "pre-merge"
+DEFAULT_TIMEOUT_S = 600
 
 # Untrusted text at the output boundary: control, C1 and bidi/format
 # characters become a visible marker — a replacement, not a deletion, so a
@@ -108,6 +115,15 @@ def _check_gate(gate: object, index: int) -> None:
         code = gate["expect_exit"]
         _require(isinstance(code, int) and not isinstance(code, bool),
                  f"{what}: expect_exit — целое число")
+    if "stage" in gate:
+        stage = gate["stage"]
+        _require(isinstance(stage, str) and stage in STAGES,
+                 f"{what}: stage — pre-merge или post-merge: {stage!r}")
+    if "timeout_s" in gate:
+        timeout_s = gate["timeout_s"]
+        _require(isinstance(timeout_s, int)
+                 and not isinstance(timeout_s, bool) and timeout_s > 0,
+                 f"{what}: timeout_s — целое положительное: {timeout_s!r}")
 
 
 def validate(pack: Path) -> tuple[str, str, str]:
@@ -143,6 +159,10 @@ def check_manifest(pack: Path, manifest: object) -> tuple[str, str, str]:
     version = manifest["version"]
     _require(isinstance(version, str) and VERSION_RE.match(version) is not None,
              f"манифест: version — MAJOR.MINOR.PATCH: {version!r}")
+    if "review_before_merge" in manifest:
+        flag = manifest["review_before_merge"]
+        _require(isinstance(flag, bool),
+                 f"манифест: review_before_merge — булево: {flag!r}")
     standards = manifest.get("standards", [])
     _require(isinstance(standards, list), "манифест: standards — список")
     for i, item in enumerate(standards):
