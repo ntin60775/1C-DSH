@@ -1,7 +1,7 @@
 {
   "schema": "ontoship-upgrade-journal/1",
   "base0": "fd6fcb3ed8e6ca802cfbeed69fe89c5c28d3e317",
-  "head": "eabe7cf2b841a1af0e523aacad96aad2e69c0253",
+  "head": "4cfa7eab1bc161f829b832f0ffebe47119ecca90",
   "target": "v7.0.0",
   "packages": [
     {
@@ -82,7 +82,7 @@
       "package": "specialist-roles-flow",
       "index": 1,
       "type": "check",
-      "status": "pending"
+      "status": "done"
     },
     {
       "package": "spawn-fresh-layout",
