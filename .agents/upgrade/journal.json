@@ -1,7 +1,7 @@
 {
   "schema": "ontoship-upgrade-journal/1",
   "base0": "fd6fcb3ed8e6ca802cfbeed69fe89c5c28d3e317",
-  "head": "295ccd1e4e99c17ede180ff4755d6846cd067d83",
+  "head": "5f8aa045b41e9b6d8e733bc31867643a964173e3",
   "target": "v7.0.0",
   "packages": [
     {
@@ -94,7 +94,7 @@
       "package": "unit-worktree",
       "index": 1,
       "type": "check",
-      "status": "pending"
+      "status": "done"
     }
   ],
   "drift_skills": [
