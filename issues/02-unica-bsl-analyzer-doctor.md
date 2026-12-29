@@ -81,6 +81,10 @@ is not on this machine; install bsl-analyzer with unica.dependencies.install
    блокирует: имя компонента `"bsl-analyzer"` подтверждено схемой параметра
    `components` инструмента `unica.dependencies.install`.
 
-Доказательства: красный прогон новых проверок на прежнем коде (9 в
-`test_doctor.py` и 10 в `test_unica_artifacts_skill.py`), зелёный прогон после
-правки, полный набор проверок репозитория.
+Доказательства (коммит `7f88b9c`, запушен в `origin/main`): красный прогон
+новых проверок на прежнем коде (9 в `test_doctor.py` и 10 в
+`test_unica_artifacts_skill.py`), зелёный прогон после правки, `pnpm test`
+(626 зелёных), `pnpm typecheck`, линтер контурных скиллов и KB strict.
+В Python-наборе 40 из 41 файла зелёные; `test_process_skills.py` падает по
+прежнему рассинхрону фронтматтера УТР-скилла в поставке OntoShip — вынесено
+в ишью 30. Проекция GitHub #36 закрыта.

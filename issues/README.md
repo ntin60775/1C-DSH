@@ -48,6 +48,7 @@
 - [27 — Волна 5 contour-lab: гейт анализатора по диффу и механическая приёмка до ревью](27-wave5-analyzer-diff-gate-before-delivery.md) — open; метки: enhancement, quality, contour-lab
 - [28 — Волна 6 contour-lab: чистая тестовая копия, красный на базе и приёмка без перезапусков](28-wave6-test-copy-red-on-base-and-headless.md) — open; метки: enhancement, tests, quality, contour-lab
 - [29 — e2e_kit: дескрипторы обработок и фикстура двух клиентов](29-e2e-kit-processing-harness.md) — open; метки: enhancement, tests, e2e
+- [30 — Процессный скилл УТР из поставки OntoShip не проходит линтер слотов DSH](30-process-skill-sutr-frontmatter.md) — open; метки: bug, upstream
 
 ## Очередь
 
@@ -82,6 +83,9 @@
 - **GitHub #35** (плагин-мост Unica, `IngvarConsulting/unica#3742`, `resolveReconnectPolicy`) — ждём апстрим, локально не патчим. Триггер пересмотра: релиз Unica с фиксом, выход стабильного DSH 0.3.0 или пропажа инструментов `unica`.
 
 Парные ишью OntoShip (`ontoship-ntin`): локальные 47–52 имеют статус `open` и лежат только в рабочем дереве (в GitHub не заведены).
+
+**Внешняя поставка (не править локально в `.agents/skills`):**
+- **[30](30-process-skill-sutr-frontmatter.md)** — скилл `simplified-technical-russian` в поставке OntoShip не проходит его же линтер (`version`, нет `whenToUse`), из-за чего красный `tests/test_process_skills.py`. Чинится у поставщика OntoShip и приходит обновлением ядра.
 
 Закрыты: 01, 02, 03, 04, 05, 12, 13, 14, 17, 18.
 
