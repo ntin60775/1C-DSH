@@ -1,16 +1,18 @@
 ---
 name: 1c-unica-artifacts
-description: "Артефакты рантайма Unica в бандле профиля DSH: манифест ↔ кэш. Диагноз provider_unavailable у bsl_diagnostics/bsl_index: bootstrap не докачал артефакт (след — .partial), манифест бандла разошёлся с unica.yaml. Лечение: дать bootstrap докачать первым вызовом, при рассинхроне — переустановить бандл. Применяй при provider_unavailable, «bsl-analyzer is not bundled in this workspace», вечно stale bsl_diagnostics/bsl_index, .partial в runtimes, кодах doctor mcp.unica-plugin-missing и mcp.unica-version."
-whenToUse: "bsl_diagnostics/bsl_index не оживает или провайдер отвечает provider_unavailable; в логах «bsl-analyzer is not bundled in this workspace»; в кэше рантаймов остался .partial; doctor называет коды mcp.unica-plugin-missing, mcp.unica-version, mcp.unica-skills, mcp.unica-runtimes-missing."
+description: "Артефакты рантайма Unica в бандле профиля DSH: манифест ↔ кэш. Диагноз bundled_tool_missing / provider_unavailable у bsl-analyzer и bsl_diagnostics/bsl_index: нужная версия не лежит в кэше после обновления бандла, bootstrap её сам не докачивает. Лечение: unica.dependencies.install {components: [...]}; повтор/bootstrap — только когда кэша нет вовсе. При рассинхроне с unica.yaml — переустановить бандл. Применяй при provider_unavailable, bundled_tool_missing, «bsl-analyzer is not bundled in this workspace», stale bsl_diagnostics, .partial, кодах doctor mcp.unica-plugin-missing, mcp.unica-version, mcp.unica-artifact-missing, mcp.unica-artifact-not-ready."
+whenToUse: "bsl_diagnostics/bsl_index не оживает или провайдер отвечает provider_unavailable / bundled_tool_missing; в логах «bsl-analyzer is not bundled in this workspace»; в кэше рантаймов остался .partial; doctor называет коды mcp.unica-plugin-missing, mcp.unica-version, mcp.unica-skills, mcp.unica-runtimes-missing, mcp.unica-artifact-missing, mcp.unica-artifact-not-ready."
 ---
 
 # Артефакты рантайма Unica: бандл, кэш, provider_unavailable
 
 Unica ставится upstream DSH-плагином `@ingvarconsulting/unica` в профиль;
-бинарники живут только в бандле. Ядро и движки (`bsl-analyzer`,
-`v8-runner`) bootstrap докачивает в кэш при первом старте, поэтому сервер
-поднимается и без артефактов, а провал всплывает на первом вызове
-провайдера.
+бинарники живут только в бандле. На пустой машине bootstrap качает рантаймы
+при первом старте. После обновления бандла нужную версию движка bootstrap
+может не скачать: сервер поднимается и отвечает на ping без артефакта, а
+провал всплывает на вызове провайдера (`bundled_tool_missing`, снаружи —
+`provider_unavailable`). Тогда ставь компонент через
+`unica.dependencies.install`, а не повтором того же вызова.
 
 ## Раскладка
 
@@ -41,7 +43,8 @@ Unica ставится upstream DSH-плагином `@ingvarconsulting/unica` �
 MCP-каталога Unica, в определения инструментов DSH не пробрасывается.
 
 Суффикс каталога артефакта — ровно `asset.sha256` из манифеста. Маркер
-готовности — `.ready.json` рядом с каталогом платформы: его поля
+готовности — `.ready.json` внутри каталога платформы
+(`<артефакт>/<версия>--<sha256>/<платформа>/.ready.json`): его поля
 `version`/`target`/`assetSha256` обязаны совпасть с манифестом. Оборванная
 закачка оставляет `$DSH_HOME/unica/runtimes/.partial`.
 
@@ -79,7 +82,11 @@ MCP-каталога Unica, в определения инструментов D
 2. `/1c-doctor`: `mcp.unica-plugin-missing` — бандла нет в профиле;
    `mcp.unica-version` — `unica.yaml` разошёлся с манифестом;
    `mcp.unica-skills` — скиллы бандла не дошли до сессии;
-   `mcp.unica-runtimes-missing` — кэш не создан или артефакта нет.
+   `mcp.unica-runtimes-missing` — каталог кэша `runtimes` не создан вовсе;
+   `mcp.unica-artifact-missing` — в кэше нет каталога нужного артефакта
+   `<версия>--<sha256>/<платформа>` (лежит только прежняя версия или пусто);
+   `mcp.unica-artifact-not-ready` — каталог версии есть, но нет файла из
+   `files[]` или `.ready.json` отсутствует либо не совпадает с манифестом.
 3. Что требует манифест: `artifacts.<имя>.version` и
    `targets.<платформа>.asset.sha256` в
    `$DSH_HOME/profiles/<профиль>/node_modules/@ingvarconsulting/unica/runtime-manifest.json`.
@@ -91,12 +98,24 @@ MCP-каталога Unica, в определения инструментов D
 
 ## Лечение
 
-- Первый ход — дать bootstrap докачать: первый вызов инструмента или
-  `unica_ping.py`. Закачка идёт в процессе сервера: не гасить DSH и не
-  прерывать вызов, на медленной сети повтори ping с большим `--timeout=`.
+- При `bundled_tool_missing` или `provider_unavailable` после обновления
+  бандла (и при `mcp.unica-artifact-missing` / `mcp.unica-artifact-not-ready`)
+  первый ход — `unica.dependencies.install {components: [...]}` с именами
+  недостающих артефактов из ошибки Unica или отчёта doctor (например,
+  `{"components": ["bsl-analyzer"]}`). Затем проверь `/1c-doctor` и повтори
+  исходный вызов (`unica.check`/`unica.search`). Повтор исходного вызова без
+  установки не ставит бинарь: в Unica 0.18 bootstrap его не докачивает, сама
+  ошибка `bundled_tool_missing` прямо указывает `unica.dependencies.install`.
+- Повтор первого вызова и ожидание bootstrap оставляй только для случая,
+  когда каталога кэша `runtimes` нет вовсе (`mcp.unica-runtimes-missing`,
+  свежая машина): первый вызов начинает стартовую закачку, на медленной сети
+  не гаси DSH и повтори `unica_ping.py` позже с большим `--timeout=`. Если
+  после этого нужный каталог версии так и не появился — ставь через
+  `unica.dependencies.install`.
 - Нет сети до github releases — закачка не пройдёт; `.partial` появится
   снова. Дождаться сети и повторить, а не чинить кэш руками.
-- Рассинхрон с `unica.yaml` (`mcp.unica-version`) — переустановка бандла:
+- Рассинхрон с `unica.yaml` (`mcp.unica-version`) — переустановить бандл
+  через каталог плагинов:
   в DSH открыть экспериментальный каталог «Custom plugin indexes» →
   marketplace Ingvar → пин на тег из `unica.yaml`, затем рестарт DSH и
   `/1c-doctor`. Отдельного установщика рантайма и `--prune` контур не

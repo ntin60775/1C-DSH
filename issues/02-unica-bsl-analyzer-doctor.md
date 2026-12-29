@@ -1,6 +1,6 @@
 # Unica 0.18: bsl-analyzer не докачивается сам, doctor не сверяет артефакты с манифестом
 
-- Статус: open
+- Статус: closed
 - Метки: bug
 - Источник: сессия
 - Проекция: https://github.com/ntin60775/1C-DSH/issues/36
@@ -50,3 +50,37 @@ is not on this machine; install bsl-analyzer with unica.dependencies.install
    оставить только для случая, когда каталога артефакта нет вовсе.
 3. Если это дефект bootstrap — отдельно проверить, почему при несовпадении
    версии в кэше новый артефакт не скачивается; контурный фикс — пункты 1–2.
+
+## Закрытие
+
+Выполнено прямой правкой через ship без панели ревью (команда оператора).
+
+1. `scripts/doctor.py`: при существующем каталоге `runtimes` вызывается
+   проверка `check_unica_runtime_artifacts` для `unica`, `bsl-analyzer`,
+   `v8-runner`. Сверяются каталог `<версия>--<asset.sha256>/<платформа>/`
+   по `runtime-manifest.json`, все файлы `files[]` и поля `.ready.json`
+   (`version`, `target`, `assetSha256`) внутри каталога платформы. Пустой
+   кэш или каталог только прежней версии дают FAIL
+   `mcp.unica-artifact-missing`; неполные файлы или неверный `.ready.json` —
+   FAIL `mcp.unica-artifact-not-ready`. Оба кода дают `dependencies.install`
+   и скилл `1c-unica-artifacts` в подсказке. Отсутствие всего каталога кэша
+   остаётся WARN `mcp.unica-runtimes-missing`. Проверка на живой машине с
+   кэшем Unica 0.18.0 зелёная.
+2. Скилл `1c-unica-artifacts` и `docs/UNICA.md` ведут при `bundled_tool_missing`
+   и `provider_unavailable` после обновления бандла на
+   `unica.dependencies.install {components: [...]}`; повтор/bootstrap
+   оставлен только для случая, когда каталога кэша нет вовсе. Заодно
+   исправлен путь маркера: `.ready.json` лежит внутри каталога платформы,
+   а не рядом с ним.
+3. Пункт 3 (причина поведения bootstrap): по коду `dsh/tools.mjs` плагина
+   Unica закачка cold bootstrap идёт синхронно до MCP-handshake на старте
+   процесса. На уже поднятом сервере вызов инструмента эту закачку не
+   перезапускает: провайдер сразу отвечает `bundled_tool_missing` и сам
+   предписывает `unica.dependencies.install`. Внутренний переход внутри
+   нативного бинаря без исходников не проверялся — контурной части это не
+   блокирует: имя компонента `"bsl-analyzer"` подтверждено схемой параметра
+   `components` инструмента `unica.dependencies.install`.
+
+Доказательства: красный прогон новых проверок на прежнем коде (9 в
+`test_doctor.py` и 10 в `test_unica_artifacts_skill.py`), зелёный прогон после
+правки, полный набор проверок репозитория.

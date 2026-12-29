@@ -924,6 +924,75 @@ def probe_channels(report: Report, project: dict) -> list:
 	return probed
 
 
+def check_unica_runtime_artifacts(report: Report, manifest: dict, cache: Path) -> None:
+	"""Кэш рантаймов против манифеста бандла: каталог версии+sha, файлы и .ready.json.
+
+	Старые версии в кэше не засчитываются: резолв Unica строгий по манифесту.
+	"""
+	artifacts = manifest.get("artifacts")
+	artifacts = artifacts if isinstance(artifacts, dict) else {}
+	target = unica_bundle.target()
+	missing = []
+	not_ready = []
+	ready_names = []
+	for name in ("unica", "bsl-analyzer", "v8-runner"):
+		spec = artifacts.get(name)
+		spec = spec if isinstance(spec, dict) else {}
+		version = str(spec.get("version") or "")
+		targets = spec.get("targets")
+		tspec = targets.get(target) if isinstance(targets, dict) else None
+		tspec = tspec if isinstance(tspec, dict) else {}
+		asset = tspec.get("asset")
+		asset_sha = str(asset.get("sha256") or "") if isinstance(asset, dict) else ""
+		if not version or not asset_sha:
+			# Неполную запись манифеста уже назвала проверка mcp.unica-version.
+			continue
+		base = cache / name / f"{version}--{asset_sha}" / target
+		if not base.is_dir():
+			missing.append(f"{name} {version} ({target}) — нет каталога {base}")
+			continue
+		problems = []
+		files = tspec.get("files")
+		for entry in files if isinstance(files, list) else []:
+			rel = str(entry.get("path") or "") if isinstance(entry, dict) else ""
+			if rel and not (base / rel).is_file():
+				problems.append(f"нет файла {rel}")
+		ready_path = base / ".ready.json"
+		ready = None
+		if ready_path.is_file():
+			try:
+				loaded = json.loads(ready_path.read_text(encoding="utf-8"))
+				ready = loaded if isinstance(loaded, dict) else None
+			except (OSError, ValueError):
+				ready = None
+		if ready is None:
+			problems.append("нет читаемого .ready.json")
+		else:
+			wrong = [field for field, want in (("version", version), ("target", target),
+			                                   ("assetSha256", asset_sha))
+			         if str(ready.get(field) or "") != want]
+			if wrong:
+				problems.append(".ready.json не совпадает с манифестом ("
+				                + ", ".join(wrong) + ")")
+		if problems:
+			not_ready.append(f"{name} {version}: " + "; ".join(problems))
+		else:
+			ready_names.append(f"{name} {version}")
+	hint = ("поставь недостающие компоненты через unica.dependencies.install "
+	        "{components: [...]} (скилл 1c-unica-artifacts, docs/UNICA.md)")
+	if missing:
+		report.fail("mcp", "артефакты Unica отсутствуют в кэше манифеста: "
+		            + "; ".join(missing + not_ready) + " — " + hint,
+		            code="mcp.unica-artifact-missing")
+	elif not_ready:
+		report.fail("mcp", "артефакты Unica в кэше не готовы: "
+		            + "; ".join(not_ready) + " — " + hint,
+		            code="mcp.unica-artifact-not-ready")
+	elif ready_names:
+		report.ok("mcp", f"кэш рантаймов Unica готов по манифесту "
+		           f"({', '.join(ready_names)}): {cache}")
+
+
 def check_unica_liveness(report: Report, root: Path, no_ping: bool, bundle: dict) -> dict:
 	"""Плагин Unica в профиле: манифест, bootstrap, скиллы, кэш и живой ping."""
 	server = {"name": "unica", "transport": "stdio", "state": "ok"}
@@ -992,10 +1061,12 @@ def check_unica_liveness(report: Report, root: Path, no_ping: bool, bundle: dict
 		            f"неполная ({skills_dir})", code="mcp.unica-skills")
 	cache = unica_bundle.runtime_cache()
 	if cache.is_dir():
-		report.ok("mcp", f"кэш рантаймов Unica: {cache}")
+		check_unica_runtime_artifacts(report, manifest, cache)
 	else:
 		report.warn("mcp", "кэш рантаймов Unica не создан — первый вызов скачает "
-		            "рантаймы", code="mcp.unica-runtimes-missing")
+		            "рантаймы ядра; если компонент не появится, поставь его через "
+		            "unica.dependencies.install (скилл 1c-unica-artifacts)",
+		            code="mcp.unica-runtimes-missing")
 	if no_ping:
 		report.ok("mcp", f"unica: плагин {plugin} (ping пропущен: --no-ping)")
 		server["detail"] = str(entry)

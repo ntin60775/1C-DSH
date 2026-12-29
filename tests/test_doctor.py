@@ -78,11 +78,19 @@
         скрипт testpilot пробным `--help` с таймаутом и отдаёт
         python/pythonSource в `--json`; FAIL импорта/скрипта отражается в
         состоянии записи сервера.
+  spec: issues/02-unica-bsl-analyzer-doctor.md — doctor сверяет кэш рантаймов
+        с манифестом бандла по каждому из трёх артефактов: каталог
+        `<version>--<assetSha256>/<target>`, файлы `files[]` и поля
+        `.ready.json` (`version`/`target`/`assetSha256`), а не только наличие
+        каталога кэша;
+  target: issues/02 — кэш с каталогом прежней версии `bsl-analyzer` и пустым
+        каталогом `runtimes` проходил ok по существованию папки кэша.
 
 Сеть: фикстуры без стаба пробуют только заведомо закрытый 127.0.0.1:1
 (проба `1c-db` даёт WARN, а не FAIL); проба канала — локальный стаб на
 127.0.0.1 и свободном порту. Запуск: python3 tests/test_doctor.py
 """
+import hashlib
 import json
 import os
 from collections import defaultdict
@@ -261,11 +269,26 @@ def write_unica(fx: Fixture, *, skills: int = 50, versions=None,
 	plugin.mkdir(parents=True)
 	(plugin / "package.json").write_text(json.dumps(
 		{"name": UNICA, "version": values["unica"]}), encoding="utf-8")
+	artifacts = {}
+	for name in ("unica", "bsl-analyzer", "v8-runner"):
+		targets = {}
+		for tname in ("linux-x64", "darwin-arm64", "win-x64"):
+			asset_sha = hashlib.sha256(
+				f"{name}:{values[name]}:{tname}:asset".encode()).hexdigest()
+			paths = ([f"bin/{tname}/unica", "third-party/manifest.json"]
+			         if name == "unica"
+			         else ([f"{name}-bin", "LICENSE"] if name == "v8-runner"
+			               else [name]))
+			targets[tname] = {
+				"asset": {"sha256": asset_sha},
+				"files": [{"path": p, "executable": p == paths[0]}
+				          for p in paths],
+			}
+		artifacts[name] = {"version": values[name], "targets": targets}
 	(plugin / "runtime-manifest.json").write_text(json.dumps({
 		"schemaVersion": 2,
 		"release": {"tag": values["tag"]},
-		"artifacts": {name: {"version": values[name]}
-		              for name in ("unica", "bsl-analyzer", "v8-runner")},
+		"artifacts": artifacts,
 	}, ensure_ascii=False), encoding="utf-8")
 	name = "unica-bootstrap.exe" if sys.platform.startswith("win") else "unica-bootstrap"
 	platform_dir = {"linux": "linux-x64", "darwin": "darwin-arm64",
@@ -281,6 +304,34 @@ def write_unica(fx: Fixture, *, skills: int = 50, versions=None,
 		skill.parent.mkdir()
 		skill.write_text(f"---\nname: skill-{index:02d}\n---\n", encoding="utf-8")
 	return plugin
+
+
+def runtime_target() -> str:
+	return {"linux": "linux-x64", "darwin": "darwin-arm64",
+	        "win32": "win-x64"}[sys.platform]
+
+
+def write_runtime_cache(fx: Fixture) -> Path:
+	"""Раскладывает в кэш фикстуры все файлы и `.ready.json` из её манифеста."""
+	plugin = fx.dsh / "profiles" / "web" / "node_modules" / UNICA
+	manifest = json.loads((plugin / "runtime-manifest.json").read_text(encoding="utf-8"))
+	cache = fx.dsh / "unica" / "runtimes"
+	tname = runtime_target()
+	for name, spec in manifest["artifacts"].items():
+		tspec = spec["targets"][tname]
+		asset_sha = tspec["asset"]["sha256"]
+		folder = cache / name / f"{spec['version']}--{asset_sha}" / tname
+		for entry in tspec["files"]:
+			target_file = folder / entry["path"]
+			target_file.parent.mkdir(parents=True, exist_ok=True)
+			target_file.write_text(f"stub {name}\n", encoding="utf-8")
+		(folder / ".ready.json").write_text(json.dumps({
+			"artifact": name,
+			"version": spec["version"],
+			"target": tname,
+			"assetSha256": asset_sha,
+		}, ensure_ascii=False), encoding="utf-8")
+	return cache
 
 
 UNICA_VERBS = ("view", "apply", "resolve", "search", "check", "diff", "run",
@@ -329,7 +380,7 @@ def write_install(fx: Fixture, package: Path, *, selected: str = "standard",
 		write_unica(fx, skills=unica_skills, versions=unica_versions,
 		            bootstrap=unica_bootstrap or "#!/bin/sh\nexit 0\n")
 		if cache:
-			(fx.dsh / "unica" / "runtimes").mkdir(parents=True, exist_ok=True)
+			write_runtime_cache(fx)
 
 
 V8PROJECT = "workPath: build\nformat: DESIGNER\nsource-set:\n  - name: main\n    type: CONFIGURATION\n    path: src/cf\n"
@@ -1621,6 +1672,99 @@ def main() -> int:
 		check("кэша рантаймов нет — назван первый вызов",
 		      "первый вызов скачает" in str(cache_missing["data"]["mcp"]["message"]),
 		      str(cache_missing["data"]["mcp"]["message"])[:300])
+
+		# ── 13d2. Артефакты кэша сверяются с манифестом (ишью 02) ──
+		expected_versions = load_unica_versions()
+
+		def art_fixture(tag):
+			fx = Fixture(Path(tmp) / tag)
+			make_testpilot(fx)
+			write_install(fx, make_package(Path(tmp) / tag / "pkgsrc"))
+			write_project(fx)
+			return fx
+
+		def art_folder(fx, name):
+			plugin = fx.dsh / "profiles" / "web" / "node_modules" / UNICA
+			manifest = json.loads(
+				(plugin / "runtime-manifest.json").read_text(encoding="utf-8"))
+			spec = manifest["artifacts"][name]
+			sha = spec["targets"][runtime_target()]["asset"]["sha256"]
+			return (fx.dsh / "unica" / "runtimes" / name
+			        / f"{spec['version']}--{sha}" / runtime_target())
+
+		art_ok = art_fixture("unica-artifacts-ok").report()
+		check("полный кэш по манифесту — в сообщениях mcp кэш готов, нет FAIL",
+		      art_ok["data"]["mcp"]["status"] != "fail"
+		      and any("кэш рантаймов Unica готов по манифесту" in str(msg)
+		              for msg in (art_ok["data"]["mcp"].get("messages") or [])),
+		      json.dumps(art_ok["data"]["mcp"], ensure_ascii=False)[:600])
+
+		# пустой кэш при существующем каталоге runtimes
+		fx_empty = art_fixture("unica-artifacts-empty")
+		cache_dir = fx_empty.dsh / "unica" / "runtimes"
+		for sub in cache_dir.iterdir():
+			shutil.rmtree(sub)
+		art_empty = fx_empty.report()
+		check("пустой кэш в существующей папке runtimes — FAIL mcp.unica-artifact-missing, exit 1",
+		      art_empty["result"].returncode == 1
+		      and art_empty["data"]["mcp"]["status"] == "fail"
+		      and art_empty["data"]["mcp"]["code"] == "mcp.unica-artifact-missing",
+		      json.dumps(art_empty["data"]["mcp"], ensure_ascii=False)[:600])
+		check("пустой кэш — сообщение называет версию bsl-analyzer, dependencies.install и скилл",
+		      all(word in str(art_empty["data"]["mcp"]["message"])
+		          for word in ("bsl-analyzer", expected_versions["bsl-analyzer"],
+		                       "dependencies.install", "1c-unica-artifacts")),
+		      str(art_empty["data"]["mcp"]["message"])[:500])
+
+		# ровно кейс ишью: в кэше только каталог прежней версии 0.4.7 вместо 0.4.8
+		fx_stale_art = art_fixture("unica-artifacts-stale")
+		shutil.rmtree(art_folder(fx_stale_art, "bsl-analyzer"))
+		stale_dir = (fx_stale_art.dsh / "unica" / "runtimes" / "bsl-analyzer"
+		             / ("0.4.7--" + "0" * 64) / runtime_target())
+		stale_dir.mkdir(parents=True)
+		(stale_dir / ".ready.json").write_text(json.dumps({
+			"artifact": "bsl-analyzer", "version": "0.4.7",
+			"target": runtime_target(), "assetSha256": "0" * 64,
+		}), encoding="utf-8")
+		art_stale = fx_stale_art.report()
+		check("только старый bsl-analyzer в кэше — FAIL mcp.unica-artifact-missing, exit 1",
+		      art_stale["result"].returncode == 1
+		      and art_stale["data"]["mcp"]["code"] == "mcp.unica-artifact-missing",
+		      json.dumps(art_stale["data"]["mcp"], ensure_ascii=False)[:600])
+		check("старый bsl-analyzer в кэше — названа требуемая версия из манифеста",
+		      expected_versions["bsl-analyzer"] in str(art_stale["data"]["mcp"]["message"]),
+		      str(art_stale["data"]["mcp"]["message"])[:500])
+
+		# каталог нужной версии есть, но пропал файл из files[]
+		fx_no_file = art_fixture("unica-artifacts-no-file")
+		(art_folder(fx_no_file, "v8-runner") / "LICENSE").unlink()
+		art_no_file = fx_no_file.report()
+		check("нет файла из files[] — FAIL mcp.unica-artifact-not-ready, exit 1",
+		      art_no_file["result"].returncode == 1
+		      and art_no_file["data"]["mcp"]["status"] == "fail"
+		      and art_no_file["data"]["mcp"]["code"] == "mcp.unica-artifact-not-ready",
+		      json.dumps(art_no_file["data"]["mcp"], ensure_ascii=False)[:600])
+		check("нет файла из files[] — в сообщении названы артефакт и путь файла",
+		      "v8-runner" in str(art_no_file["data"]["mcp"]["message"])
+		      and "LICENSE" in str(art_no_file["data"]["mcp"]["message"]),
+		      str(art_no_file["data"]["mcp"]["message"])[:500])
+
+		# .ready.json не совпадает с манифестом по assetSha256
+		fx_bad_ready = art_fixture("unica-artifacts-bad-ready")
+		ready_file = art_folder(fx_bad_ready, "bsl-analyzer") / ".ready.json"
+		ready_data = json.loads(ready_file.read_text(encoding="utf-8"))
+		ready_data["assetSha256"] = "0" * 64
+		ready_file.write_text(json.dumps(ready_data), encoding="utf-8")
+		art_bad_ready = fx_bad_ready.report()
+		check(".ready.json с чужим assetSha256 — FAIL mcp.unica-artifact-not-ready",
+		      art_bad_ready["result"].returncode == 1
+		      and art_bad_ready["data"]["mcp"]["status"] == "fail"
+		      and art_bad_ready["data"]["mcp"]["code"] == "mcp.unica-artifact-not-ready",
+		      json.dumps(art_bad_ready["data"]["mcp"], ensure_ascii=False)[:600])
+		check(".ready.json с чужим assetSha256 — в сообщении назван артефакт и маркер",
+		      "bsl-analyzer" in str(art_bad_ready["data"]["mcp"]["message"])
+		      and ".ready.json" in str(art_bad_ready["data"]["mcp"]["message"]),
+		      str(art_bad_ready["data"]["mcp"]["message"])[:500])
 
 		# ── 13e. Живой ping сверяет версию ядра с unica.yaml ──
 		fx_stale = Fixture(Path(tmp) / "stale-unica")

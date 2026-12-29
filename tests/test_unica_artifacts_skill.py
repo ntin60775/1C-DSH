@@ -48,6 +48,23 @@ def main() -> int:
 	      "не выполнялся" in text and "code-diagnostics" in text, "")
 	check("лечение — переустановка бандла", "переустановить бандл" in text, "")
 
+	# spec: issues/02 — лечение bundled_tool_missing через dependencies.install,
+	# а не повтором вызова для bootstrap; новые коды doctor в скилле и UNICA.md
+	unica_doc = (ROOT / "docs" / "UNICA.md").read_text(encoding="utf-8")
+	for marker in ("unica.dependencies.install", "bundled_tool_missing",
+	               "mcp.unica-artifact-missing", "mcp.unica-artifact-not-ready"):
+		check(f"скилл знает канон ишью 02: {marker}", marker in text, "")
+	check("скилл: путь .ready.json внутри каталога платформы",
+	      "<платформа>/.ready.json" in text, "")
+	check("скилл не советует первым ходом ждать bootstrap для отсутствующего бинаря",
+	      "Первый ход — дать bootstrap докачать" not in text, "")
+	for marker in ("unica.dependencies.install", "bundled_tool_missing"):
+		check(f"docs/UNICA.md знает канон ишью 02: {marker}", marker in unica_doc, "")
+	check("docs/UNICA.md: путь .ready.json внутри каталога платформы",
+	      "<платформа>/.ready.json" in unica_doc, "")
+	check("docs/UNICA.md не обещает, что bootstrap докачает сам при provider_unavailable",
+	      "Bootstrap докачает рантаймы сам при" not in unica_doc, "")
+
 	# перекрёстные ссылки: карта контура, UNICA.md и doctor ведут в скилл
 	contour = (ROOT / "skills" / "1c-contour" / "SKILL.md").read_text(encoding="utf-8")
 	check("1c-contour ссылается на скилл", "1c-unica-artifacts" in contour, "")
