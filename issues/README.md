@@ -84,9 +84,12 @@
 
 Парные ишью OntoShip (`ontoship-ntin`): локальные 47–52 имеют статус `open` и лежат только в рабочем дереве (в GitHub не заведены).
 
-**Глобальный УТР:** скилл `simplified-technical-russian` больше не поставляется
-в проекты. Его единственная копия живёт в `~/.agents/skills`, а старые
-проектные копии убирает установщик OntoShip при следующей установке.
+**Глобальный УТР:** скилл `simplified-technical-russian` полностью вынесен из
+OntoShip в отдельный репозиторий
+`/home/prog7/home/dev/personal/simplified-technical-russian` (GitHub
+`ntin60775/simplified-technical-russian`). На машине его подключает ссылка
+`~/.agents/skills/simplified-technical-russian`; старые проектные копии
+перенесены в архив.
 
 Закрыты: 01, 02, 03, 04, 05, 12, 13, 14, 17, 18, 30.
 

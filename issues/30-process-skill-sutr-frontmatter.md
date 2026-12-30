@@ -38,17 +38,21 @@ FAIL simplified-technical-russian: нет whenToUse (DSH не увидит тр�
 
 ## Закрытие
 
-Решением оператора скилл УТР выведен из проектной поставки и стал
-глобальным на машину: одна копия живёт в репозитории OntoShip
-`skills/simplified-technical-russian`, на машине её подключает ссылка
-`~/.agents/skills/simplified-technical-russian`, а `install.sh` больше не
-копирует скилл в проекты и убирает старую проектную копию.
+Решением оператора скилл УТР полностью вынесен из OntoShip в отдельный
+репозиторий `/home/prog7/home/dev/personal/simplified-technical-russian`
+(проекция GitHub `ntin60775/simplified-technical-russian`). На машине
+скилл подключает глобальная ссылка
+`~/.agents/skills/simplified-technical-russian`, а словарь терминов —
+`~/.agents/glossary.json`.
 
-Проектная копия `.agents/skills/simplified-technical-russian` удалена из
-1C-DSH. Сторож `tests/test_process_skills.py` проверяет двенадцать
-процессных скиллов (добавлен `orchestrator`) и отсутствие проектной копии
-УТР; линтер по `.agents/skills` теперь чист без исключений. В OntoShip
-добавлены `GLOBAL_SKILLS`, очистка старых копий и запись версии v7.1.0.
+OntoShip версии `v7.2.0` больше не содержит бандл `simplified-technical-russian`
+и не управляет его установкой. Установщик, движок обновлений и тесты
+вендор-копии удалены из OntoShip. Проектная копия
+`.agents/skills/simplified-technical-russian` удалена из 1C-DSH. Старые
+копии из остальных проектов и worktree перенесены в архив
+`~/.dsh/state/ontoship/legacy-archive/utr-external-repo-20261230/`.
 
-Вендор-файл скилла не менялся: ключ `version` остаётся в источнике, DSH
-его игнорирует, а глобальный скилл не проверяется линтером 1C-DSH.
+Сторож `tests/test_process_skills.py` проверяет двенадцать процессных
+скиллов (добавлен `orchestrator`) и отсутствие проектной копии УТР.
+Линтер по `.agents/skills` теперь чист без исключений. Вендор-файл скилла
+не менялся: ключ `version` остаётся в источнике, DSH его игнорирует.
