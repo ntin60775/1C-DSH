@@ -1,6 +1,6 @@
 {
   "schema": "ontoship-stamp/1",
-  "version": "v7.0.0",
+  "version": "v7.1.0",
   "channel": "copy",
   "layout": "fresh-night",
   "packages": [
@@ -9,5 +9,5 @@
     "spawn-fresh-layout",
     "unit-worktree"
   ],
-  "date": "2026-12-28"
+  "date": "2026-12-30"
 }

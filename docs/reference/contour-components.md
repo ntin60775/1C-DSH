@@ -222,9 +222,11 @@ MCP-запись `1c-testpilot` и pytest (`scripts/run_e2e.sh` [профиль]
 
 Метод OntoShip живёт в репо и работает скиллами DSH:
 
-- `.agents/skills/` — одиннадцать процессных скиллов: `grilling`, `to-tickets`,
-  `ship`, `critic`, `testing`, `kb-search`, `kb-curate`, `onto-doc`, `init`,
-  `pack`, `deliver`.
+- `.agents/skills/` — двенадцать процессных скиллов: `grilling`,
+  `to-tickets`, `ship`, `critic`, `testing`, `kb-search`, `kb-curate`,
+  `onto-doc`, `init`, `orchestrator`, `pack`, `deliver`. Скилл УТР
+  `simplified-technical-russian` живёт глобально в `~/.agents/skills`, а не
+  в проекте.
 - `.agents/config.toml` — реестр ролей; `.agents/redpolitika.md` — редполитика
   текстовых проходов.
 - `tickets/`, `docs/plans/`, `docs/ops/` — тикеты, спеки, состояние работы.
